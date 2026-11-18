@@ -846,6 +846,9 @@ export function createBtcScreen(root: HTMLElement, deps: BtcDeps): BtcScreen {
         box('div', 'bt-row', btn('Sinh lịch', createRound, { cls: 'main', key: 'make', role: 'make-schedule', disabled: rf.sel.size < 8 }),
           ...(s.rounds.length ? [btn('Thôi', () => void (creating = false), { key: 'make-cancel' })] : [])),
       )
+      // Nút mờ thì nói rõ vì sao và làm gì tiếp (BTC thử với 1 đội không biết phải làm gì).
+      if (rf.sel.size < 8)
+        out.push(note(`Cần ít nhất 8 đội để sinh lịch — đang chọn ${rf.sel.size}. Thêm đội ở mục «Đội» phía trên (nhập Excel, hoặc «Tải dữ liệu mẫu 20 đội» rồi «Nhập Excel / CSV…» để thử), rồi bấm «Chọn hết».`, false))
       if (roundNote) out.push(note(roundNote.text, roundNote.ok))
       return out
     }
