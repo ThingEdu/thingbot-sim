@@ -54,9 +54,9 @@ export const CREDITS: readonly Credit[] = [
     license: 'của ThingEdu, đồng ý công khai 06/11/2026',
   },
   {
-    name: 'Logo ThingEdu và Maker Việt',
-    from: 'Logo ThingEdu và Maker Việt do anh Tuấn (ThingEdu) gửi, dùng từ 18/11/2026',
-    license: 'của ThingEdu / Maker Việt, chỉ dùng để ghi nhận trong game',
+    name: 'Logo ThingEdu, Maker Việt và Làng Maker',
+    from: 'Logo ThingEdu và Maker Việt do anh Tuấn (ThingEdu) gửi, dùng từ 18/11/2026; biểu tượng Làng Maker (lang-maker-logo.png trong kho stem-ai-stack của anh Tuấn), dán trên rào sân 3D từ 21/11/2026',
+    license: 'của ThingEdu / Maker Việt / Làng Maker, chỉ dùng để ghi nhận trong game',
   },
   {
     name: 'Luật chơi',

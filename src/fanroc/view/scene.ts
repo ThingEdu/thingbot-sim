@@ -383,6 +383,68 @@ function box3(sx: number, sy: number, sz: number, m: THREE.Material, x: number, 
   return o
 }
 
+// ---------- Bảng logo Maker Việt / Làng Maker dán mặt trong rào (anh Tuấn 21/11), chỉ là hình, không có va chạm ----------
+const SIGN = { w: 0.264, h: 0.22, gap: 0.0015 }
+const SIGN_LOGOS = {
+  makerViet: new URL('../assets/brand/maker-viet.png', import.meta.url).href,
+  langMaker: new URL('../assets/brand/lang-maker.png', import.meta.url).href,
+}
+/** Nơi dán: rào xa hai góc Khu Chữa Cháy (camera toàn sân nhìn thẳng), mỗi rào cạnh một bảng phía Khu Tiếp Tế. */
+const SIGNS: { logo: keyof typeof SIGN_LOGOS; x: number; z: number; yaw: number }[] = [
+  { logo: 'makerViet', x: -0.9, z: -FIELD / 2 + SIGN.gap, yaw: 0 },
+  { logo: 'langMaker', x: 0.9, z: -FIELD / 2 + SIGN.gap, yaw: 0 },
+  { logo: 'makerViet', x: -FIELD / 2 + SIGN.gap, z: 0.4, yaw: Math.PI / 2 },
+  { logo: 'langMaker', x: FIELD / 2 - SIGN.gap, z: 0.4, yaw: -Math.PI / 2 },
+]
+
+/** Nền trắng; Maker Việt = ảnh logo (biểu tượng trên, chữ dưới); Làng Maker = biểu tượng + chữ LÀNG MAKER cùng bố cục. */
+function signTexture(logo: keyof typeof SIGN_LOGOS): THREE.CanvasTexture {
+  const W = 600
+  const H = 500
+  const c = document.createElement('canvas')
+  c.width = W
+  c.height = H
+  const g = c.getContext('2d')!
+  g.fillStyle = '#ffffff'
+  g.fillRect(0, 0, W, H)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 8
+  const img = new Image()
+  img.onload = () => {
+    if (logo === 'makerViet') {
+      const s = Math.min((W - 40) / img.width, (H - 40) / img.height)
+      g.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 2, img.width * s, img.height * s)
+    } else {
+      g.drawImage(img, (W - 330) / 2, 18, 330, 330)
+      g.fillStyle = '#1b1b1b'
+      g.font = '800 92px "Montserrat", "Arial Black", "Segoe UI", sans-serif'
+      g.textAlign = 'center'
+      g.textBaseline = 'alphabetic'
+      g.fillText('LÀNG MAKER', W / 2, H - 42, W - 40)
+    }
+    t.needsUpdate = true
+  }
+  img.src = SIGN_LOGOS[logo]
+  return t
+}
+
+function buildSigns(): THREE.Group {
+  const group = new THREE.Group()
+  const geo = new THREE.PlaneGeometry(SIGN.w, SIGN.h)
+  const mats = Object.fromEntries(
+    (Object.keys(SIGN_LOGOS) as (keyof typeof SIGN_LOGOS)[]).map((k) => [k, new THREE.MeshStandardMaterial({ map: signTexture(k), roughness: 0.8 })]),
+  ) as Record<keyof typeof SIGN_LOGOS, THREE.MeshStandardMaterial>
+  for (const s of SIGNS) {
+    const o = new THREE.Mesh(geo, mats[s.logo])
+    o.position.set(s.x, WALL_H / 2, s.z)
+    o.rotation.y = s.yaw
+    o.receiveShadow = true
+    group.add(o)
+  }
+  return group
+}
+
 export function createScene(el: HTMLElement): FanrocScene {
   const renderer = new THREE.WebGLRenderer({ antialias: true })
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
@@ -463,6 +525,7 @@ export function createScene(el: HTMLElement): FanrocScene {
   const dispenser = buildDispenser()
   scene.add(dispenser.group)
   scene.add(buildLadders())
+  scene.add(buildSigns())
 
   // Bóng: 2 InstancedMesh (cam 100, xanh 200); ánh xạ chỉ số bóng → (lưới, ô).
   const sphere = new THREE.SphereGeometry(BALL_R, 16, 12)
