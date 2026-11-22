@@ -171,7 +171,7 @@ export function configControls(get: () => RobotConfig, set: (cfg: RobotConfig) =
   const type = select(
     (Object.keys(ROBOTS) as RobotType[]).map((k) => [k, ROBOTS[k].name]),
     get().type,
-    (v) => set({ type: v as RobotType, drive: ROBOTS[v as RobotType].drives[0], actuator: get().actuator }),
+    (v) => set({ type: v as RobotType, drive: ROBOTS[v as RobotType].drives[0], actuator: ROBOTS[v as RobotType].actuator ?? get().actuator }),
   )
   const drive = select([], get().drive, (v) => set({ ...get(), drive: v as Drive }))
   const act = select([['tt', 'động cơ TT'], ['s360', 'servo 360']], get().actuator, (v) => set({ ...get(), actuator: v as Actuator }))

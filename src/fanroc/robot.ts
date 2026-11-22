@@ -10,7 +10,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import type { FanrocWorld } from './world.ts'
 import { HOLE, PEAK_Y, START_POSES, type Alliance, type Pose } from './layout.ts'
 import { servo360, type PortValues } from './ports.ts'
-import { armOverhang, chuteExit, LIFT_AXIS, rackExtent, rackOverhang, ROBOTS, portMap, type PortMap, type RobotConfig, type RobotDef } from './robots.ts'
+import { armOverhang, chuteExit, LIFT_AXIS, tiltAngle, rackExtent, rackOverhang, ROBOTS, portMap, type PortMap, type RobotConfig, type RobotDef } from './robots.ts'
 import { barYaw, climbOf, HOOK, pointAt, slideRange, stepClimb, type Climb, type ClimbState, type SlideRange } from './ladder.ts'
 
 export type Vec2 = { x: number; z: number }
@@ -32,6 +32,10 @@ const MOUTH_H = 0.06
 /** Cửa xả mở: mỗi RELEASE_EVERY giây thả 1 bóng với vận tốc RELEASE_V tới trước. */
 const RELEASE_EVERY = 0.25
 const RELEASE_V = 0.2
+/** Khung lô chỉ cuốn được bóng khi nghiêng không quá 15° (đầu khung gần sát sân). */
+const TILT_INTAKE = (15 * Math.PI) / 180
+/** Tốc độ quay khung lô, phần của 180° mỗi giây. */
+const TILT_RATE = 1.4
 /** Servo: ≥ 90° là đóng kẹp / mở cửa xả / chọn ngăn xanh. */
 const SERVO_ON = 90
 /** Đầu cờ cách tâm lỗ (theo phương ngang) ≤ FLAG_SNAP ⇒ cắm được. */
@@ -101,6 +105,8 @@ export class RobotBody {
     this.slot = slot
     this.ports = portMap(cfg)
     this.hasFlag = this.def.flag
+    // Khung lô xuất phát dựng đứng (trong khung 300 mm).
+    if (this.def.tilt) this.armFrac = 1
     this.compartments = cfg.type === 'sort' ? { o: [], g: [] } : null
     const { w, l, h } = this.def.size
     const rapier = world.rapier
@@ -248,7 +254,12 @@ export class RobotBody {
     this.lift(ports, dt)
     this.intake(ports)
     this.release(ports, dt)
-    if (ports.S1 !== null) this.armFrac = Math.max(0, Math.min(1, ports.S1 / 180))
+    if (ports.S1 !== null) {
+      const goal = Math.max(0, Math.min(1, ports.S1 / 180))
+      // Khung lô nặng: MG996R quay hết 180° mất ~0,7 s, không nhảy tức thì như tay kẹp nhẹ.
+      const step = this.def.tilt ? TILT_RATE * dt : Infinity
+      this.armFrac += Math.max(-step, Math.min(step, goal - this.armFrac))
+    }
     this.flag(ports)
   }
 
@@ -367,6 +378,12 @@ export class RobotBody {
     const t = this.body.translation()
     const { f, r } = this.axes()
     const near = this.def.size.l / 2
+    let depth = MOUTH_DEPTH
+    if (this.def.tilt) {
+      // Lô chỉ chạm bóng khi khung hạ gần sát sân; miệng trải từ mũi tới quá đầu khung một chút.
+      if (tiltAngle(this.def.tilt, this.armFrac) > TILT_INTAKE) return
+      depth = chuteExit(this.def, this.armFrac)!.reach + 0.03
+    }
     const halfW = (this.def.size.w - MOUTH_SIDE) / 2
     const sel: 'o' | 'g' = (ports.S2 ?? 0) >= SERVO_ON ? 'g' : 'o'
     this.world.balls.forEach((b, i) => {
@@ -377,14 +394,15 @@ export class RobotBody {
       const a = dx * f.x + dz * f.z
       const s = dx * r.x + dz * r.z
       const h = q.y - t.y
-      if (a < near || a > near + MOUTH_DEPTH || Math.abs(s) > halfW || h < 0 || h > MOUTH_H) return
+      if (a < near || a > near + depth || Math.abs(s) > halfW || h < 0 || h > MOUTH_H) return
       this.take(i, sel)
     })
   }
 
   private release(ports: PortValues, dt: number): void {
-    // Ruling R33: chỉ robot có cửa xả S3 mới xả bóng theo lệnh S3 (Xe Ủi không có S3).
-    if (this.def.servos.S3 === undefined || (ports.S3 ?? 0) < SERVO_ON) {
+    // Ruling R33: chỉ robot có cửa xả S3 mới xả bóng theo lệnh S3 (Xe Ủi không có S3). Lô Cuốn: lô quay ra là nhả bóng.
+    const open = this.def.tilt ? this.rollerOut(ports) : this.def.servos.S3 !== undefined && (ports.S3 ?? 0) >= SERVO_ON
+    if (!open) {
       this.releaseWait = 0
       return
     }
@@ -402,6 +420,13 @@ export class RobotBody {
     const v = this.body.linvel()
     const out = this.def.chuteBehind ? -RELEASE_V : RELEASE_V // bóng lăn ra phía cửa ra (đuôi với Mẫu Maker)
     this.world.placeBall(i, this.releasePoint(), { x: v.x + f.x * out, y: 0, z: v.z + f.z * out })
+  }
+
+  /** Lô đang quay ra (servo 360 dưới 80°, hoặc động cơ lùi quá vùng chết). */
+  private rollerOut(ports: PortValues): boolean {
+    const p = this.ports.intake
+    if (!p) return false
+    return this.ports.intakeKind === 's360' ? servo360(ports[p]) === -1 : (ports[p] ?? 0) <= -DEAD_ZONE
   }
 
   private flag(ports: PortValues): void {

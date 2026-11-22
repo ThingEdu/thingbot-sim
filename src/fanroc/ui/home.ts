@@ -414,7 +414,7 @@ export function createPick(root: HTMLElement, get: () => PickState, act: PickAct
     const def = ROBOTS[type]
     const on = chosen.type === type
     // Thẻ của robot đang chọn giữ đế đang chọn; thẻ khác: đế đầu tiên của robot đó (cơ cấu giữ nguyên).
-    const cfg: RobotConfig = on ? chosen : { type, drive: def.drives[0], actuator: chosen.actuator }
+    const cfg: RobotConfig = on ? chosen : { type, drive: def.drives[0], actuator: def.actuator ?? chosen.actuator }
     const st = robotStats(cfg)
     const c = el('button', 'pk-card')
     c.type = 'button'

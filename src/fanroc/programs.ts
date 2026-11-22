@@ -157,7 +157,8 @@ const servoSetup = (type: RobotType): B[] => {
   const def = ROBOTS[type]
   const out: B[] = []
   const hook = def.hook.port
-  if (def.servos.S1 && hook !== 'S1') out.push(servo(1, 0))
+  // Khung lô (Lô Cuốn) xuất phát dựng đứng: S1 = 180°.
+  if (def.servos.S1 && hook !== 'S1') out.push(servo(1, def.tilt ? 180 : 0))
   if (def.servos.S2 && hook !== 'S2') out.push(servo(2, def.flag ? 180 : 0))
   if (def.servos.S3) out.push(servo(3, 0))
   out.push(servo(servoPin(hook), 0))
@@ -172,7 +173,16 @@ function teleop(cfg: RobotConfig): object {
       ? [tankWheel(1, 'PSS_LY'), tankWheel(2, 'PSS_RY')]
       : [wheel(1, mix(1, 1), 8), wheel(2, mix(-1, -1), 8), wheel(3, mix(-1, 1), 8), wheel(4, mix(1, -1), 8)]
   const mech: B[] = []
-  if (ports.intake) mech.push(ifElse(btn('PSB_R1'), actuate(ports.intake, 1), actuate(ports.intake, 0)))
+  // Lô Cuốn: R1 giữ cuốn bóng vào, R2 giữ nhả bóng ra đầu khung.
+  if (ports.intake && def.tilt)
+    mech.push(ifElse(btn('PSB_R1'), actuate(ports.intake, 1), ifElse(btn('PSB_R2'), actuate(ports.intake, -1), actuate(ports.intake, 0))))
+  else if (ports.intake) mech.push(ifElse(btn('PSB_R1'), actuate(ports.intake, 1), actuate(ports.intake, 0)))
+  // Khung lô S1: L2 hạ sát sân (cuốn bóng), ✕ / △ hai độ cao đổ bóng, L1 dựng đứng.
+  if (def.tilt)
+    mech.push(
+      ifThen(btn('PSB_L2'), servo(1, 0)), ifThen(btn('PSB_CROSS'), servo(1, TILT_LOW)),
+      ifThen(btn('PSB_TRIANGLE'), servo(1, TILT_HIGH)), ifThen(btn('PSB_L1'), servo(1, 180)),
+    )
   if (ports.lift)
     mech.push(ifElse(btn('PSB_TRIANGLE'), actuate(ports.lift, 1), ifElse(btn('PSB_CROSS'), actuate(ports.lift, -1), actuate(ports.lift, 0))))
   if (cfg.type === 'ui') mech.push(ifThen(btn('PSB_TRIANGLE'), servo(1, 180)), ifThen(btn('PSB_CROSS'), servo(1, 0)))
@@ -204,6 +214,14 @@ export function teleopButtons(cfg: RobotConfig): Partial<Record<Ps2Button, strin
   const ports = portMap(cfg)
   const out: Partial<Record<Ps2Button, string>> = {}
   if (ports.intake) out.R1 = `Giữ: ${def.mech.M3!.toLowerCase()}`
+  if (def.tilt) {
+    out.R1 = 'Giữ: lô cuốn bóng vào'
+    out.R2 = 'Giữ: lô nhả bóng ra'
+    out.L2 = 'Hạ khung lô sát sân (cuốn bóng)'
+    out.CROSS = 'Khung lô thấp (đổ bóng thấp)'
+    out.TRIANGLE = 'Khung lô cao (đổ bóng cao)'
+    out.L1 = 'Dựng khung lô'
+  }
   if (ports.lift) {
     const what = def.mech.M4!.toLowerCase()
     // Họ Maker: thanh răng trượt ngang trên nóc, không lên xuống — Mẫu Maker (vẽ quay đầu) đẩy ra mũi, mẫu cải tiến lùi ra đuôi.
@@ -236,6 +254,9 @@ export function teleopButtons(cfg: RobotConfig): Partial<Record<Ps2Button, strin
   return out
 }
 
+/** Hai góc S1 đổ bóng của khung lô (Lô Cuốn): thấp và cao. */
+const TILT_LOW = 50
+const TILT_HIGH = 110
 /** Góc S1 đưa cửa lồng tới Rãnh 2 (S1 / 180 = 0,67 như CHUTE_FRAC của robot máy). */
 const CHUTE_MID = 120
 
@@ -309,7 +330,10 @@ function auto(cfg: RobotConfig): object {
   // Leo xà: giơ móc, tiến chạm thanh, hạ móc (bám ở đoạn Mặt Đất), bánh vẫn tiến nên móc trượt sang đoạn Nước.
   const hook = servoPin(def.hook.port)
   const climb = [servo(hook, 180), ...leg(fwd, T.hookUp), servo(hook, 0), wait(T.slide)]
-  const dump = def.servos.S3 ? [servo(3, 180), wait(T.dump), servo(3, 0)] : [wait(T.dump)]
+  const roller = portMap(cfg).intake
+  const dump = def.tilt && roller
+    ? [servo(1, TILT_LOW), wait(0.6), actuate(roller, -1), wait(T.dump), actuate(roller, 0), servo(1, 180), wait(0.6)]
+    : def.servos.S3 ? [servo(3, 180), wait(T.dump), servo(3, 0)] : [wait(T.dump)]
   const setup = [
     plain('thingBotC3_init'), ...servoSetup(cfg.type), ...leg(fwd, T.toMountain), ...wheels(cfg, stop), ...dump, ...route, ...align, ...climb,
     ...wheels(cfg, stop),
@@ -323,7 +347,7 @@ export function sample(cfg: RobotConfig, kind: 'teleop' | 'auto'): object {
 }
 
 /** Cấu hình mặc định của mỗi robot mẫu: đế đầu tiên trong danh sách, cơ cấu động cơ TT. */
-export const defaultConfig = (type: RobotType): RobotConfig => ({ type, drive: ROBOTS[type].drives[0], actuator: 'tt' })
+export const defaultConfig = (type: RobotType): RobotConfig => ({ type, drive: ROBOTS[type].drives[0], actuator: ROBOTS[type].actuator ?? 'tt' })
 
 export const SAMPLES: Record<RobotType, { teleop: object; auto: object }> = Object.fromEntries(
   (Object.keys(ROBOTS) as RobotType[]).map((t) => [t, { teleop: sample(defaultConfig(t), 'teleop'), auto: sample(defaultConfig(t), 'auto') }]),

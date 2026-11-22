@@ -6,7 +6,7 @@
 // vì yaw 0 của vật lý là mũi hướng −z.
 import * as THREE from 'three'
 import type { Alliance } from '../layout.ts'
-import { FLAG_SHAPE, ROBOTS, type RobotConfig } from '../robots.ts'
+import { FLAG_SHAPE, ROBOTS, tiltAngle, type RobotConfig } from '../robots.ts'
 import { BALL_CHUTE, CAD_WHEELS, cadFlipped, cadPart, chuteExitModel, makerCad, TALL_TOP } from './cadModel.ts'
 
 const mat = (color: number, o: THREE.MeshStandardMaterialParameters = {}) =>
@@ -145,11 +145,12 @@ interface Parts {
   update: (p: RobotPose, dt: number) => void
 }
 
-type Base = { track: number; z: [number, number]; passive?: 'omni' }
+type Base = { track: number; z: [number, number]; passive?: 'omni' | 'plain' }
 const BASES: Partial<Record<RobotConfig['type'], Base>> = {
   ui: { track: 77, z: [50, -60] },
   co: { track: 80, z: [90, -70] },
   sort: { track: 107, z: [70, -60] },
+  loCuon: { track: 135, z: [55, -70], passive: 'plain' },
 }
 
 function buildDrive(cfg: RobotConfig, g: THREE.Group): Wheel[] {
@@ -159,7 +160,7 @@ function buildDrive(cfg: RobotConfig, g: THREE.Group): Wheel[] {
     // Bánh động cơ M1 (trái, +x) và M2 (phải) ở phía sau; phía trước là 2 bánh omni bị động hoặc bi đỡ.
     ws.push(wheel(32.5, 25, track, z[1], g), wheel(32.5, 25, -track, z[1], g))
     for (const sx of [-1, 1]) g.add(cadPart('motor', sx * (track - 30), 36, z[1]))
-    if (passive === 'omni') ws.push(wheel(32.5, 25, track, z[0], g, 'omni'), wheel(32.5, 25, -track, z[0], g, 'omni'))
+    if (passive) ws.push(wheel(32.5, 25, track, z[0], g, passive), wheel(32.5, 25, -track, z[0], g, passive))
     else {
       const c = new THREE.Mesh(new THREE.SphereGeometry(10, 12, 8), M.alu)
       c.position.set(0, 10, z[0])
@@ -293,7 +294,52 @@ function buildSort(cfg: RobotConfig, g: THREE.Group): Omit<Parts, 'wheels'> {
   }
 }
 
-const BUILD = { ui: buildUi, co: buildCo, sort: buildSort }
+/**
+ * Mẫu Lô Cuốn (Onshape Ver1, 22/11): tấm đế như họ Maker, khung lô hai tấm bên quay quanh trục ở mép mũi (S1 MG996R),
+ * ba vòng dây chun xanh quấn quanh khung, lô ở đầu khung quay bằng servo 360; máng cam chứa bóng ngay sau trục.
+ */
+function buildLoCuon(cfg: RobotConfig, g: THREE.Group): Omit<Parts, 'wheels'> {
+  const t = ROBOTS[cfg.type].tilt!
+  const orange = mat(0xe07a1f)
+  const band = mat(0x2a4f9e, { roughness: 0.6 })
+  const nose = (ROBOTS[cfg.type].size.l / 2) * 1000
+  g.add(box(240, 3, 245, M.plate, 0, 45, -15), cadPart('board', 0, 56, -60), cadPart('battery', 0, 58, -110, Math.PI / 2))
+  // Máng cam: đáy nghiêng về phía trục + hai thành, servo MG996R nghiêng khung bên phải, servo 360 của lô bên trái.
+  const hop = new THREE.Group()
+  hop.position.set(0, 48, nose - 45)
+  hop.add(box(72, 3, 70, orange, 0, 18, 0), box(3, 60, 70, orange, -36, 40, 0), box(3, 60, 70, orange, 36, 40, 0), box(72, 60, 3, orange, 0, 40, -35))
+  g.add(hop, box(20, 40, 40, M.dark, -61, 72, nose - 20), actBox(cfg, 61, 72, nose - 30))
+  // Khung lô: gốc nhóm ở trục, +z dọc khung.
+  const arm = new THREE.Group()
+  arm.position.set(0, t.pivotY * 1000, nose)
+  const L = t.len * 1000
+  for (const sx of [-1, 1]) arm.add(box(3, 40, L, M.plate, sx * 106, 0, L / 2))
+  arm.add(box(216, 3, 30, M.plate, 0, 18, L - 15))
+  // Vòng dây chun: ống Ø5 theo elip 236 × 60 mm quấn quanh mặt cắt khung.
+  const loop = new THREE.CatmullRomCurve3(
+    Array.from({ length: 24 }, (_, k) => new THREE.Vector3(Math.cos((k / 24) * Math.PI * 2) * 118, Math.sin((k / 24) * Math.PI * 2) * 30, 0)),
+    true,
+  )
+  const ringGeo = new THREE.TubeGeometry(loop, 64, 2.5, 6, true)
+  for (let k = 0; k < 3; k++) {
+    const ring = new THREE.Mesh(ringGeo, band)
+    ring.position.z = L * (0.3 + k * 0.25)
+    arm.add(ring)
+  }
+  const roller = cyl(12, 210, M.fin, 12)
+  roller.rotation.z = Math.PI / 2
+  roller.position.set(0, -6, L - 8)
+  arm.add(roller)
+  g.add(arm)
+  return {
+    update: (p, dt) => {
+      arm.rotation.x = -tiltAngle(t, p.armFrac)
+      roller.rotation.x -= p.intake * dt * 14
+    },
+  }
+}
+
+const BUILD = { ui: buildUi, co: buildCo, sort: buildSort, loCuon: buildLoCuon }
 
 /**
  * Mẫu Maker theo CAD Onshape (cadModel.ts): thân + thanh răng + tay vòng + 4 bánh. Thanh răng lùi ra sau theo

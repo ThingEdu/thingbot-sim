@@ -455,3 +455,21 @@ test('Bám từ sàn ở s = 0,2 (ngoài đoạn trong sân của Mẫu Maker): 
   assert.ok(Math.abs(r.climb.s - r.slideRange('red').min) < 1e-9, `s ${r.climb.s}`)
   assert.ok(!outside(r), JSON.stringify(r.footprint()))
 })
+
+test('Lô Cuốn: khung dựng thì lô không cuốn; hạ khung (S1 0°) mới cuốn bóng; lô quay ra nhả bóng ở đầu khung; mở rộng ≤ 500 mm', async () => {
+  const LO: RobotConfig = { type: 'loCuon', drive: 'diff2', actuator: 's360' }
+  const { w, r } = await corridor(LO)
+  assert.equal(r.armFrac, 1, 'xuất phát khung dựng đứng')
+  w.placeBall(0, { x: 0, y: BALL_R, z: 0.9 - 0.14 - 0.025 }) // sát mũi: chỉ cổng góc khung chặn lô
+  drive(w, r, { S1: 180, S4: 180 }, 1)
+  assert.equal(r.stored.length, 0, 'khung dựng: lô không chạm bóng')
+  drive(w, r, { S1: 0, S4: 90 }, 1)
+  assert.ok(ruleChecks(LO, r.extension)[1].ok, ruleChecks(LO, r.extension)[1].text)
+  drive(w, r, { S1: 0, S4: 180 }, 0.5)
+  assert.deepEqual(r.stored, [0], 'khung hạ + lô quay vào: cuốn được bóng')
+  drive(w, r, { S1: 110, S4: 90 }, 1)
+  drive(w, r, { S1: 110, S4: 0 }, 0.05)
+  assert.equal(r.stored.length, 0, 'lô quay ra: nhả bóng')
+  const y = w.balls[0].body!.translation().y
+  assert.ok(y > 0.15, `bóng ra ở đầu khung cao, y = ${y.toFixed(3)}`)
+})

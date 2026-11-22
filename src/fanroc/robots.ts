@@ -5,7 +5,7 @@ import type { Ps2Button } from './programs.ts'
 import { ZONES } from './layout.ts'
 import { HOOK_LABEL, HOOK_TIP, hookTop } from './ladder.ts'
 
-export type RobotType = 'maker' | 'makerLift' | 'makerIntake' | 'makerPro' | 'ui' | 'co' | 'sort'
+export type RobotType = 'maker' | 'makerLift' | 'makerIntake' | 'makerPro' | 'ui' | 'co' | 'sort' | 'loCuon'
 export type Drive = 'diff2' | 'omni' | 'mecanum'
 export type Actuator = 'tt' | 's360'
 
@@ -68,6 +68,15 @@ export interface RobotDef {
   rack?: { end: number; front: number; forward: boolean }
   /** Dựng hình từ CAD Mẫu Maker (thân, lồng ống, thanh răng, bánh) và các phần cải tiến của nó. */
   cad?: 'maker'
+  /**
+   * Khung lô nghiêng ở mũi (Ver1 "Bộ thingbot mới", anh Tuấn 22/11): servo MG996R ở S1 xoay khung quanh trục ở mép mũi,
+   * cao `pivotY`; đầu khung dài `len` đi từ góc `min` (S1 = 0°, hạ sát sân để lô cuốn bóng) tới `max` (S1 = 180°, dựng
+   * đứng — lúc xuất phát). Lô dây chun quay bằng servo 360: quay vào là cuốn bóng (chỉ khi khung hạ), quay ra là nhả
+   * bóng ở đầu khung — góc khung chọn độ cao đổ bóng. Thay cho `chute` / cửa xả S3.
+   */
+  tilt?: { len: number; pivotY: number; min: number; max: number }
+  /** Cơ cấu M3 / M4 mặc định của mẫu (không có: động cơ TT). */
+  actuator?: Actuator
 }
 
 const MAKER: RobotDef = {
@@ -96,6 +105,9 @@ const MAKER: RobotDef = {
 const CHUTE_LIFT = { reach: 0.13, y: 0.21 }
 /** Ống lồng nối dài (in 3D / ống nhựa cùng cỡ) cho 8 bóng: miệng ống cao 350 mm (luật cho tới 850 mm). */
 const TALL_H = 0.35
+
+/** Khung lô nghiêng của Mẫu Lô Cuốn: dài 190 mm, trục cao 50 mm, từ −10° (đầu khung chạm sân) tới 90° (dựng đứng). */
+const LO_TILT = { len: 0.19, pivotY: 0.05, min: (-10 * Math.PI) / 180, max: Math.PI / 2 }
 
 export const ROBOTS: Record<RobotType, RobotDef> = {
   maker: MAKER,
@@ -155,6 +167,25 @@ export const ROBOTS: Record<RobotType, RobotDef> = {
     hook: { port: 'S1', button: 'SQUARE' },
     release: { y: 0.1, reach: 0.05 }, maxExtend: 0,
   },
+  // Bản thử từ Onshape Ver1 (22/11): đế 4 bánh D65 như họ Maker, lô dây chun (servo 360) trên khung nghiêng MG996R, máng
+  // cam chứa bóng sau khung. Mô phỏng dùng đế 2 bánh (4 bánh thường lái kiểu xe tăng như 2 bánh).
+  loCuon: {
+    type: 'loCuon', name: 'Lô Cuốn',
+    size: { w: 0.24, l: 0.28, h: LO_TILT.pivotY + LO_TILT.len },
+    drives: ['diff2'],
+    actuator: 's360',
+    mech: { M3: 'Lô cuốn' },
+    servos: { S1: 'Nghiêng khung lô (MG996R)', S2: HOOK_LABEL },
+    storage: 4, hpLoad: false, flag: false,
+    hook: { port: 'S2', button: 'SQUARE' },
+    release: { y: 0.1, reach: 0.05 }, maxExtend: 0,
+    tilt: LO_TILT,
+  },
+}
+
+/** Góc khung lô (rad, 0 = nằm ngang tới trước) ở S1 = `frac` × 180°. */
+export function tiltAngle(t: NonNullable<RobotDef['tilt']>, frac: number): number {
+  return t.min + (t.max - t.min) * Math.max(0, Math.min(1, frac))
 }
 
 export interface RobotConfig { type: RobotType; drive: Drive; actuator: Actuator }
@@ -206,7 +237,9 @@ export function ruleChecks(cfg: RobotConfig, extendNow: number, armFrac = 0): { 
   // …và cả lá cờ đang kẹp (R166: lúc xuất phát cờ nằm trong khung, chỉ đỉnh cột cờ cao hơn nóc).
   const h = Math.max(def.size.h, hookTop(def, 0, false), def.flag ? flagEnvelope(def, 0, 0).y1 : 0)
   const startOk = Math.max(w, l) <= 0.3 + 1e-9 && h <= 0.85 + 1e-9
-  const extent = Math.max(w, l) + extendNow + armOverhang(def, armFrac) + Math.max(0, chuteExit(def, armFrac)?.reach ?? 0)
+  // Khung lô (Lô Cuốn) đổi góc liên tục: phần vươn của nó đã nằm trong `extendNow` (RobotBody.extension), không cộng lại.
+  const chuteReach = def.tilt ? 0 : Math.max(0, chuteExit(def, armFrac)?.reach ?? 0)
+  const extent = Math.max(w, l) + extendNow + armOverhang(def, armFrac) + chuteReach
   const out: { ok: boolean | 'note'; text: string }[] = [
     { ok: startOk, text: `R01 kích thước xuất phát (cả móc đã thu): ${mm(w)} × ${mm(l)} × ${mm(h)} mm (giới hạn 300 × 300 × 850 mm)` },
     { ok: extent <= 0.5 + 1e-9, text: `Mở rộng một chiều: ${mm(extent)} mm / 500 mm` },
@@ -228,6 +261,10 @@ export const LIFT_AXIS: Partial<Record<RobotType, 'forward' | 'up'>> = { co: 'up
 
 /** Cửa ra của lồng ở S1 = `frac` × 180° (m, `reach` tính từ mũi khung), hoặc null nếu robot xả bóng theo `release`. */
 export function chuteExit(def: RobotDef, frac: number): { reach: number; y: number } | null {
+  if (def.tilt) {
+    const a = tiltAngle(def.tilt, frac)
+    return { reach: def.tilt.len * Math.cos(a), y: def.tilt.pivotY + def.tilt.len * Math.sin(a) }
+  }
   const c = def.chute
   if (!c) return null
   const t = def.chuteLift

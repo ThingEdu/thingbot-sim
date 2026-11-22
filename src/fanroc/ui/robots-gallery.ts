@@ -58,7 +58,8 @@ interface Viewer {
 /** Tư thế cơ cấu lúc `t` giây khi chạy thử: chu kỳ 6 s — vươn / nâng, kẹp đóng mở, cửa xả, con lăn quay. */
 export function demoPose(def: RobotDef, t: number): { extend: number; armFrac: number; grip: boolean; gate: boolean; intake: number } {
   const w = (Math.sin((t / 6) * Math.PI * 2 - Math.PI / 2) + 1) / 2
-  return { extend: def.maxExtend * w, armFrac: w, grip: t % 3 < 1.5, gate: t % 6 > 3, intake: 1 }
+  // Khung lô (Lô Cuốn) bắt đầu dựng đứng (S1 = 180°), hạ xuống sát sân rồi dựng lại.
+  return { extend: def.maxExtend * w, armFrac: def.tilt ? 1 - w : w, grip: t % 3 < 1.5, gate: t % 6 > 3, intake: 1 }
 }
 
 let liveViewers = 0
@@ -88,7 +89,7 @@ async function createViewer(host: HTMLElement, cfg: RobotConfig): Promise<Viewer
   let def = ROBOTS[cfg.type]
   let demoT: number | null = null
   const setPose = () => {
-    Object.assign(pose, demoT === null ? { extend: 0, armFrac: 0, grip: true, gate: false, intake: 0 } : demoPose(def, demoT))
+    Object.assign(pose, demoT === null ? { extend: 0, armFrac: def.tilt ? 1 : 0, grip: true, gate: false, intake: 0 } : demoPose(def, demoT))
     const g = localGripPoint(def, pose.extend, pose.armFrac)
     pose.grip3.set(g.x, g.y, g.z)
     pose.hasFlag = def.flag && pose.grip
@@ -96,7 +97,7 @@ async function createViewer(host: HTMLElement, cfg: RobotConfig): Promise<Viewer
   // Khung robot vừa khung hình: lùi camera theo cỡ robot (kể cả phần vươn tối đa) thay vì một khoảng cố định.
   const frame3 = () => {
     // Bán kính khối bao (xoay quanh trục đứng nên lấy cả đường chéo đáy) / tan(nửa góc nhìn), thêm lề.
-    const rad = Math.hypot(def.size.w, def.size.l + 2 * def.maxExtend, def.size.h) / 2
+    const rad = Math.hypot(def.size.w, def.size.l + 2 * (def.maxExtend + (def.tilt?.len ?? 0)), def.size.h) / 2
     const d = (rad / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.3 // lề: gàu / tay nhô khỏi cỡ xuất phát
     camera.position.set(0.62, 0.5, 0.62).normalize().multiplyScalar(d)
     camera.lookAt(0, def.size.h * 0.45, 0)
@@ -343,7 +344,7 @@ export function createRobotsGallery(root: HTMLElement, o: { season: string; open
     cards.setAttribute('aria-label', 'Chọn robot mẫu')
     for (const t of Object.keys(ROBOTS) as RobotType[]) {
       const d = ROBOTS[t]
-      const c = btn('', () => pick({ type: t, drive: d.drives[0], actuator: cfg.actuator }), 'pk-card')
+      const c = btn('', () => pick({ type: t, drive: d.drives[0], actuator: d.actuator ?? cfg.actuator }), 'pk-card')
       c.dataset.robot = t
       c.setAttribute('aria-pressed', String(t === cfg.type))
       c.append(el('h4', undefined, d.name), el('small', undefined, `${d.drives.map((x) => DRIVE_NAME[x]).join(' · ')}`))
