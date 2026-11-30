@@ -473,3 +473,21 @@ test('Lô Cuốn: khung dựng thì lô không cuốn; hạ khung (S1 0°) mới
   const y = w.balls[0].body!.translation().y
   assert.ok(y > 0.15, `bóng ra ở đầu khung cao, y = ${y.toFixed(3)}`)
 })
+
+test('Máng Nghiêng: xuất phát gọn 300 mm; Human Player nạp 5 bóng; chốt S3 đóng thì giữ, mở thì bóng lăn ra cửa máng lệch phải mũi, thấp', async () => {
+  const MN: RobotConfig = { type: 'mangNghieng', drive: 'diff2', actuator: 'tt' }
+  assert.ok(ROBOTS.mangNghieng.size.l <= 0.3 && ROBOTS.mangNghieng.size.w <= 0.3, 'vừa khung xuất phát 300 × 300')
+  const { w, r } = await corridor(MN)
+  for (let i = 0; i < 6; i++) (w.placeBall(i, { x: 1.5, y: BALL_R, z: 0.3 * i }), w.trayBall(i)) // 6 bóng trên khay Human Player
+  const took = [0, 1, 2, 3, 4, 5].map((i) => r.take(i))
+  assert.deepEqual(took, [true, true, true, true, true, false], 'máng chứa 5 quả')
+  drive(w, r, { S3: 0 }, 1)
+  assert.equal(r.stored.length, 5, 'chốt đóng: bóng nằm yên trong máng')
+  assert.ok(ruleChecks(MN, r.extension).every((c) => c.ok), JSON.stringify(ruleChecks(MN, r.extension)))
+  drive(w, r, { S3: 180 }, 0.05)
+  assert.ok(r.stored.length < 5, 'mở chốt: bóng lăn ra')
+  const out = r.releasePoint()
+  assert.ok(out.x > 0.04 && out.x < 0.08, `cửa máng lệch phải mũi ~57 mm, x = ${out.x.toFixed(3)}`)
+  assert.ok(out.y > 0.06 && out.y < 0.09, `cửa máng thấp (Rãnh 1 / Khu Chữa Cháy), y = ${out.y.toFixed(3)}`)
+  assert.ok(Math.abs(out.z - (0.9 - 0.14)) < 0.02, `cửa ra ở mũi, z = ${out.z.toFixed(3)}`)
+})

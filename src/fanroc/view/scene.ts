@@ -814,7 +814,12 @@ export function createScene(el: HTMLElement): FanrocScene {
         const lift = r.def.type === 'co' ? r.extend : 0
         if (r.def.cad === 'maker') cadToModel(r.def, chuteSlot(o.n, tmp, chuteExitModel(r.def, r.armFrac, exitTmp))).multiplyScalar(0.001)
         // Lô Cuốn: bóng nằm trong máng cam ngay sau trục khung, hai quả một hàng.
-        else if (r.def.tilt) tmp.set(((o.n % 2) - 0.5) * 0.034, 0.075 + Math.floor(o.n / 2) * 0.04, r.def.size.l / 2 - 0.045)
+        else if (r.def.trough) {
+          // Máng Nghiêng: bóng xếp một hàng từ cửa ra (quả 0) ngược lên đầu cao của máng.
+          const { exit, rear, y0, y1 } = r.def.trough
+          const k = Math.min(1, (o.n * 2 * BALL_R) / Math.hypot(rear.x - exit.x, rear.z - exit.z))
+          tmp.set(exit.x + (rear.x - exit.x) * k, y0 + (y1 - y0) * k, exit.z + (rear.z - exit.z) * k)
+        } else if (r.def.tilt) tmp.set(((o.n % 2) - 0.5) * 0.034, 0.075 + Math.floor(o.n / 2) * 0.04, r.def.size.l / 2 - 0.045)
         else tmp.set(((o.n % 3) - 1) * 0.042, r.def.size.h + BALL_R + 0.004 + lift + Math.floor(o.n / 3) * 0.042, -0.02)
         put(i, robotViews[o.r].model.group.localToWorld(tmp))
       } else if (b.st === 'tray') {

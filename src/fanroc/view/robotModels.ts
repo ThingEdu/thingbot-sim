@@ -151,6 +151,7 @@ const BASES: Partial<Record<RobotConfig['type'], Base>> = {
   co: { track: 80, z: [90, -70] },
   sort: { track: 107, z: [70, -60] },
   loCuon: { track: 135, z: [55, -70], passive: 'plain' },
+  mangNghieng: { track: 135, z: [50, -85], passive: 'plain' },
 }
 
 function buildDrive(cfg: RobotConfig, g: THREE.Group): Wheel[] {
@@ -339,7 +340,47 @@ function buildLoCuon(cfg: RobotConfig, g: THREE.Group): Omit<Parts, 'wheels'> {
   }
 }
 
-const BUILD = { ui: buildUi, co: buildCo, sort: buildSort, loCuon: buildLoCuon }
+/**
+ * Máng Nghiêng (CAD "Chốt đi"): tấm đế, máng chữ V nằm chéo từ cửa ra lệch phải ở mũi lên đầu cao lệch trái phía sau,
+ * dây chun vàng giăng trên miệng máng, servo SG90 (S3) dưới cửa ra với cần chốt chặn bóng — mở thì cần quay lên.
+ */
+function buildMangNghieng(cfg: RobotConfig, g: THREE.Group): Omit<Parts, 'wheels'> {
+  const { exit, rear, y0, y1 } = ROBOTS[cfg.type].trough!
+  const yellow = mat(0xe8b923, { roughness: 0.6 })
+  const blue = mat(0x2f4fd8)
+  g.add(box(240, 3, 245, M.plate, 0, 45, -17), cadPart('board', 0, 30, -40), cadPart('battery', 0, 30, -100, Math.PI / 2))
+  const dx = (rear.x - exit.x) * 1000
+  const dz = (rear.z - exit.z) * 1000
+  const len = Math.hypot(dx, dz)
+  const floor = y0 * 1000 - 22 // đáy máng: tâm bóng ở cửa ra cao y0
+  const trough = new THREE.Group()
+  trough.position.set(exit.x * 1000, floor, exit.z * 1000)
+  trough.rotation.order = 'YXZ'
+  trough.rotation.set(Math.atan2((y1 - y0) * 1000, len), Math.atan2(-dx, -dz), 0)
+  trough.add(box(16, 3, len, M.grey, 0, 0, -len / 2))
+  for (const sx of [-1, 1]) {
+    const wall = box(3, 62, len, M.grey, sx * 26, 28, -len / 2)
+    wall.rotation.z = sx * -0.4
+    trough.add(wall)
+    const band = cyl(1.5, len, yellow, 6)
+    band.rotation.x = Math.PI / 2
+    band.position.set(sx * 12, 56, -len / 2)
+    trough.add(band)
+  }
+  trough.add(box(12, 22, 23, blue, 0, -16, -12))
+  const horn = new THREE.Group()
+  horn.position.set(0, 2, 3)
+  horn.add(box(5, 32, 3, M.sensor, 0, 16, 0))
+  trough.add(horn)
+  g.add(trough)
+  return {
+    update: (p) => {
+      horn.rotation.x = p.gate ? -1.4 : 0
+    },
+  }
+}
+
+const BUILD = { ui: buildUi, co: buildCo, sort: buildSort, loCuon: buildLoCuon, mangNghieng: buildMangNghieng }
 
 /**
  * Mẫu Maker theo CAD Onshape (cadModel.ts): thân + thanh răng + tay vòng + 4 bánh. Thanh răng lùi ra sau theo

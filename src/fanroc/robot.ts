@@ -185,15 +185,15 @@ export class RobotBody {
   }
 
   /** Điểm cách mũi xe thêm `ahead` theo phương ngang và cao `y` so với sàn. */
-  private ahead(ahead: number, y: number): { x: number; y: number; z: number } {
-    return this.along(this.def.size.l / 2 + ahead, y)
+  private ahead(ahead: number, y: number, side = 0): { x: number; y: number; z: number } {
+    return this.along(this.def.size.l / 2 + ahead, y, side)
   }
 
-  /** Điểm cách tâm xe `d` theo trục xe (âm = phía sau) và cao `y` so với sàn. */
-  private along(d: number, y: number): { x: number; y: number; z: number } {
+  /** Điểm cách tâm xe `d` theo trục xe (âm = phía sau), lệch phải `side` và cao `y` so với sàn. */
+  private along(d: number, y: number, side = 0): { x: number; y: number; z: number } {
     const t = this.body.translation()
-    const { f } = this.axes()
-    return { x: t.x + f.x * d, y: t.y + y, z: t.z + f.z * d }
+    const { f, r } = this.axes()
+    return { x: t.x + f.x * d + r.x * side, y: t.y + y, z: t.z + f.z * d + r.z * side }
   }
 
   private get liftUp(): number {
@@ -204,7 +204,7 @@ export class RobotBody {
   releasePoint(): { x: number; y: number; z: number } {
     const c = chuteExit(this.def, this.armFrac)
     if (c && this.def.chuteBehind) return this.along(-(this.def.size.l / 2 + c.reach), c.y)
-    if (c) return this.ahead(c.reach, c.y)
+    if (c) return this.ahead(c.reach, c.y, this.def.chute?.side)
     return this.ahead(this.def.release.reach + this.forwardExtend, this.def.release.y + this.liftUp)
   }
 

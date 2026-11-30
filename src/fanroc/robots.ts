@@ -5,7 +5,7 @@ import type { Ps2Button } from './programs.ts'
 import { ZONES } from './layout.ts'
 import { HOOK_LABEL, HOOK_TIP, hookTop } from './ladder.ts'
 
-export type RobotType = 'maker' | 'makerLift' | 'makerIntake' | 'makerPro' | 'ui' | 'co' | 'sort' | 'loCuon'
+export type RobotType = 'maker' | 'makerLift' | 'makerIntake' | 'makerPro' | 'ui' | 'co' | 'sort' | 'loCuon' | 'mangNghieng'
 export type Drive = 'diff2' | 'omni' | 'mecanum'
 export type Actuator = 'tt' | 's360'
 
@@ -49,7 +49,7 @@ export interface RobotDef {
    * Bóng ra ở cửa máng thay cho `release` (Mẫu Maker: lồng ống cong xuống vòng cửa ra trước thân, servo S3 chặn cửa; không
    * có cơ cấu nâng hạ nên chỉ tới Rãnh 1). `reach` tính từ mũi khung (âm = lùi vào trong thân), `y` là tâm bóng so với sàn.
    */
-  chute?: { reach: number; y: number }
+  chute?: { reach: number; y: number; side?: number }
   /**
    * Cửa ra của lồng ở ĐUÔI xe (Mẫu Maker vẽ quay đầu, anh Tuấn chốt 10/11: hai càng lõm ủn bóng ở mũi, vòng cửa ra ở
    * đuôi): điểm xả là `chute` lật ra sau tâm xe — `reach` khi đó tính từ mép đuôi; bóng lăn ra phía sau.
@@ -75,6 +75,12 @@ export interface RobotDef {
    * bóng ở đầu khung — góc khung chọn độ cao đổ bóng. Thay cho `chute` / cửa xả S3.
    */
   tilt?: { len: number; pivotY: number; min: number; max: number }
+  /**
+   * Máng chữ V nằm chéo trên nóc (Onshape "Chốt đi", anh Tuấn 26/11): bóng Human Player bỏ vào đầu cao `rear` lăn xuống
+   * đầu thấp `exit` ở mũi, servo SG90 (S3) chặn cửa. Toạ độ trong hình robot (m): x dương = bên trái, z dương = tới
+   * trước; `y0` / `y1` là tâm bóng ở cửa ra / đầu cao. `chute` lấy cửa ra từ đây.
+   */
+  trough?: { exit: { x: number; z: number }; rear: { x: number; z: number }; y0: number; y1: number }
   /** Cơ cấu M3 / M4 mặc định của mẫu (không có: động cơ TT). */
   actuator?: Actuator
 }
@@ -108,6 +114,13 @@ const TALL_H = 0.35
 
 /** Khung lô nghiêng của Mẫu Lô Cuốn: dài 190 mm, trục cao 50 mm, từ −10° (đầu khung chạm sân) tới 90° (dựng đứng). */
 const LO_TILT = { len: 0.19, pivotY: 0.05, min: (-10 * Math.PI) / 180, max: Math.PI / 2 }
+
+/**
+ * Máng Nghiêng theo CAD "Chốt đi" (đế 240 × 245, máng thò 35 mm khỏi mép trước tấm đế ⇒ dài 283; cao 137): cửa ra lệch
+ * phải 57 mm, đầu cao lệch trái 44 mm, máng dài ~236 mm ⇒ 5 bóng; đáy máng dâng 40 mm từ cửa ra tới đầu cao.
+ */
+const MANG = { exit: { x: -0.057, z: 0.138 }, rear: { x: 0.044, z: -0.073 }, y0: 0.072, y1: 0.112 }
+const MANG_L = 0.283
 
 export const ROBOTS: Record<RobotType, RobotDef> = {
   maker: MAKER,
@@ -180,6 +193,20 @@ export const ROBOTS: Record<RobotType, RobotDef> = {
     hook: { port: 'S2', button: 'SQUARE' },
     release: { y: 0.1, reach: 0.05 }, maxExtend: 0,
     tilt: LO_TILT,
+  },
+  // Bản đơn giản từ Onshape "Chốt đi" (26/11): đế 4 bánh D65 như Lô Cuốn, không cơ cấu nhặt bóng — về Khu Tiếp Tế nhận bóng
+  // của Human Player vào máng chữ V, servo SG90 ở S3 làm chốt cửa máng. Cửa ra thấp ⇒ Rãnh 1 / Khu Chữa Cháy.
+  mangNghieng: {
+    type: 'mangNghieng', name: 'Máng Nghiêng',
+    size: { w: 0.24, l: MANG_L, h: 0.137 },
+    drives: ['diff2'],
+    mech: {},
+    servos: { S2: HOOK_LABEL, S3: 'Chốt máng (SG90)' },
+    storage: 5, hpLoad: false, flag: false,
+    hook: { port: 'S2', button: 'SQUARE' },
+    release: { y: 0.1, reach: 0.05 }, maxExtend: 0,
+    trough: MANG,
+    chute: { reach: MANG.exit.z - MANG_L / 2, y: MANG.y0, side: -MANG.exit.x },
   },
 }
 
