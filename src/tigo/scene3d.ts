@@ -7,6 +7,7 @@
 // Toạ độ cảnh = mm của sân: x cảnh = x sân − W/2, z cảnh = y sân − H/2 (phía vùng xuất phát là +z, gần người xem), y lên.
 // Robot: mũi xe là −z của hình, bên phải xe là +x; rotation.y = −th (th của world.ts: 0 = hướng lên, dương = cùng chiều kim
 // đồng hồ nhìn từ trên).
+import { cadPart } from '../fanroc/view/cadModel.ts'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { allTapes, LAB_SLOTS, type Arena, type Pt } from './field.ts'
@@ -292,7 +293,7 @@ function sideClamp(t: Tool, hw: number): { group: THREE.Group; arm: THREE.Object
   const x0 = -(hw + t.depth)
   g.add(box(4, 72, t.width, M.tool, x0 + 2, 38, 0))
   g.add(box(30, 4, 40, M.tool, x0 + 19, 74, 0))
-  g.add(box(23, 22, 12, M.servo, x0 + 18, 87, 0))
+  g.add(cadPart('servo', x0 + 18, 93, 0, Math.PI / 2))
   // trục quay của tay móc ở đỉnh servo, tay chìa ra ngoài (−x) rồi ngón thả xuống phía ngoài dầm
   const pivot = new THREE.Group()
   pivot.position.set(x0 + 10, 100, 0)
@@ -310,22 +311,20 @@ function buildRobot(t: RobotTemplate, name: string): RobotModel {
   // hai tầng khung, cột đồng
   root.add(box(t.w, 4, t.l, plate, 0, 16, 0), box(t.w - 6, 4, t.l - 6, plate, 0, 46, 0))
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) root.add(cyl(3, 28, M.hub, 8).translateX(sx * (hw - 10)).translateY(32).translateZ(sz * (hl - 10)))
-  // pin 2 × 18650 dưới tầng trên, mạch ThingCore trên nóc (module ESP32-C3, cầu H)
-  root.add(box(76, 22, 42, M.dark, 0, 30, 18))
-  root.add(box(64, 2, 74, M.pcb, 0, 49, 0), box(18, 3, 26, M.chip, 0, 51.5, -14), box(10, 3, 10, M.dark, 18, 51.5, 16))
+  // linh kiện CAD thật (bộ "Bộ thingbot mới" của TiFa, assets/robot-parts.json): khay pin 2 × 18650 giữa hai tầng,
+  // mạch ThingBot Core trên nóc, 2 động cơ giảm tốc
+  root.add(cadPart('battery', 0, 30, 8, Math.PI / 2))
+  root.add(cadPart('board', 0, 57, -4))
+  for (const s of [-1, 1]) root.add(cadPart('motor', s * (t.track / 2 - 22), 30, 0))
   // nút dừng khẩn cấp nắp đỏ (luật RFG)
   root.add(cyl(11, 14, M.red, 20).translateY(55).translateZ(hl - 22).translateX(-hw + 24))
   // bánh 65 mm hai bên giữa khung, bánh tự lựa ở đuôi
   const wheels: THREE.Object3D[] = []
   for (const s of [-1, 1]) {
     const w = new THREE.Group()
-    const tire = cyl(32.5, 24, M.tire, 28)
-    tire.rotation.z = Math.PI / 2
-    const hub = cyl(14, 26, M.hub, 16)
-    hub.rotation.z = Math.PI / 2
-    const spoke = box(26.5, 4, 40, M.white)
-    w.add(tire, hub, spoke)
-    w.position.set(s * (t.track / 2 + 8), 32.5, 0)
+    // bánh CAD: lốp quay ra phía −x ở bánh trái, xoay 180° cho bánh phải
+    w.add(cadPart('wheel', 0, 0, 0, s > 0 ? Math.PI : 0))
+    w.position.set(s * (t.track / 2 + 8), 34.5, 0)
     wheels.push(w)
     root.add(w)
   }
@@ -621,9 +620,10 @@ function disposeTree(root: THREE.Object3D): void {
   const done = new Set<{ dispose(): void }>()
   root.traverse((o) => {
     if (o instanceof THREE.Mesh || o instanceof THREE.Sprite || o instanceof THREE.Line) {
-      done.add(o.geometry)
+      // lưới CAD dùng chung cho mọi robot (cadModel.ts đánh dấu userData.shared): không giải phóng
+      if (!o.geometry.userData.shared) done.add(o.geometry)
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-        if (shared.has(m)) continue
+        if (shared.has(m) || o.geometry.userData.shared) continue
         done.add(m)
         const map = (m as THREE.MeshStandardMaterial).map
         if (map) done.add(map)

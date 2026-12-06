@@ -2,6 +2,7 @@
 // tự do), Lượt thi RFG (2 robot, 2 phút, chấm đúng luật) và Robot mẫu (bản vẽ, linh kiện, cách lắp, đấu dây).
 // Chương trình khối là khối ThingBlock thật; bấm Chạy thì sinh mã mô phỏng bằng bộ sinh mã của ThingBlock, chạy trên
 // bo ThingBot ảo (thingblock-sim) khớp nhịp với vật lý TiGO (runner.ts) — giống hệt phép thử lessons.test.ts.
+import { initPhysics } from './phys3d.ts'
 import * as ScratchBlocks from '@scratch/scratch-blocks'
 import { Session } from '@thingblock/thingblock-sim'
 import { createBlocks, type BlocksApi } from '../blocks.ts'
@@ -74,7 +75,19 @@ const state = {
   senior: store.get('senior', false),
   /** Sai số thật (Xưởng và Thi đấu): bánh lệch, pin yếu dần, sàn dao động; mỗi lần đặt lại là một seed mới. */
   real: store.get('real', true),
+  /** Băng ghi lượt chạy (10 khung/giây) để "Xem lại vệt" như TiFa; null khi đang xem trực tiếp. */
+  tape: [] as Snap[],
+  replayT: null as number | null,
 }
+
+/** Một khung của băng ghi: tư thế robot, chỗ vật phẩm, độ dài vệt. */
+interface Snap {
+  t: number
+  robots: { x: number; y: number; th: number; vL: number; vR: number; servo: number | null }[]
+  items: { x: number; y: number; a?: number }[]
+  trail: number[]
+}
+const TAPE_DT = 0.1
 const noiseOpt = () => (state.real ? { seed: Math.floor(Math.random() * 1e9) } : undefined)
 
 registerTigo()
@@ -128,7 +141,8 @@ function makeWorld(): TigoWorld {
     const pose = state.wsArena === 'rfg' ? workshopPose(state.wsRobot) : undefined
     return new TigoWorld({ arena: state.wsArena, robots: [{ robot: state.wsRobot, pose }], items, noise: noiseOpt() })
   }
-  return new TigoWorld({ arena: 'rfg', robots: TEAMS[state.team].robots, items: 'rfg', noise: noiseOpt() })
+  const T = TEAMS[state.team]
+  return new TigoWorld({ arena: 'rfg', robots: T.robots, items: T.items?.() ?? 'rfg', noise: noiseOpt() })
 }
 
 function reset(): void {
@@ -136,9 +150,13 @@ function reset(): void {
   state.world = makeWorld()
   state.runner = null
   state.trails = state.world.robots.map((r) => [{ x: r.x, y: r.y }])
+  state.tape = []
+  state.replayT = null
+  fullTrails = []
   state.graded = false
   blocks?.highlight(undefined)
   updateHud()
+  renderChallenge()
   draw()
 }
 
@@ -148,6 +166,7 @@ function programsForRun(): object[] {
 }
 
 function startRun(): void {
+  stopReplay()
   saveCurrent()
   reset()
   const progs = programsForRun()
@@ -206,6 +225,7 @@ function tick(now: number): void {
         const p = tr[tr.length - 1]
         if (Math.hypot(p.x - r.x, p.y - r.y) > 6) tr.push({ x: r.x, y: r.y })
       })
+      record(run.t)
       const err = run.errors.find(Boolean)
       if (err) {
         showError(err)
@@ -217,9 +237,98 @@ function tick(now: number): void {
     }
     blocks.highlight(run.blocks[state.mode === 'match' ? state.matchSlot : 0])
     updateHud()
+    if (now - lastPanel > 250) {
+      lastPanel = now
+      renderChallenge()
+    }
   }
+  if (state.replayT !== null) stepReplay((dt / 1000) * state.speed)
   draw()
   requestAnimationFrame(tick)
+}
+let lastPanel = 0
+
+// ---------- băng ghi và xem lại vệt ----------
+function record(t: number): void {
+  const w = state.world
+  if (!w) return
+  const lastT = state.tape.length ? state.tape[state.tape.length - 1].t : -1
+  if (t - lastT < TAPE_DT - 1e-6) return
+  state.tape.push({
+    t,
+    robots: w.robots.map((r) => ({ x: r.x, y: r.y, th: r.th, vL: r.vL, vR: r.vR, servo: r.servo })),
+    items: w.items.map((i) => ({ x: i.x, y: i.y, a: i.a })),
+    trail: state.trails.map((tr) => tr.length),
+  })
+}
+
+/** Đặt thế giới (chỉ phần hình) về khung của băng ghi ở thời điểm `t`. */
+function applySnap(snap: Snap): void {
+  const w = state.world
+  if (!w) return
+  snap.robots.forEach((p, i) => Object.assign(w.robots[i], p))
+  snap.items.forEach((p, i) => Object.assign(w.items[i], p))
+}
+
+let fullTrails: Pt[][] = []
+function startReplay(): void {
+  if (state.running || state.tape.length < 2) return
+  fullTrails = state.trails.map((tr) => tr.slice())
+  state.replayT = 0
+  updateHud()
+}
+function stepReplay(dt: number): void {
+  const tape = state.tape
+  state.replayT = (state.replayT ?? 0) + dt
+  const t = state.replayT
+  let k = tape.findIndex((f) => f.t >= t)
+  const end = k < 0
+  if (end) k = tape.length - 1
+  const snap = tape[k]
+  applySnap(snap)
+  state.trails = fullTrails.map((tr, i) => tr.slice(0, Math.max(1, snap.trail[i])))
+  $('#clock').textContent = `Xem lại ${snap.t.toFixed(1)} s`
+  if (end) stopReplay()
+}
+function stopReplay(): void {
+  if (state.replayT === null) return
+  state.replayT = null
+  const tape = state.tape
+  if (tape.length) applySnap(tape[tape.length - 1])
+  if (fullTrails.length) state.trails = fullTrails
+  updateHud()
+}
+
+// ---------- bảng thử thách nổi trên sân (như TiFa) ----------
+function renderChallenge(): void {
+  const box = $('#challenge')
+  const run = state.runner
+  if (state.mode === 'lesson') {
+    const L = state.lesson
+    const g = run ? L.grade(run, state.program[0] ?? {}) : null
+    const rows = L.goals.map((goal, i) => {
+      const ok = !!g && g.stars > i
+      return el('li', { class: ok ? 'ok' : '' }, el('span', { class: 'tick' }, ok ? '✓' : '○'), el('span', { class: 'st' }, '★'.repeat(i + 1)), ` ${goal}`)
+    })
+    const hint = g?.checks.find((c) => !c.ok)?.text ?? (g ? 'Đạt đủ 3 sao!' : 'Bấm ▶ Chạy để thử.')
+    box.replaceChildren(
+      el('div', { class: 'head' }, el('b', {}, `THỬ THÁCH · BÀI ${L.id}`), el('span', {}, `${g?.stars ?? 0}/3 ★`)),
+      el('ul', {}, ...rows),
+      el('div', { class: 'hint' }, hint),
+    )
+    box.hidden = false
+    return
+  }
+  if (state.mode === 'match' || (state.mode === 'workshop' && state.wsArena === 'rfg')) {
+    const sc = rfgScore(state.world?.items ?? [], state.senior)
+    box.replaceChildren(
+      el('div', { class: 'head' }, el('b', {}, 'BẢNG ĐIỂM RFG'), el('span', {}, `${sc.total} điểm`)),
+      el('ul', {}, ...sc.lines.map((l) => el('li', { class: l.points > 0 ? 'ok' : '' }, el('span', { class: 'tick' }, l.points > 0 ? '✓' : '○'), el('span', { class: 'st' }, l.got), ` ${l.text.replace(/ \(.*$/, '')}`))),
+    )
+    box.hidden = false
+    return
+  }
+  box.hidden = true
 }
 
 function finish(): void {
@@ -239,6 +348,7 @@ function finish(): void {
   }
   state.graded = true
   updateHud()
+  renderChallenge()
   if (state.mode !== 'lesson') renderPanel()
 }
 
@@ -283,6 +393,9 @@ function updateHud(): void {
   $('#clock').textContent = state.mode === 'match' ? fmtClock(Math.max(0, lim - t)) : `${t.toFixed(1)} s / ${lim} s`
   $<HTMLButtonElement>('#run').disabled = state.running
   $<HTMLButtonElement>('#stop').disabled = !state.running
+  const rp = $<HTMLButtonElement>('#replay')
+  rp.disabled = state.running || state.tape.length < 2
+  rp.classList.toggle('on', state.replayT !== null)
   if (state.mode === 'match' || (state.mode === 'workshop' && state.wsArena === 'rfg')) {
     const sc = rfgScore(state.world?.items ?? [], state.senior)
     $('#score').textContent = `${sc.total} điểm`
@@ -580,6 +693,7 @@ function boot(): void {
     finish()
   }
   $('#reset').onclick = () => reset()
+  $('#replay').onclick = () => (state.replayT === null ? startReplay() : stopReplay())
   $('#press').onclick = () => (manualPress = performance.now() + 300)
   const real = $<HTMLInputElement>('#real')
   real.checked = state.real
@@ -608,4 +722,7 @@ function boot(): void {
   })
 }
 
-boot()
+// Vật lý 3D thật (Rapier, như TiFa): nạp lõi WASM trước khi dựng thế giới đầu tiên; lỗi thì chạy mô hình phẳng.
+initPhysics()
+  .catch((e) => console.warn('TiGO: không nạp được Rapier, dùng mô hình phẳng', e))
+  .finally(boot)

@@ -9,6 +9,7 @@
 // - Càng trước ôm vật khi xe tiến / quay, nhả khi xe lùi; nạng sau ôm dầm khi xe lùi, nhả khi xe tiến (robots.ts).
 import { ARENAS, BEAM_TARGETS, floorIr, inRect, LAB_SLOTS, RFG_ZONES, type Arena, type ArenaId, type Pose, type Pt, type Rect } from './field.ts'
 import { ROBOTS, type RobotId, type RobotTemplate, type Tool } from './robots.ts'
+import { Phys3D, physicsReady } from './phys3d.ts'
 
 /** Tốc độ mặt bánh khi lệnh 100 %, mm/s (động cơ TT + bánh 65 mm, pin 2 × 18650). */
 export const V_MAX = 400
@@ -100,12 +101,17 @@ export interface WorldOpts {
   arena: ArenaId
   robots: RobotSpec[]
   /** Vật phẩm: 'rfg' = đủ bộ đề RFG; 'samples' = chỉ 3 mẫu; 'kits' = 10 hộp thuốc trong khay; mảng = tự đặt. */
-  items?: 'rfg' | 'samples' | 'kits' | 'none' | Item[]
+  items?: 'rfg' | 'rfg-san' | 'samples' | 'kits' | 'none' | Item[]
   /**
    * Sai số thật (robot ThingCore không có encoder): mỗi bánh mạnh / yếu khác nhau vài %, pin yếu dần theo thời gian,
    * mặt sàn làm tốc độ dao động. Cùng seed ⇒ cùng kết quả (phép thử lặp lại được). Bỏ trống = robot "hoàn hảo".
    */
   noise?: { seed: number; level?: number }
+  /**
+   * Động cơ vật lý: '3d' = Rapier 3D thật (như TiFa: vật có khối lượng, ma sát, va chạm thật; cần `await initPhysics()`
+   * trước); 'phang' = mô hình phẳng đơn giản cũ. Mặc định '3d' khi Rapier đã nạp, không thì 'phang'.
+   */
+  engine?: '3d' | 'phang'
 }
 
 /** Số giả ngẫu nhiên có seed (mulberry32), 0…1. */
@@ -154,6 +160,17 @@ export function rfgItems(): Item[] {
   return out
 }
 
+/**
+ * Bộ RFG với dầm không nạp sẵn: dầm nhỏ nằm dọc trong vùng xuất phát, sát tường dưới, tâm x = `beamX` (robot đẩy nó sau
+ * khi lược xong mẫu); dầm lớn để ngoài sân. Hộp thuốc vẫn nạp sẵn lên khay ủi nếu có.
+ */
+export function rfgSanItems(beamX = 760): Item[] {
+  const out = rfgItems()
+  Object.assign(out.find((i) => i.id === 'bB')!, { x: beamX, y: 1015, a: 0 })
+  Object.assign(out.find((i) => i.id === 'bA')!, { x: -500, y: -500 })
+  return out
+}
+
 export class TigoWorld {
   readonly arena: Arena
   readonly robots: RobotState[]
@@ -162,6 +179,8 @@ export class TigoWorld {
   /** Mức sai số (0 = hoàn hảo). */
   readonly noise: number
   private rand: () => number
+  /** Lõi Rapier khi chạy vật lý 3D thật, null = mô hình phẳng. */
+  readonly phys: Phys3D | null = null
 
   constructor(opts: WorldOpts) {
     this.arena = ARENAS[opts.arena]
@@ -179,22 +198,45 @@ export class TigoWorld {
     const items = opts.items ?? 'none'
     if (Array.isArray(items)) this.items = items.map((i) => ({ ...i }))
     else if (items === 'rfg') this.items = rfgItems()
+    else if (items === 'rfg-san') this.items = rfgSanItems()
     else if (items === 'samples') this.items = rfgItems().filter((i) => i.kind === 'sample')
     else if (items === 'kits') this.items = rfgItems().filter((i) => i.kind === 'kit')
     else this.items = []
+    const engine = opts.engine ?? (physicsReady() ? '3d' : 'phang')
+    if (engine === '3d') this.phys = new Phys3D(this.solids(), this.robots, this.items)
     this.preload()
+  }
+
+  get engine(): '3d' | 'phang' {
+    return this.phys ? '3d' : 'phang'
+  }
+
+  /** Vật vào càng / kẹp (cập nhật vật lý 3D). */
+  private grab(r: RobotState, idx: number, h: Hold): void {
+    h.item.heldBy = idx
+    this.phys?.attach(idx, h.item, h.a, h.b, h.along)
+  }
+
+  /** Nhả hết vật trong một càng. */
+  private drop(list: Hold[]): void {
+    for (const h of list) {
+      h.item.heldBy = null
+      this.phys?.detach(h.item)
+    }
   }
 
   /** Nạp sẵn: hộp thuốc vào khay ủi, dầm lớn vào kẹp bên, các dầm còn lại vào càng sau (theo thứ tự robot). */
   private preload(): void {
     const kits = this.items.filter((i) => i.kind === 'kit')
-    const beams = this.items.filter((i) => i.kind === 'beam')
+    // chỉ nạp dầm chưa đặt lên sân
+    const beams = this.items.filter((i) => i.kind === 'beam' && i.x < -50 && i.x > -200)
     this.robots.forEach((r, idx) => {
       if (r.tpl.side?.kind === 'clamp') {
         const b = beams.shift()
         if (b) {
-          r.side.push({ item: b, ...this.sideSlot(r), along: true })
-          b.heldBy = idx
+          const h: Hold = { item: b, ...this.sideSlot(r), along: true }
+          r.side.push(h)
+          this.grab(r, idx, h)
           this.place(r)
         }
       }
@@ -252,8 +294,9 @@ export class TigoWorld {
     if (!tool) return false
     const s = this.slot(r, tool, side, it, b0)
     if (!s) return false
-    ;(side === 'front' ? r.front : r.rear).push({ item: it, ...s })
-    it.heldBy = idx
+    const h: Hold = { item: it, ...s }
+    ;(side === 'front' ? r.front : r.rear).push(h)
+    this.grab(r, idx, h)
     this.place(r)
     return true
   }
@@ -281,7 +324,7 @@ export class TigoWorld {
     const front = r.tpl.front
     if (front) {
       if (v < -MOVE_EPS) {
-        for (const h of r.front) h.item.heldBy = null
+        this.drop(r.front)
         r.front = []
       } else if (v > MOVE_EPS || Math.abs(w) > 0.05) {
         for (const it of this.items) {
@@ -290,8 +333,9 @@ export class TigoWorld {
           if (p.a >= r.tpl.l / 2 && p.a <= r.tpl.l / 2 + front.depth && Math.abs(p.b) <= front.width / 2) {
             const s = this.slot(r, front, 'front', it, p.b)
             if (s) {
-              r.front.push({ item: it, ...s })
-              it.heldBy = idx
+              const h: Hold = { item: it, ...s }
+              r.front.push(h)
+              this.grab(r, idx, h)
             }
           }
         }
@@ -300,15 +344,16 @@ export class TigoWorld {
     const rear = r.tpl.rear
     if (rear) {
       if (v > MOVE_EPS) {
-        for (const h of r.rear) h.item.heldBy = null
+        this.drop(r.rear)
         r.rear = []
       } else if (v < -MOVE_EPS && r.rear.length === 0) {
         for (const it of this.items) {
           if (it.heldBy !== null || it.kind !== 'beam') continue
           const p = this.local(r, it)
           if (p.a <= -r.tpl.l / 2 && p.a >= -(r.tpl.l / 2 + Math.max(rear.depth, 30) + 15) && Math.abs(p.b) <= rear.width / 2) {
-            r.rear.push({ item: it, a: this.rearA(r), b: 0 })
-            it.heldBy = idx
+            const h: Hold = { item: it, a: this.rearA(r), b: 0 }
+            r.rear.push(h)
+            this.grab(r, idx, h)
             break
           }
         }
@@ -316,7 +361,7 @@ export class TigoWorld {
     }
     const side = r.tpl.side
     if (side && r.servo !== null && r.servo >= (side.openDeg ?? 60) && r.side.length) {
-      for (const h of r.side) h.item.heldBy = null
+      this.drop(r.side)
       r.side = []
     }
   }
@@ -510,6 +555,64 @@ export class TigoWorld {
   }
 
   private sub(dt: number): void {
+    if (this.phys) return this.sub3d(dt, this.phys)
+    this.subFlat(dt)
+  }
+
+  /** Động cơ, nhiễu, càng của robot r ở bước này; trả về (v, w) đã lệnh. */
+  private motors(r: RobotState, idx: number, dt: number, battery: number): { v: number; w: number } {
+    if (this.noise > 0) {
+      r.floorT -= dt
+      if (r.floorT <= 0) {
+        r.floorT = NOISE.floorPeriod
+        const f = () => 1 + (this.rand() * 2 - 1) * NOISE.floor * this.noise
+        r.floorL = f()
+        r.floorR = f()
+      }
+    }
+    const ramp = (v: number, cmd: number, k: number) => {
+      const target = ttFraction(cmd) * V_MAX * k
+      const dv = Math.max(-A_MAX * dt, Math.min(A_MAX * dt, target - v))
+      return v + dv
+    }
+    r.vL = ramp(r.vL, r.cmdL, r.gainL * r.floorL * battery)
+    r.vR = ramp(r.vR, r.cmdR, r.gainR * r.floorR * battery)
+    const v = (r.vL + r.vR) / 2
+    const w = (r.vL - r.vR) / r.tpl.track
+    this.tools(r, idx, v, w)
+    return { v, w }
+  }
+
+  /** Một bước vật lý 3D thật (Rapier). */
+  private sub3d(dt: number, P: Phys3D): void {
+    this.t += dt
+    const battery = 1 - NOISE.battery * this.noise * Math.min(1, this.t / 120)
+    const before = this.robots.map((r, idx) => {
+      const { v, w } = this.motors(r, idx, dt, battery)
+      P.drive(idx, r.th, v, w)
+      return { x: r.x, y: r.y, th: r.th, v }
+    })
+    P.step(dt)
+    P.syncItems()
+    this.robots.forEach((r, idx) => {
+      const p = P.pose(idx)
+      const b = before[idx]
+      r.x = p.x
+      r.y = p.y
+      r.th = p.th
+      const moved = Math.hypot(r.x - b.x, r.y - b.y)
+      r.travelled += moved
+      r.turned += Math.abs(r.th - b.th) * (180 / Math.PI)
+      this.place(r)
+      // tì vào tường, hoặc lệnh chạy mà xe gần như đứng yên (kẹt vật, đẩy robot khác)
+      const stuck = Math.abs(b.v) > 60 && moved < Math.abs(b.v) * dt * 0.3
+      const touch = P.touchingWall(idx) || stuck
+      if (touch && !r.touching) r.bumps++
+      r.touching = touch
+    })
+  }
+
+  private subFlat(dt: number): void {
     this.t += dt
     const battery = 1 - NOISE.battery * this.noise * Math.min(1, this.t / 120)
     this.robots.forEach((r, idx) => {

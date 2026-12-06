@@ -12,6 +12,7 @@ import { LESSONS, lessonDone, type Lesson } from './lessons.ts'
 import { TigoRunner, type SessionLike } from './runner.ts'
 import { TigoWorld } from './world.ts'
 import { opcodes, toolbox, ALL_TOOLS } from './prog.ts'
+import { initPhysics } from './phys3d.ts'
 
 const ROOT = resolve(import.meta.dirname, '../..')
 const THINGBLOCK = resolve(process.env.THINGBLOCK_EDITOR ?? resolve(ROOT, '../thingblock-editor-sim'))
@@ -26,6 +27,8 @@ type Headless = {
 export let H: Headless
 
 before(async () => {
+  // như trang: vật lý 3D thật (Rapier); TIGO_ENGINE=phang chạy lại mô hình phẳng cũ
+  if (process.env.TIGO_ENGINE !== 'phang') await initPhysics()
   const dir = mkdtempSync(join(tmpdir(), 'tigo-headless-'))
   const outfile = join(dir, 'headless.mjs')
   await build({
@@ -120,7 +123,7 @@ async function runMatch(team: 'mau' | 'nangcao', noise?: { seed: number; level?:
     assert.equal(g.error, undefined)
     return new H.Session(g.sim, { now: () => 0 })
   })
-  const world = new TigoWorld({ arena: 'rfg', robots: T.robots, items: 'rfg', noise })
+  const world = new TigoWorld({ arena: 'rfg', robots: T.robots, items: T.items?.() ?? 'rfg', noise })
   const run = new TigoRunner(world, sims)
   while (run.t < 120) {
     const down = run.t >= 1 && run.t < 1.3

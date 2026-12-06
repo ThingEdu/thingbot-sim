@@ -327,7 +327,7 @@ export const LESSONS: Lesson[] = [
     guide: [
       'Lắp robot "Cách ly": lược 3 khe ở mũi xe — mỗi khe ôm một mẫu khi xe tiến hoặc quay, lùi lại là mẫu ở lại.',
       'Chạy sang trái: 3 mẫu xếp dọc lọt vào 3 khe của lược.',
-      'Quay phải lên phía lab, đi lên, quay trái hướng vào tường lab, tiến sát tường.',
+      'Quay trụ sang phải (bánh phải đứng yên, bánh trái chạy): lược rộng không quệt tường dưới như khi quay tại chỗ. Đi lên, quay trái hướng vào tường lab, tiến sát tường.',
       'Lùi ra: 3 mẫu ở lại trong 3 khe lab.',
     ],
     robot: 'cachly',
@@ -337,7 +337,7 @@ export const LESSONS: Lesson[] = [
     tools: ['wait'],
     toolbox: toolbox(['wait']),
     starter: program(setup(leg(60, 60, 1.2), stop())),
-    solution: program(setup(go(1.25), R90(), go(1.45), L90(), go(1.2), back(0.8))),
+    solution: program(setup(go(1.25), leg(60, 0, 1.0), leg(0, 0, 0.2), go(1.3), L90(), go(1.2), back(0.8))),
     goals: ['Ít nhất 1 mẫu vào khe lab', 'Đủ 3 mẫu vào 3 khe (50 điểm)', 'Xong trong 12 giây và lùi ra khỏi lab'],
     hints: ['Mẫu nằm trong khe lược sẽ quay theo xe khi xe quay tại chỗ.', 'Đừng lùi khi chưa tới lab — lùi là thả mẫu!'],
     grade(run) {
@@ -393,18 +393,19 @@ export const LESSONS: Lesson[] = [
   {
     id: 10,
     title: 'Lượt thi RFG đầu tiên',
-    skill: 'Ghép nhiệm vụ: đặt dầm rồi đưa mẫu vào lab',
-    story: 'Lượt thi thật: robot "Cách ly" tự chạy, đặt dầm khép vùng cách ly (+25) rồi đưa 3 mẫu vào lab (+50). Chấm đúng luật RFG 2026–27.',
+    skill: 'Ghép nhiệm vụ: đưa mẫu vào lab rồi đẩy dầm khép vùng cách ly',
+    story: 'Lượt thi thật trên vật lý 3D: robot "Cách ly" tự chạy, đưa 3 mẫu vào lab (+50) rồi đẩy dầm nhỏ khép mép phải vùng cách ly (+25). Chấm đúng luật RFG 2026–27.',
     guide: [
-      'Dầm nằm sẵn trong nạng sau. Nạng chỉ giữ dầm khi xe LÙI — tiến là dầm rơi, nên đặt dầm TRƯỚC.',
-      'Quay và lùi lên, lùi sang trái, rồi "lùi vòng" (bánh trái lùi, bánh phải đứng) cho mũi xe hướng lên mà không quệt tường.',
-      'Lùi xuống cho dầm lớn (280 mm) nằm ngang trên mép vùng cách ly, đầu dầm chạm tường trái, rồi tiến ra để thả dầm.',
-      'Vòng sang phải, lùi sát tường dưới để xe thẳng lại, quay mũi sang trái rồi lược 3 mẫu vào lab như bài 8.',
+      'Thứ tự quan trọng: dầm đặt trước sẽ chặn đường mẫu ra khỏi vùng cách ly — nên lược mẫu TRƯỚC (như bài 8).',
+      'Dầm nhỏ (250 mm) nằm dọc trong vùng xuất phát, sát tường dưới. Robot vòng qua sân sang phải rồi đi xuống.',
+      'Quay mũi sang trái khi còn cách tường dưới đủ xa — lược rộng 21 cm quét vòng tròn bán kính gần 18 cm, sát tường là kẹt.',
+      'Tiến thẳng: thân xe đẩy dầm trượt dọc tường dưới tới mép phải vùng cách ly, rồi lùi ra.',
       'Robot chờ nút Start như bài 4 (trọng tài bấm ở giây 1).',
     ],
     robot: 'cachly',
     arena: 'rfg',
-    items: 'rfg',
+    items: 'rfg-san',
+    start: { x: 600, y: 1030, th: -Math.PI / 2 },
     limit: 60,
     pressAt: 1,
     tools: ['wait', 'repeat', 'waitUntil', 'compare', 'button', 'line'],
@@ -413,22 +414,16 @@ export const LESSONS: Lesson[] = [
     solution: program(
       setup(
         waitUntil(button()),
-        // Chặng 1 — dầm. Nạng sau chỉ giữ dầm khi xe LÙI, nên chỉ lùi và quay cho tới khi dầm nằm đúng chỗ.
-        // Quay trái (mũi xuống), lùi lên, quay trái (mũi sang phải), lùi sang trái.
-        L90(), back(2.0), L90(), back(1.47),
-        // "Lùi vòng": bánh trái lùi, bánh phải đứng yên ⇒ xe xoay quanh bánh phải, đuôi quét xuống, mũi hướng lên — không
-        // quệt tường như quay tại chỗ.
-        leg(-60, 0, 1.02), leg(0, 0, 0.2),
-        // lùi xuống cho dầm nằm ngang sát tường trái trên mép vùng cách ly, rồi tiến ra: dầm ở lại
-        back(0.74), go(0.4),
-        // Chặng 2 — về hàng mẫu: quay phải, sang phải, quay trái (mũi lên), lùi sát tường dưới (tường nắn xe thẳng), quay trái
-        R90(), go(1.5), L90(), back(1.8), L90(),
-        // Chặng 3 — lược mẫu vào lab như bài 8
-        go(1.05), R90(), go(1.55), L90(), go(1.2), back(0.8),
+        // Chặng 1 — mẫu (như bài 8): lược 3 mẫu ra khỏi vùng cách ly, lên lab, tiến sát tường, lùi ra.
+        go(1.78), leg(60, 0, 1.0), leg(0, 0, 0.2), go(1.3), L90(), go(1.2), back(0.8),
+        // Chặng 2 — vòng qua sân sang phải, xuống, quay mũi sang trái (đủ xa tường dưới để quay không quệt).
+        R90(), go(0.75), R90(), go(3.28), R90(), go(1.99), R90(),
+        // Chặng 3 — đẩy dầm nhỏ dọc tường dưới tới mép phải vùng cách ly, lùi ra.
+        go(3.06), back(0.5),
       ),
     ),
     goals: ['Ghi ít nhất 15 điểm', 'Ghi ít nhất 50 điểm', 'Ghi đủ 75 điểm (dầm + 3 mẫu)'],
-    hints: ['Làm từng chặng: chạy thử tới khi dầm vào đúng chỗ rồi mới làm tiếp phần mẫu.', 'Mỗi lần quay 90° hơi lệch sẽ cộng dồn — dùng mép tường để "nắn" xe cho thẳng.'],
+    hints: ['Làm từng chặng: chạy thử tới khi 3 mẫu vào lab rồi mới làm tiếp phần dầm.', 'Mỗi lần quay 90° hơi lệch sẽ cộng dồn — dùng mép tường để "nắn" xe cho thẳng.'],
     grade(run) {
       const sc = rfgScore(run.world.items)
       return stars(
