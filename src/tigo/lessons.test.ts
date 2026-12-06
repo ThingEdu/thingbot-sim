@@ -111,7 +111,7 @@ for (const lesson of LESSONS) {
   })
 }
 
-async function runMatch(team: 'mau' | 'nangcao') {
+async function runMatch(team: 'mau' | 'nangcao', noise?: { seed: number; level?: number }) {
   const { TEAMS } = await import('./samples.ts')
   const { rfgScore } = await import('./world.ts')
   const T = TEAMS[team]
@@ -120,7 +120,7 @@ async function runMatch(team: 'mau' | 'nangcao') {
     assert.equal(g.error, undefined)
     return new H.Session(g.sim, { now: () => 0 })
   })
-  const world = new TigoWorld({ arena: 'rfg', robots: T.robots, items: 'rfg' })
+  const world = new TigoWorld({ arena: 'rfg', robots: T.robots, items: 'rfg', noise })
   const run = new TigoRunner(world, sims)
   while (run.t < 120) {
     const down = run.t >= 1 && run.t < 1.3
@@ -150,4 +150,15 @@ test('Lượt thi đội nâng cao: Robot 1 ≥ 75 điểm, cả đội ≥ 100 
   const { sc, info } = await runMatch('nangcao')
   assert.ok(sc.lines[0].points + sc.lines[1].points >= 75, info)
   assert.ok(sc.total >= 100, `${info} tổng ${sc.total}`)
+})
+
+test('Sai số thật: cùng seed cùng kết quả; chạy theo thời gian thuần thì điểm dao động giữa các lần', async () => {
+  const a = await runMatch('mau', { seed: 7 })
+  const b = await runMatch('mau', { seed: 7 })
+  assert.equal(a.sc.total, b.sc.total)
+  assert.deepEqual([a.world.robots[0].x, a.world.robots[0].y], [b.world.robots[0].x, b.world.robots[0].y])
+  const totals: number[] = []
+  for (let s = 1; s <= 8; s++) totals.push((await runMatch('mau', { seed: s })).sc.total)
+  if (process.env.TIGO_DEBUG) console.log('noise totals', totals)
+  assert.ok(totals.some((t) => t < 120), `đi mù theo giờ phải có lần hụt: ${totals}`)
 })

@@ -76,6 +76,12 @@ export interface RobotState {
   touching: boolean
   /** Nút Start (SW) trên mạch đang được giữ. */
   pressed: boolean
+  /** Hệ số sức mạnh riêng của bánh trái / phải (1 = chuẩn) và dao động sàn hiện tại (sai số thật). */
+  gainL: number
+  gainR: number
+  floorL: number
+  floorR: number
+  floorT: number
 }
 
 export interface Sensors {
@@ -95,7 +101,27 @@ export interface WorldOpts {
   robots: RobotSpec[]
   /** Vật phẩm: 'rfg' = đủ bộ đề RFG; 'samples' = chỉ 3 mẫu; 'kits' = 10 hộp thuốc trong khay; mảng = tự đặt. */
   items?: 'rfg' | 'samples' | 'kits' | 'none' | Item[]
+  /**
+   * Sai số thật (robot ThingCore không có encoder): mỗi bánh mạnh / yếu khác nhau vài %, pin yếu dần theo thời gian,
+   * mặt sàn làm tốc độ dao động. Cùng seed ⇒ cùng kết quả (phép thử lặp lại được). Bỏ trống = robot "hoàn hảo".
+   */
+  noise?: { seed: number; level?: number }
 }
+
+/** Số giả ngẫu nhiên có seed (mulberry32), 0…1. */
+export function rng(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** Mức sai số mặc định (level 1): lệch 2 bánh tới ±4 %, pin tụt 8 % sau 2 phút, sàn dao động ±6 %. */
+export const NOISE = { wheel: 0.04, battery: 0.08, floor: 0.06, floorPeriod: 0.25 }
 
 export const fwd = (th: number): Pt => ({ x: Math.sin(th), y: -Math.cos(th) })
 export const right = (th: number): Pt => ({ x: Math.cos(th), y: Math.sin(th) })
@@ -133,13 +159,22 @@ export class TigoWorld {
   readonly robots: RobotState[]
   readonly items: Item[]
   t = 0
+  /** Mức sai số (0 = hoàn hảo). */
+  readonly noise: number
+  private rand: () => number
 
   constructor(opts: WorldOpts) {
     this.arena = ARENAS[opts.arena]
+    this.noise = opts.noise ? (opts.noise.level ?? 1) : 0
+    this.rand = rng(opts.noise?.seed ?? 1)
+    const pm = (k: number) => 1 + (this.rand() * 2 - 1) * k * this.noise
     this.robots = opts.robots.map((spec, i) => {
       const tpl = ROBOTS[spec.robot]
       const pose = spec.pose ?? this.arena.starts[i] ?? this.arena.starts[0]
-      return { tpl, x: pose.x, y: pose.y, th: pose.th, vL: 0, vR: 0, cmdL: 0, cmdR: 0, front: [], rear: [], side: [], servo: null, travelled: 0, turned: 0, bumps: 0, touching: false, pressed: false }
+      return {
+        tpl, x: pose.x, y: pose.y, th: pose.th, vL: 0, vR: 0, cmdL: 0, cmdR: 0, front: [], rear: [], side: [], servo: null, travelled: 0, turned: 0, bumps: 0, touching: false, pressed: false,
+        gainL: pm(NOISE.wheel), gainR: pm(NOISE.wheel), floorL: 1, floorR: 1, floorT: 0,
+      }
     })
     const items = opts.items ?? 'none'
     if (Array.isArray(items)) this.items = items.map((i) => ({ ...i }))
@@ -476,14 +511,24 @@ export class TigoWorld {
 
   private sub(dt: number): void {
     this.t += dt
+    const battery = 1 - NOISE.battery * this.noise * Math.min(1, this.t / 120)
     this.robots.forEach((r, idx) => {
-      const ramp = (v: number, cmd: number) => {
-        const target = ttFraction(cmd) * V_MAX
+      if (this.noise > 0) {
+        r.floorT -= dt
+        if (r.floorT <= 0) {
+          r.floorT = NOISE.floorPeriod
+          const f = () => 1 + (this.rand() * 2 - 1) * NOISE.floor * this.noise
+          r.floorL = f()
+          r.floorR = f()
+        }
+      }
+      const ramp = (v: number, cmd: number, k: number) => {
+        const target = ttFraction(cmd) * V_MAX * k
         const dv = Math.max(-A_MAX * dt, Math.min(A_MAX * dt, target - v))
         return v + dv
       }
-      r.vL = ramp(r.vL, r.cmdL)
-      r.vR = ramp(r.vR, r.cmdR)
+      r.vL = ramp(r.vL, r.cmdL, r.gainL * r.floorL * battery)
+      r.vR = ramp(r.vR, r.cmdR, r.gainR * r.floorR * battery)
       const v = (r.vL + r.vR) / 2
       const w = (r.vL - r.vR) / r.tpl.track
       this.tools(r, idx, v, w)

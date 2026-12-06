@@ -72,7 +72,10 @@ const state = {
   graded: false,
   panel: 'guide' as 'guide' | 'build' | 'code' | 'result',
   senior: store.get('senior', false),
+  /** Sai số thật (Xưởng và Thi đấu): bánh lệch, pin yếu dần, sàn dao động; mỗi lần đặt lại là một seed mới. */
+  real: store.get('real', true),
 }
+const noiseOpt = () => (state.real ? { seed: Math.floor(Math.random() * 1e9) } : undefined)
 
 registerTigo()
 // app desktop: link mã nguồn mở bằng trình duyệt của máy (quyền ở src-tauri/capabilities)
@@ -123,9 +126,9 @@ function makeWorld(): TigoWorld {
   if (state.mode === 'workshop') {
     const items = state.wsArena === 'rfg' ? ITEMS_FOR[state.wsRobot] : 'none'
     const pose = state.wsArena === 'rfg' ? workshopPose(state.wsRobot) : undefined
-    return new TigoWorld({ arena: state.wsArena, robots: [{ robot: state.wsRobot, pose }], items })
+    return new TigoWorld({ arena: state.wsArena, robots: [{ robot: state.wsRobot, pose }], items, noise: noiseOpt() })
   }
-  return new TigoWorld({ arena: 'rfg', robots: TEAMS[state.team].robots, items: 'rfg' })
+  return new TigoWorld({ arena: 'rfg', robots: TEAMS[state.team].robots, items: 'rfg', noise: noiseOpt() })
 }
 
 function reset(): void {
@@ -536,6 +539,7 @@ function setMode(m: Mode): void {
   $('#gallery').hidden = m !== 'gallery'
   if (m === 'gallery') return renderGallery()
   $<HTMLButtonElement>('#views button[data-robot="1"]').hidden = m !== 'match'
+  $('#reallbl').hidden = m === 'lesson'
   if (view === 'theo' && viewRobot === 1 && m !== 'match') setView('theo', 0)
   state.panel = 'guide'
   renderSide()
@@ -577,6 +581,13 @@ function boot(): void {
   }
   $('#reset').onclick = () => reset()
   $('#press').onclick = () => (manualPress = performance.now() + 300)
+  const real = $<HTMLInputElement>('#real')
+  real.checked = state.real
+  real.onchange = () => {
+    state.real = real.checked
+    store.set('real', state.real)
+    if (!state.running) reset()
+  }
   $<HTMLSelectElement>('#speed').onchange = (e) => (state.speed = Number((e.target as HTMLSelectElement).value))
   blocks = createBlocks($('#blocks'), state.lesson.toolbox)
   blocks.onChange(() => saveCurrent())
