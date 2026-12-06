@@ -10,6 +10,7 @@ import type { Match } from '../match.ts'
 import { servo360, type PortValues } from '../ports.ts'
 import { FLAG_LEN, buildRobotModel, makeFlag, type RobotModel } from './robotModels.ts'
 import { cadToModel, chuteExitModel, chuteSlot } from './cadModel.ts'
+import { buildLab } from './lab.ts'
 import { TRAIL_COLORS, type Trail } from '../trail.ts'
 import { HOOK_TIP, stepHook, pointAt, type HookState } from '../ladder.ts'
 import mesh from '../assets/mountain-mesh.json' with { type: 'json' }
@@ -526,6 +527,9 @@ export function createScene(el: HTMLElement): FanrocScene {
   scene.add(dispenser.group)
   scene.add(buildLadders())
   scene.add(buildSigns())
+  // Phòng Lab Làng Maker quanh sân (lab.ts); mức Thấp ẩn phòng, hiện lại sàn trơn như cũ.
+  const lab = buildLab()
+  scene.add(lab)
 
   // Bóng: 2 InstancedMesh (cam 100, xanh 200); ánh xạ chỉ số bóng → (lưới, ô).
   const sphere = new THREE.SphereGeometry(BALL_R, 16, 12)
@@ -730,6 +734,8 @@ export function createScene(el: HTMLElement): FanrocScene {
     renderer.setPixelRatio(high ? Math.min(2, window.devicePixelRatio) : 1)
     renderer.shadowMap.enabled = high
     sun.castShadow = high
+    lab.visible = high
+    ground.visible = !high
     scene.traverse((o) => {
       if (o instanceof THREE.Mesh) {
         const ms = Array.isArray(o.material) ? o.material : [o.material]

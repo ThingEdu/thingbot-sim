@@ -59,6 +59,11 @@ export const CREDITS: readonly Credit[] = [
     license: 'của ThingEdu / Maker Việt / Làng Maker, chỉ dùng để ghi nhận trong game',
   },
   {
+    name: 'Ảnh app của Làng trong phòng Lab 3D',
+    from: 'Ảnh chụp màn hình trong kho của anh Tuấn: NeoAiSport (https://github.com/ThingEdu/NeoAiSport @aa2fd66, docs/img), vinh-de-xanh (@b620d99, docs/shots), co-tuong-neo (https://github.com/tuanln/co-tuong-neo @3863a98, docs), NeoArcade (https://github.com/ThingEdu/NeoArcade @60c04cf, prototype), thu nhỏ còn 512 px',
+    license: 'app của ThingEdu / Dế Foundation (tác giả anh Tuấn), ảnh chỉ trưng bày trên màn hình trong game',
+  },
+  {
     name: 'Luật chơi',
     from: 'Thể lệ FANROC 2026–2027 của Ban tổ chức FANROC — game tóm tắt bằng lời riêng, không chép văn bản',
     license: 'tên FANROC dùng có xin phép (06/11/2026)',

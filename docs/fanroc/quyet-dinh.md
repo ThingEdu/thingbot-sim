@@ -314,6 +314,7 @@ và Hệ số nhân; bóng cam ở tầng trang trí bị trừ. Anh chốt 12/1
 | R193 | **Rút lui giữa trận**: trận đang đấu của đội giữ nguyên ghế (chỉ trận chưa đấu thành ghế trống). **Bắt đầu trận** khi một đội đang đấu ở sân khác ⇒ cảnh báo, bấm lần hai mới bắt đầu. Lịch gửi vào có mã trận trùng ⇒ lỗi | btc/event.test |
 | R194 | **Số trận chuẩn** của luật mục E = ít nhất trong các đội **đã có ≥ 1 trận** (đội 0 trận không kéo cả bảng về 0 trận tính); chưa ai đấu ⇒ 0. Giải mô phỏng không đổi (mọi đội luôn có trận) | btc/rank.test, tournament.test |
 | R195 | **Sao lưu tự động cách nhau ≥ 60 s** (`hien-tai.json` vẫn ghi mỗi thay đổi), giữ 20 bản ⇒ ~20 phút gần nhất thay vì 20 thay đổi gần nhất. Tệp Excel có kiểu mặc định «Normal» (`cellStyles`) để Excel / openpyxl mở không cảnh báo | Rust `backup_at_most_once_a_minute`, btc/xlsx.test |
+| R196 | **Phòng Lab Làng Maker quanh sân** (anh Tuấn 06/12: thương hiệu Maker Việt · ThingEdu + thiết bị theo bản vẽ bố trí «Makerspace Lab»; cửa sổ / quạt trần không cần; bỏ «đàn hoa quả»). Phòng 11,5 × 6,89 m: khu IoT/AI 6 bàn máy tính mỗi bàn một NEO One, màn chiếu ảnh app của Làng (NeoAiSport, Bắt Dế, Hứng Mưa, Đỡ Bóng, Vịnh Dế Xanh, Cờ tướng, Bay Né Cột); xưởng (máy in 3D, máy khắc laser, bàn maker, thùng K12 Maker, tủ kit); tủ cúp + bảng logo + TV sau sân; 3 bàn lục giác. Khối hình đơn giản + kết cấu canvas, không mô hình ngoài. Tường một mặt nhìn vào trong (camera ngoài phòng nhìn xuyên). Chỉ là hình, không va chạm; mức đồ hoạ Thấp ẩn phòng | `view/lab.ts`, `view/lab.test.ts` |
 
 ### Việc còn chờ anh
 
