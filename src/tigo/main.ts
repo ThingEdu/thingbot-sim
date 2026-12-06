@@ -519,6 +519,8 @@ function renderPanel(): void {
   for (const b of document.querySelectorAll<HTMLButtonElement>('#activity button[data-tab]')) b.classList.toggle('on', b.dataset.tab === state.panel)
   const onBlocks = state.panel === 'blocks'
   $('#pane').hidden = onBlocks
+  // Hộp khối Blockly (toolbox, flyout) có z-index riêng, cao hơn #pane: ẩn hẳn vùng khối khi mở thẻ khác.
+  $('#blocks').style.visibility = onBlocks ? '' : 'hidden'
   $('#side').hidden = state.panel !== 'guide'
   if (onBlocks) requestAnimationFrame(() => blocks.resize())
   renderDockHead()

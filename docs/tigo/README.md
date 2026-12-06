@@ -4,6 +4,8 @@ TiGO là phần mềm mô phỏng và học liệu cho cuộc thi **Robot for Go
 robot **ThingCore**, làm cùng khuôn với TiFa (ThingBot FanRoc). Học sinh lắp robot ảo, lập trình bằng **khối ThingBlock
 thật**, chạy thử trên sân ảo, rồi tải chương trình xuống robot thật.
 
+**Hướng dẫn cài đặt và sử dụng cho học sinh, giáo viên: [huong-dan.md](huong-dan.md).**
+
 Mã nguồn: nhánh `tigo` của kho `ThingEdu/thingbot-sim` (tách từ nhánh TiFa `feat/fanroc`), giấy phép AGPL-3.0.
 
 ## Chạy thử
