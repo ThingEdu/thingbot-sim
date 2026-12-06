@@ -16,7 +16,8 @@ import { TEAMS, workshopPose, workshopStarter, type TeamId } from './samples.ts'
 import { tauriInvoke, wireExternal } from '../fanroc/ui/external.ts'
 import { FRAME_MS, TigoRunner, type SessionLike } from './runner.ts'
 import { rfgScore, TigoWorld } from './world.ts'
-import { drawRobotCard, drawWorld } from './draw.ts'
+import { drawWorld } from './draw.ts'
+import { createTigoScene, robotSnapshot, type TigoScene, type View3D } from './scene3d.ts'
 import './tigo.css'
 
 type Mode = 'lesson' | 'workshop' | 'match' | 'gallery'
@@ -240,10 +241,37 @@ function finish(): void {
 
 // ---------- vẽ ----------
 const canvas = () => $<HTMLCanvasElement>('#field')
+/** Cảnh 3D (mặc định, như TiFa) hoặc bản đồ 2D nhìn từ trên. */
+let scene3d: TigoScene | null = null
+let view: View3D | '2d' = store.get('view', 'san') as View3D | '2d'
+let viewRobot = 0
 function draw(): void {
   if (!state.world || state.mode === 'gallery') return
   const labels = state.mode === 'match' ? ['R1', 'R2'] : undefined
-  drawWorld(canvas(), state.world, { targets: state.mode === 'lesson' ? state.lesson.targets : undefined, trails: state.trails, labels })
+  const opts = { targets: state.mode === 'lesson' ? state.lesson.targets : undefined, trails: state.trails, labels }
+  if (view === '2d') {
+    drawWorld(canvas(), state.world, opts)
+    return
+  }
+  try {
+    scene3d ??= createTigoScene($('#stage'))
+  } catch {
+    // máy không có WebGL: về bản đồ 2D
+    setView('2d')
+    return
+  }
+  scene3d.sync(state.world, opts)
+}
+function setView(v: View3D | '2d', robot = 0): void {
+  view = v
+  viewRobot = robot
+  store.set('view', v === 'theo' ? 'san' : v)
+  canvas().hidden = v !== '2d'
+  const gl = $('#stage').querySelector<HTMLCanvasElement>('canvas:not(#field)')
+  if (gl) gl.hidden = v === '2d'
+  if (v !== '2d') scene3d?.view(v, robot)
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#views button[data-view]'))
+    b.classList.toggle('on', b.dataset.view === v && (v !== 'theo' || Number(b.dataset.robot) === robot))
 }
 
 function updateHud(): void {
@@ -432,7 +460,7 @@ function confirmReplace(): boolean {
 
 function renderBuild(p: HTMLElement, id: RobotId): void {
   const t = ROBOTS[id]
-  const cv = el('canvas', { class: 'robotcard' }) as HTMLCanvasElement
+  const cv = el('img', { class: 'robotcard3d', alt: `Hình 3D ${t.name}` }) as HTMLImageElement
   p.append(
     el('h2', {}, t.name),
     el('p', {}, t.role),
@@ -442,7 +470,13 @@ function renderBuild(p: HTMLElement, id: RobotId): void {
     el('h4', {}, 'Các bước lắp'),
     el('ol', {}, ...t.steps.map((s) => el('li', {}, s))),
   )
-  requestAnimationFrame(() => drawRobotCard(cv, new TigoWorld({ arena: 'tap', robots: [{ robot: id, pose: { x: 600, y: 600, th: 0 } }] })))
+  requestAnimationFrame(() => {
+    try {
+      cv.src = robotSnapshot(id)
+    } catch {
+      cv.alt = 'Máy không hỗ trợ WebGL'
+    }
+  })
 }
 
 let lastGrade: Grade | null = null
@@ -501,6 +535,8 @@ function setMode(m: Mode): void {
   $('#studio').hidden = m === 'gallery'
   $('#gallery').hidden = m !== 'gallery'
   if (m === 'gallery') return renderGallery()
+  $<HTMLButtonElement>('#views button[data-robot="1"]').hidden = m !== 'match'
+  if (view === 'theo' && viewRobot === 1 && m !== 'match') setView('theo', 0)
   state.panel = 'guide'
   renderSide()
   openProgram()
@@ -547,6 +583,10 @@ function boot(): void {
   const saved = LESSONS.find((l) => l.id === store.get('lesson', 1))
   if (saved) state.lesson = saved
   setMode('lesson')
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#views button[data-view]'))
+    b.onclick = () => setView(b.dataset.view as View3D | '2d', Number(b.dataset.robot ?? 0))
+  $('#big').onclick = () => document.body.classList.toggle('bigstage')
+  setView(view)
   window.addEventListener('resize', () => {
     blocks.resize()
     draw()

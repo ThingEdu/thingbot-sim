@@ -23,6 +23,14 @@ Dùng chung `src-tauri/` với TiFa, cấu hình riêng `src-tauri/tauri.tigo.co
 Windows, gắn vào bản phát hành `tigo-v<version>` (tăng `version` trong tauri.tigo.conf.json để ra bản mới). Dựng tay trên máy Mac:
 `npx tauri build --config src-tauri/tauri.tigo.conf.json`.
 
+## Cảnh 3D
+
+Như TiFa, sân hiện bằng 3D (Three.js, `src/tigo/scene3d.ts`): cả sân RFG có tường gỗ 65 mm, vùng và băng keo trên mặt
+sàn, lab 3 khe có vách, vật phẩm thật cỡ (đĩa mẫu, hộp thuốc, bệnh nhân, dầm dựng đứng) và robot dựng khối theo kích
+thước khung, bánh, mắt dò line, siêu âm và đồ gá (tay móc servo của Xe Đặt Dầm quay theo góc servo). Góc nhìn: 3D cả
+sân, nhìn từ trên, theo robot R1 / R2 (kéo chuột để xoay, lăn để phóng to), nút ⛶ phóng sân ra cả màn, và Bản đồ 2D.
+Thẻ Robot mẫu có hình 3D. Vật lý vẫn ở `world.ts` (mặt sân RFG phẳng nên tính trên mặt phẳng là đủ); cảnh 3D chỉ vẽ.
+
 ## Bốn màn hình
 
 | Màn | Dùng để |

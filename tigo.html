@@ -32,7 +32,17 @@
           <span id="score" hidden></span>
         </div>
         <div id="error" hidden></div>
-        <canvas id="field"></canvas>
+        <div id="stage">
+          <canvas id="field" hidden></canvas>
+          <div id="views">
+            <button data-view="san" class="on">3D cả sân</button>
+            <button data-view="tren">Nhìn từ trên</button>
+            <button data-view="theo" data-robot="0">Theo R1</button>
+            <button data-view="theo" data-robot="1" hidden>Theo R2</button>
+            <button data-view="2d">Bản đồ 2D</button>
+            <button id="big" title="Phóng to sân">⛶</button>
+          </div>
+        </div>
         <div id="tabs"></div>
         <div id="panel"></div>
       </section>
