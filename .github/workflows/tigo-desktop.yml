@@ -1,0 +1,82 @@
+# Bộ cài TiGO (ThingBot Robot for Good) (Tauri 2, dùng chung src-tauri với TiFa, cấu hình riêng src-tauri/tauri.tigo.conf.json)
+# cho macOS (universal: Apple Silicon + Intel) và Windows (.msi + .exe).
+# Chạy khi đẩy tag `tigo-v*`: dựng trên máy chủ GitHub rồi gắn bộ cài vào bản phát hành cùng tên tag.
+# Trang game cần mã ThingBlock (vite.config.ts, public/media) ở thư mục anh em ../thingblock-editor-sim — tải đúng
+# commit đang dùng khi dựng bản này (THINGBLOCK_REF).
+name: TiGO desktop
+
+on:
+  push:
+    tags: ['tigo-v*']
+
+permissions:
+  contents: write
+
+env:
+  THINGBLOCK_REPO: https://github.com/ThingEdu/thingblock-editor.git
+  THINGBLOCK_REF: 866ff1cc8
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            args: --target universal-apple-darwin --config src-tauri/tauri.tigo.conf.json
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+          - os: windows-latest
+            args: '--config src-tauri/tauri.tigo.conf.json'
+            rust_targets: ''
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Tải mã ThingBlock (thư mục anh em)
+        shell: bash
+        run: |
+          cd ..
+          git clone --filter=blob:none "$THINGBLOCK_REPO" thingblock-editor-sim
+          cd thingblock-editor-sim
+          git checkout "$THINGBLOCK_REF"
+          npm ci --ignore-scripts --no-audit --no-fund
+
+      # Git trên Windows checkout liên kết tượng trưng thành tệp chữ: chép thật thư mục media của scratch-blocks vào.
+      - name: public/media (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          rm -f public/media
+          cp -r ../thingblock-editor-sim/packages/scratch-blocks/media public/media
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: npm ci --no-audit --no-fund
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: TiGO — ThingBot Robot for Good ${{ github.ref_name }}
+          releaseBody: |
+            Bản thử nghiệm TiGO — mô phỏng và học liệu Robot for Good 2026–27 trên robot ThingCore / Cobot.
+
+            Giấy phép AGPL-3.0. Mã nguồn đúng của bản này: https://github.com/${{ github.repository }}/tree/${{ github.ref_name }} (khối ThingBlock https://github.com/ThingEdu/thingblock-editor/tree/${{ env.THINGBLOCK_REF }}). Bộ cài kèm `LICENSE`, `NGUON.md`, `THIRD_PARTY_LICENSES.txt`.
+
+            - macOS: tải `TiGO_universal.app.tar.gz`, giải nén, kéo TiGO vào Applications. Ứng dụng chưa ký với Apple: lần đầu bấm chuột phải › Mở (Open) › Mở.
+            - Windows: tải `.msi` hoặc `-setup.exe`. Ứng dụng chưa ký: nếu SmartScreen chặn, bấm "More info" › "Run anyway".
+          releaseDraft: false
+          prerelease: true
+          tauriScript: npx tauri
+          args: ${{ matrix.args }}

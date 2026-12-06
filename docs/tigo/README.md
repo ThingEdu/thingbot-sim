@@ -16,6 +16,13 @@ npm run build:tigo     # bản độc lập ⇒ dist-tigo/ (mở index.html bằ
 npm run test:tigo      # 33 phép thử: vật lý, chấm điểm, 10 lời giải mẫu, lượt thi của 2 đội mẫu
 ```
 
+### Bộ cài desktop (macOS, Windows)
+
+Dùng chung `src-tauri/` với TiFa, cấu hình riêng `src-tauri/tauri.tigo.conf.json` (tên TiGO, mã `vn.thingedu.tigo`, trang
+`dist-tigo/`). Đẩy tag `tigo-v*` (ví dụ `tigo-v0.1.0`) ⇒ GitHub Actions (`.github/workflows/tigo-desktop.yml`) dựng bản
+macOS universal và Windows, gắn vào bản phát hành cùng tên. Dựng tay trên máy Mac:
+`npx tauri build --config src-tauri/tauri.tigo.conf.json`.
+
 ## Bốn màn hình
 
 | Màn | Dùng để |

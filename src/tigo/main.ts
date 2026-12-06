@@ -13,6 +13,7 @@ import { ROBOTS, ROBOT_IDS, type RobotId } from './robots.ts'
 import { LESSONS, lessonDone, type Grade, type Lesson } from './lessons.ts'
 import { ALL_TOOLS, toolbox } from './prog.ts'
 import { TEAMS, workshopPose, workshopStarter, type TeamId } from './samples.ts'
+import { tauriInvoke, wireExternal } from '../fanroc/ui/external.ts'
 import { FRAME_MS, TigoRunner, type SessionLike } from './runner.ts'
 import { rfgScore, TigoWorld } from './world.ts'
 import { drawRobotCard, drawWorld } from './draw.ts'
@@ -73,6 +74,8 @@ const state = {
 }
 
 registerTigo()
+// app desktop: link mã nguồn mở bằng trình duyệt của máy (quyền ở src-tauri/capabilities)
+document.querySelectorAll<HTMLAnchorElement>('a.src').forEach((a) => wireExternal(a))
 
 // ---------- vùng khối ----------
 let blocks: BlocksApi
@@ -464,7 +467,15 @@ async function downloadTb(prog: object): Promise<void> {
   const name = state.mode === 'lesson' ? `bai${state.lesson.id}` : state.mode === 'workshop' ? state.wsRobot : `rfg-r${state.matchSlot + 1}`
   const d = new Date()
   const p2 = (n: number) => String(n).padStart(2, '0')
-  const a = el('a', { href: URL.createObjectURL(blob), download: `tigo-${name}-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}.tb` })
+  const file = `tigo-${name}-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}.tb`
+  // App desktop (Tauri): WebView của macOS bỏ qua link tải tệp ⇒ nhờ lệnh save_tb của app ghi vào thư mục Downloads
+  const invoke = tauriInvoke()
+  if (invoke) {
+    const path = String(await invoke('save_tb', { name: file, data: Array.from(new Uint8Array(await blob.arrayBuffer())) }))
+    showError(`Đã lưu ${path}`)
+    return
+  }
+  const a = el('a', { href: URL.createObjectURL(blob), download: file })
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 2000)
 }
