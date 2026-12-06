@@ -21,7 +21,10 @@ import { drawWorld } from './draw.ts'
 import { createTigoScene, robotSnapshot, type TigoScene, type View3D } from './scene3d.ts'
 import './tigo.css'
 
-type Mode = 'lesson' | 'workshop' | 'match' | 'gallery'
+/** Màn: 'home' màn chính (sân chạy nền), 'lessons' danh sách bài, 'gallery' robot mẫu — ba màn phủ sân; còn lại là màn làm việc. */
+type Mode = 'home' | 'lessons' | 'gallery' | 'lesson' | 'workshop' | 'match'
+const WORK: readonly Mode[] = ['lesson', 'workshop', 'match']
+type Tab = 'blocks' | 'guide' | 'build' | 'code'
 
 const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector(sel) as T
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string)[]) => {
@@ -56,7 +59,7 @@ const WORKSHOP_ARENAS: ArenaId[] = ['tap', 'vach', 'line', 'tuong', 'rfg']
 const ITEMS_FOR: Record<RobotId, 'none' | 'samples' | 'kits' | 'rfg'> = { coban: 'none', sieuam: 'none', cachly: 'rfg', cuuthuong: 'rfg', xeluoc: 'rfg', xedatdam: 'rfg' }
 
 const state = {
-  mode: 'lesson' as Mode,
+  mode: 'home' as Mode,
   lesson: LESSONS[0],
   wsRobot: 'coban' as RobotId,
   wsArena: 'line' as ArenaId,
@@ -71,10 +74,11 @@ const state = {
   trails: [] as Pt[][],
   program: [] as object[],
   graded: false,
-  panel: 'guide' as 'guide' | 'build' | 'code' | 'result',
+  panel: 'blocks' as Tab,
   senior: store.get('senior', false),
   /** Sai số thật (Xưởng và Thi đấu): bánh lệch, pin yếu dần, sàn dao động; mỗi lần đặt lại là một seed mới. */
-  real: store.get('real', true),
+  // mặc định tắt: lượt mẫu chạy đúng như phép thử; bật để luyện chiến thuật chống sai số
+  real: store.get('real3d', false),
   /** Băng ghi lượt chạy (10 khung/giây) để "Xem lại vệt" như TiFa; null khi đang xem trực tiếp. */
   tape: [] as Snap[],
   replayT: null as number | null,
@@ -141,6 +145,10 @@ function makeWorld(): TigoWorld {
     const pose = state.wsArena === 'rfg' ? workshopPose(state.wsRobot) : undefined
     return new TigoWorld({ arena: state.wsArena, robots: [{ robot: state.wsRobot, pose }], items, noise: noiseOpt() })
   }
+  if (state.mode === 'home' || state.mode === 'lessons' || state.mode === 'gallery') {
+    // sân nền của màn chính: đội mẫu chạy chương trình mẫu, không sai số (luôn 120 điểm)
+    return new TigoWorld({ arena: 'rfg', robots: TEAMS.mau.robots, items: 'rfg' })
+  }
   const T = TEAMS[state.team]
   return new TigoWorld({ arena: 'rfg', robots: T.robots, items: T.items?.() ?? 'rfg', noise: noiseOpt() })
 }
@@ -161,13 +169,14 @@ function reset(): void {
 }
 
 function programsForRun(): object[] {
+  if (!WORK.includes(state.mode)) return TEAMS.mau.programs
   if (state.mode === 'match') return [loadProgram(`match:${state.team}:r1`), loadProgram(`match:${state.team}:r2`)]
   return [ScratchBlocks.serialization.workspaces.save(blocks.workspace)]
 }
 
 function startRun(): void {
   stopReplay()
-  saveCurrent()
+  if (WORK.includes(state.mode)) saveCurrent()
   reset()
   const progs = programsForRun()
   const sessions: SessionLike[] = []
@@ -198,7 +207,7 @@ function pressAt(): number | undefined {
 }
 function limit(): number {
   if (state.mode === 'lesson') return state.lesson.limit
-  if (state.mode === 'match') return 120
+  if (state.mode === 'match' || !WORK.includes(state.mode)) return 120
   return 300
 }
 
@@ -235,7 +244,7 @@ function tick(now: number): void {
       const done = state.mode === 'lesson' ? lessonDone(state.lesson, run) : run.t >= limit()
       if (done) finish()
     }
-    blocks.highlight(run.blocks[state.mode === 'match' ? state.matchSlot : 0])
+    if (WORK.includes(state.mode)) blocks.highlight(run.blocks[state.mode === 'match' ? state.matchSlot : 0])
     updateHud()
     if (now - lastPanel > 250) {
       lastPanel = now
@@ -243,10 +252,16 @@ function tick(now: number): void {
     }
   }
   if (state.replayT !== null) stepReplay((dt / 1000) * state.speed)
+  // màn chính: hết lượt thì chạy lại lượt mẫu sau 3 giây
+  if (state.mode === 'home' && !state.running && now > demoAgain) {
+    demoAgain = Infinity
+    startRun()
+  }
   draw()
   requestAnimationFrame(tick)
 }
 let lastPanel = 0
+let demoAgain = Infinity
 
 // ---------- băng ghi và xem lại vệt ----------
 function record(t: number): void {
@@ -335,13 +350,16 @@ function finish(): void {
   state.running = false
   blocks.highlight(undefined)
   if (!state.runner) return
+  if (state.mode === 'home') {
+    demoAgain = performance.now() + 3000
+    return
+  }
   if (state.mode === 'lesson') {
     const g = state.lesson.grade(state.runner, state.program[0])
     const best = bestStars()
     if (g.stars > (best[state.lesson.id] ?? 0)) {
       best[state.lesson.id] = g.stars
       store.set('stars', best)
-      renderSide()
     }
     state.graded = true
     showGrade(g)
@@ -349,7 +367,6 @@ function finish(): void {
   state.graded = true
   updateHud()
   renderChallenge()
-  if (state.mode !== 'lesson') renderPanel()
 }
 
 // ---------- vẽ ----------
@@ -359,10 +376,10 @@ let scene3d: TigoScene | null = null
 let view: View3D | '2d' = store.get('view', 'san') as View3D | '2d'
 let viewRobot = 0
 function draw(): void {
-  if (!state.world || state.mode === 'gallery') return
-  const labels = state.mode === 'match' ? ['R1', 'R2'] : undefined
+  if (!state.world) return
+  const labels = state.mode === 'match' || !WORK.includes(state.mode) ? ['R1', 'R2'] : undefined
   const opts = { targets: state.mode === 'lesson' ? state.lesson.targets : undefined, trails: state.trails, labels }
-  if (view === '2d') {
+  if (view === '2d' && WORK.includes(state.mode)) {
     drawWorld(canvas(), state.world, opts)
     return
   }
@@ -373,16 +390,18 @@ function draw(): void {
     setView('2d')
     return
   }
+  const want: View3D = WORK.includes(state.mode) ? (view === '2d' ? 'san' : view) : 'quay'
+  if (scene3d.current.view !== want || (want === 'theo' && scene3d.current.robot !== viewRobot)) scene3d.view(want, viewRobot)
   scene3d.sync(state.world, opts)
 }
 function setView(v: View3D | '2d', robot = 0): void {
   view = v
   viewRobot = robot
   store.set('view', v === 'theo' ? 'san' : v)
-  canvas().hidden = v !== '2d'
+  const flat = v === '2d' && WORK.includes(state.mode)
+  canvas().hidden = !flat
   const gl = $('#stage').querySelector<HTMLCanvasElement>('canvas:not(#field)')
-  if (gl) gl.hidden = v === '2d'
-  if (v !== '2d') scene3d?.view(v, robot)
+  if (gl) gl.hidden = flat
   for (const b of document.querySelectorAll<HTMLButtonElement>('#views button[data-view]'))
     b.classList.toggle('on', b.dataset.view === v && (v !== 'theo' || Number(b.dataset.robot) === robot))
 }
@@ -415,17 +434,10 @@ function showError(msg: string): void {
 function renderSide(): void {
   const side = $('#side')
   side.replaceChildren()
-  if (state.mode === 'lesson') {
-    const best = bestStars()
-    side.append(el('h3', {}, '10 bài học mẫu'))
-    for (const l of LESSONS) {
-      const n = best[l.id] ?? 0
-      const b = el('button', { class: `lesson${l === state.lesson ? ' on' : ''}` }, el('span', { class: 'num' }, String(l.id)), el('span', { class: 'ttl' }, l.title, el('small', {}, l.skill)), el('span', { class: 'stars' }, '★'.repeat(n) + '☆'.repeat(3 - n)))
-      b.onclick = () => selectLesson(l)
-      side.append(b)
-    }
-  } else if (state.mode === 'workshop') {
+  if (state.mode === 'workshop') {
     side.append(el('h3', {}, 'Robot'))
+    const rp = el('div', { class: 'picks' })
+    side.append(rp)
     for (const id of ROBOT_IDS) {
       const b = el('button', { class: `pick${id === state.wsRobot ? ' on' : ''}` }, el('i', { style: `background:${ROBOTS[id].color}` }), ROBOTS[id].name)
       b.onclick = () => {
@@ -436,18 +448,22 @@ function renderSide(): void {
         openProgram()
         reset()
         renderPanel()
+        renderInfo()
       }
-      side.append(b)
+      rp.append(b)
     }
     side.append(el('h3', {}, 'Sân'))
+    const ap = el('div', { class: 'picks' })
+    side.append(ap)
     for (const id of WORKSHOP_ARENAS) {
       const b = el('button', { class: `pick${id === state.wsArena ? ' on' : ''}` }, ARENAS[id].name)
       b.onclick = () => {
         state.wsArena = id
         renderSide()
         reset()
+        renderInfo()
       }
-      side.append(b)
+      ap.append(b)
     }
     side.append(el('p', { class: 'note' }, 'Xưởng mở đủ mọi khối. Robot tự bấm Start ở giây 1; nút "Nhấn Start" để bấm tay.'))
   } else if (state.mode === 'match') {
@@ -500,25 +516,16 @@ function renderScoreTable(sc: ReturnType<typeof rfgScore>): void {
 
 // ---------- bảng dưới sân ----------
 function renderPanel(): void {
-  const tabs = $('#tabs')
-  const list: [typeof state.panel, string][] = [
-    ['guide', state.mode === 'lesson' ? 'Hướng dẫn' : 'Giới thiệu'],
-    ['build', 'Lắp robot'],
-    ['code', 'Mã Arduino'],
-    ['result', 'Kết quả'],
-  ]
-  tabs.replaceChildren(
-    ...list.map(([id, name]) => {
-      const b = el('button', { class: id === state.panel ? 'on' : '' }, name)
-      b.onclick = () => {
-        state.panel = id
-        renderPanel()
-      }
-      return b
-    }),
-  )
+  for (const b of document.querySelectorAll<HTMLButtonElement>('#activity button[data-tab]')) b.classList.toggle('on', b.dataset.tab === state.panel)
+  const onBlocks = state.panel === 'blocks'
+  $('#pane').hidden = onBlocks
+  $('#side').hidden = state.panel !== 'guide'
+  if (onBlocks) requestAnimationFrame(() => blocks.resize())
+  renderDockHead()
+  document.documentElement.style.setProperty('--dockhead', `${$('#dockhead').offsetHeight || 38}px`)
   const p = $('#panel')
   p.replaceChildren()
+  if (onBlocks) return
   const robotId: RobotId = state.mode === 'lesson' ? state.lesson.robot : state.mode === 'workshop' ? state.wsRobot : TEAMS[state.team].robots[state.matchSlot].robot
   if (state.panel === 'guide') {
     if (state.mode === 'lesson') {
@@ -561,12 +568,6 @@ function renderPanel(): void {
     p.append(el('p', { class: 'note' }, 'Mở tệp .tb bằng ThingBlock và chọn thiết bị CoBot (mạch ThingCore dùng chung khối CoBot).'))
     if (JSON.stringify(prog).includes('tigo_bootPressed'))
       p.append(el('p', { class: 'note' }, 'Khối "nút BOOT (Start)" là khối riêng của TiGO (digitalRead IO9). Mã Arduino ở trên nạp được; tệp .tb chỉ mở được khối này khi ThingBlock thêm nó.'))
-  } else {
-    if (state.mode === 'lesson' && state.graded && lastGrade) p.append(gradeView(lastGrade))
-    else if (state.mode !== 'lesson') {
-      const sc = rfgScore(state.world?.items ?? [], state.senior)
-      p.append(el('h2', {}, `${sc.total} điểm`), el('ul', {}, ...sc.lines.map((l) => el('li', {}, `${l.text}: ${l.got} → ${l.points} điểm`))))
-    } else p.append(el('p', {}, 'Bấm ▶ Chạy để chấm bài.'))
   }
 }
 
@@ -596,20 +597,39 @@ function renderBuild(p: HTMLElement, id: RobotId): void {
 }
 
 let lastGrade: Grade | null = null
+/** Kết quả bài nổi giữa sân (như TiFa): sao, từng tiêu chí, nút chạy lại / bài tiếp. */
 function showGrade(g: Grade): void {
   lastGrade = g
-  state.panel = 'result'
-  renderPanel()
-}
-function gradeView(g: Grade): HTMLElement {
-  return el(
-    'div',
-    { class: 'grade' },
+  const box = $('#result')
+  const again = el('button', {}, '⟲ Thử lại')
+  again.onclick = () => {
+    box.hidden = true
+    reset()
+  }
+  const close = el('button', {}, 'Sửa chương trình')
+  close.onclick = () => {
+    box.hidden = true
+    state.panel = 'blocks'
+    renderPanel()
+  }
+  const kids: Node[] = [again, close]
+  const next = LESSONS.find((l) => l.id === state.lesson.id + 1)
+  if (g.stars === 3 && next) {
+    const go = el('button', { class: 'go' }, `Bài ${next.id} ▶`)
+    go.onclick = () => {
+      box.hidden = true
+      selectLesson(next)
+    }
+    kids.push(go)
+  }
+  box.replaceChildren(
     el('div', { class: 'bigstars' }, '★'.repeat(g.stars) + '☆'.repeat(3 - g.stars)),
     el('ul', {}, ...g.checks.map((c, i) => el('li', { class: c.ok ? 'ok' : 'no' }, `${c.ok ? '✓' : '✗'} ${'★'.repeat(i + 1)} ${c.text}`))),
     ...(g.score !== undefined ? [el('p', {}, `Điểm theo luật RFG: ${g.score}`)] : []),
-    el('p', { class: 'note' }, g.stars === 3 ? 'Tuyệt vời! Sang bài tiếp theo nhé.' : 'Sửa chương trình rồi bấm ▶ Chạy lại.'),
+    el('p', {}, g.stars === 3 ? 'Tuyệt vời! Sang bài tiếp theo nhé.' : 'Sửa chương trình rồi bấm ▶ chạy lại.'),
+    el('div', { class: 'row' }, ...kids),
   )
+  box.hidden = false
 }
 
 async function downloadTb(prog: object): Promise<void> {
@@ -635,38 +655,147 @@ function selectLesson(l: Lesson): void {
   saveCurrent()
   state.lesson = l
   store.set('lesson', l.id)
-  state.panel = 'guide'
   lastGrade = null
+  if (state.mode !== 'lesson') return setMode('lesson')
+  state.panel = 'guide'
   renderSide()
   openProgram()
   reset()
   renderPanel()
+  renderInfo()
 }
 
 function setMode(m: Mode): void {
-  saveCurrent()
+  if (WORK.includes(state.mode)) saveCurrent()
+  stopReplay()
   stopRun()
+  demoAgain = Infinity
+  const wasWork = WORK.includes(state.mode)
   state.mode = m
-  document.querySelectorAll<HTMLButtonElement>('nav button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m))
-  $('#studio').hidden = m === 'gallery'
-  $('#gallery').hidden = m !== 'gallery'
-  if (m === 'gallery') return renderGallery()
+  document.body.className = `scr-${m}`
+  $('#result').hidden = true
+  if (!WORK.includes(m)) {
+    // màn phủ sân: sân nền là lượt thi mẫu chạy lặp (như màn chính của TiFa)
+    if (wasWork || !state.world || m === 'home') {
+      reset()
+      if (m === 'home') {
+        state.speed = 1
+        startRun()
+      }
+    }
+    if (m === 'home') renderHome()
+    if (m === 'lessons') renderLessons()
+    if (m === 'gallery') renderGallery()
+    return
+  }
+  state.speed = Number($<HTMLSelectElement>('#speed').value)
   $<HTMLButtonElement>('#views button[data-robot="1"]').hidden = m !== 'match'
   $('#reallbl').hidden = m === 'lesson'
+  $('#toLessons').hidden = m !== 'lesson'
   if (view === 'theo' && viewRobot === 1 && m !== 'match') setView('theo', 0)
-  state.panel = 'guide'
+  state.panel = m === 'lesson' ? 'guide' : 'blocks'
   renderSide()
   openProgram()
   reset()
   renderPanel()
-  requestAnimationFrame(() => blocks.resize())
+  renderInfo()
+  requestAnimationFrame(() => {
+    blocks.resize()
+    draw()
+  })
+}
+
+/** Dòng đầu khung bên: đang làm gì (bài / robot / đội). */
+function renderDockHead(): void {
+  const h = $('#dockhead')
+  const tabName: Record<Tab, string> = { blocks: 'Khối lập trình', guide: state.mode === 'lesson' ? 'Hướng dẫn' : state.mode === 'match' ? 'Đội và bảng điểm' : 'Chọn robot và sân', build: 'Lắp robot', code: 'Mã Arduino' }
+  const what = state.mode === 'lesson' ? `Bài ${state.lesson.id} · ${state.lesson.title}` : state.mode === 'workshop' ? `Xưởng · ${ROBOTS[state.wsRobot].name}` : `Lượt thi · ${ROBOTS[TEAMS[state.team].robots[state.matchSlot].robot].name} (R${state.matchSlot + 1})`
+  h.replaceChildren(el('b', {}, what), el('span', { class: 'note' }, `· ${tabName[state.panel]}`))
+  if (state.mode === 'match') {
+    // đổi robot đang sửa ngay trên đầu khung
+    const sel = el('select', {}, ...TEAMS[state.team].robots.map((r, i) => el('option', { value: String(i) }, `Sửa R${i + 1}: ${ROBOTS[r.robot].name}`))) as HTMLSelectElement
+    sel.value = String(state.matchSlot)
+    sel.onchange = () => {
+      saveCurrent()
+      state.matchSlot = Number(sel.value)
+      renderSide()
+      openProgram()
+      renderPanel()
+      renderInfo()
+    }
+    h.append(sel)
+  }
+}
+
+/** Thẻ nhỏ góc dưới sân và thanh trạng thái. */
+function renderInfo(): void {
+  const info = $('#info')
+  let title = ''
+  let line = ''
+  if (state.mode === 'lesson') {
+    title = `Bài ${state.lesson.id} · ${ROBOTS[state.lesson.robot].name}`
+    line = state.lesson.skill
+  } else if (state.mode === 'workshop') {
+    title = `Xưởng · ${ROBOTS[state.wsRobot].name}`
+    line = ARENAS[state.wsArena].name
+  } else if (state.mode === 'match') {
+    title = TEAMS[state.team].name
+    line = `R1 ${ROBOTS[TEAMS[state.team].robots[0].robot].name} · R2 ${ROBOTS[TEAMS[state.team].robots[1].robot].name} · ${state.senior ? 'Senior' : 'Junior'}`
+  }
+  info.replaceChildren(el('b', {}, title), el('br'), line)
+  $('#statusL').textContent = `TiGO · ${title} · mạch ThingCore (ESP32-C3) · vật lý 3D ${state.world?.engine === '3d' ? 'Rapier' : 'phẳng'}`
+}
+
+/** Màn chính: số sao đã có trên ô Bài học. */
+function renderHome(): void {
+  const best = bestStars()
+  const stars = Object.values(best).reduce((a, b) => a + b, 0)
+  $('#tileLessons').textContent = `10 bài · ${stars}/30 ★ · từ chạy thẳng tới lượt thi`
+}
+
+/** Danh sách bài dạng thẻ theo chặng, phủ trên sân (như Nhiệm vụ của TiFa). */
+function renderLessons(): void {
+  const scr = $('#lessonsScr')
+  const best = bestStars()
+  const back = el('button', {}, '⌂ Về màn chính')
+  back.onclick = () => setMode('home')
+  const groups: [string, number[]][] = [
+    ['CHẶNG 1 · LÁI ROBOT THINGCORE', [1, 2, 3, 4]],
+    ['CHẶNG 2 · CẢM BIẾN', [5, 6, 7]],
+    ['CHẶNG 3 · NHIỆM VỤ RFG', [8, 9, 10]],
+  ]
+  const done = LESSONS.filter((l) => (best[l.id] ?? 0) > 0).length
+  const stars = Object.values(best).reduce((a, b) => a + b, 0)
+  scr.replaceChildren(
+    el('div', { class: 'scrhead' }, el('h2', {}, 'Bài học'), back),
+    el('p', { class: 'scrsub' }, `Lập trình robot ThingCore bằng khối, chạy trên sân 3D vật lý thật. Đã làm ${done}/10 bài · ${stars}/30 sao. Làm theo thứ tự hay nhảy cóc đều được.`),
+  )
+  for (const [name, ids] of groups) {
+    scr.append(el('div', { class: 'stage-h' }, name))
+    const grid = el('div', { class: 'lcards' })
+    for (const id of ids) {
+      const l = LESSONS.find((x) => x.id === id)
+      if (!l) continue
+      const n = best[l.id] ?? 0
+      const b = el('button', { class: 'lcard' }, el('b', {}, `${l.id} – ${l.title}`), el('small', {}, l.story), el('span', { class: 'stars' }, '★'.repeat(n), el('span', { class: 'off' }, '★'.repeat(3 - n))))
+      b.onclick = () => {
+        state.lesson = l
+        store.set('lesson', l.id)
+        setMode('lesson')
+      }
+      grid.append(b)
+    }
+    scr.append(grid)
+  }
 }
 
 function renderGallery(): void {
   const g = $('#gallery')
+  const back = el('button', {}, '⌂ Về màn chính')
+  back.onclick = () => setMode('home')
   g.replaceChildren(
-    el('h2', {}, 'Robot mẫu ThingCore'),
-    el('p', { class: 'note' }, 'Mạch ThingCore: ESP32-C3 (WT32C3-S5) + cầu H MX1508 lái 2 động cơ (M1 trái, M2 phải), cổng cảm biến 4 mắt hồng ngoại, nút BOOT làm nút Start. Lập trình bằng khối CoBot của ThingBlock. Mạch không có cổng servo, nhưng servo SG90 nhỏ cắm thẳng chân IO7 được (Xe Đặt Dầm). Hai robot mẫu đơn giản Xe Lược, Xe Đặt Dầm là robot Cobot của ThingEdu + tấm gá in 3D 140 × 140 mm. Khung 150 × 150 mm của 4 robot còn lại là số ước lượng.'),
+    el('div', { class: 'scrhead' }, el('h2', {}, 'Robot mẫu ThingCore'), back),
+    el('p', { class: 'scrsub' }, 'Mạch ThingCore: ESP32-C3 (WT32C3-S5) + cầu H MX1508 lái 2 động cơ (M1 trái, M2 phải), cổng cảm biến 4 mắt hồng ngoại, nút BOOT làm nút Start. Lập trình bằng khối CoBot của ThingBlock. Mạch không có cổng servo, nhưng servo SG90 nhỏ cắm thẳng chân IO7 được (Xe Đặt Dầm). Hai robot mẫu đơn giản Xe Lược, Xe Đặt Dầm là robot Cobot của ThingEdu + tấm gá in 3D 140 × 140 mm. Khung 150 × 150 mm của 4 robot còn lại là số ước lượng.'),
   )
   const grid = el('div', { class: 'cards' })
   for (const id of ROBOT_IDS) {
@@ -686,7 +815,21 @@ function renderGallery(): void {
 
 // ---------- khởi động ----------
 function boot(): void {
-  document.querySelectorAll<HTMLButtonElement>('nav button').forEach((b) => (b.onclick = () => setMode(b.dataset.mode as Mode)))
+  document.querySelectorAll<HTMLButtonElement>('[data-go]').forEach((b) => (b.onclick = () => setMode(b.dataset.go as Mode)))
+  document.querySelectorAll<HTMLButtonElement>('#activity button[data-tab]').forEach(
+    (b) =>
+      (b.onclick = () => {
+        state.panel = b.dataset.tab as Tab
+        renderPanel()
+      }),
+  )
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && state.mode === 'home') setMode('match')
+    if (e.key === 'Escape' && state.mode !== 'home' && !(e.target instanceof HTMLInputElement)) {
+      if (!$('#result').hidden) $('#result').hidden = true
+      else if (!WORK.includes(state.mode)) setMode('home')
+    }
+  })
   $('#run').onclick = () => startRun()
   $('#stop').onclick = () => {
     stopRun()
@@ -699,7 +842,7 @@ function boot(): void {
   real.checked = state.real
   real.onchange = () => {
     state.real = real.checked
-    store.set('real', state.real)
+    store.set('real3d', state.real)
     if (!state.running) reset()
   }
   $<HTMLSelectElement>('#speed').onchange = (e) => (state.speed = Number((e.target as HTMLSelectElement).value))
@@ -707,10 +850,9 @@ function boot(): void {
   blocks.onChange(() => saveCurrent())
   const saved = LESSONS.find((l) => l.id === store.get('lesson', 1))
   if (saved) state.lesson = saved
-  setMode('lesson')
+  setMode('home')
   for (const b of document.querySelectorAll<HTMLButtonElement>('#views button[data-view]'))
     b.onclick = () => setView(b.dataset.view as View3D | '2d', Number(b.dataset.robot ?? 0))
-  $('#big').onclick = () => document.body.classList.toggle('bigstage')
   setView(view)
   window.addEventListener('resize', () => {
     blocks.resize()

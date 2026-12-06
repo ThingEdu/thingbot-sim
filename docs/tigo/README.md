@@ -48,6 +48,13 @@ thuật (đã sửa lời giải mẫu theo):
 `WorldOpts.engine`: `'3d'` (mặc định khi Rapier đã nạp, trang gọi `initPhysics()` lúc mở) hoặc `'phang'` (mô hình phẳng
 cũ, `world.test.ts`). Phép thử bài học / lượt thi chạy 3D; `TIGO_ENGINE=phang` chạy lại bằng mô hình phẳng.
 
+## Bố cục (v0.4, chia mục như TiFa/FanRoc)
+
+- **Màn chính**: sân 3D chạy demo, camera quay chậm; 4 ô lớn Lượt thi RFG (Enter), Bài học, Xưởng lập trình, Robot mẫu.
+- **Bài học**: thẻ bài chia 3 chặng (1–4, 5–7, 8–10), hiện số sao.
+- **Màn làm việc** (bài học, xưởng, lượt thi): thanh biểu tượng bên trái (Khối · Hướng dẫn · Lắp robot · Mã Arduino · ☰ bài · ⌂), một khung bên trái, sân 3D lớn bên phải với thanh chạy nổi ở trên, nút góc nhìn ở góc dưới phải, thanh trạng thái dưới cùng. Kết quả hiện thành bảng nổi giữa sân.
+- 3D luôn là mặc định; 2D chỉ khi chọn nút "2D" trong màn làm việc.
+
 ## Bốn màn hình
 
 | Màn | Dùng để |

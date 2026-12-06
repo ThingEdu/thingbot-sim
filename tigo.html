@@ -7,50 +7,72 @@
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%230b3d2e%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-size=%2216%22 text-anchor=%22middle%22 fill=%22%2369db7c%22 font-family=%22sans-serif%22 font-weight=%22bold%22%3ET%3C/text%3E%3C/svg%3E" />
     <title>TiGO — ThingBot Robot for Good</title>
   </head>
-  <body>
-    <header>
-      <div class="brand"><b>TiGO</b><span>ThingBot Robot for Good · mô phỏng ThingCore</span></div>
-      <nav>
-        <button data-mode="lesson">Bài học</button>
-        <button data-mode="workshop">Xưởng lập trình</button>
-        <button data-mode="match">Lượt thi RFG</button>
-        <button data-mode="gallery">Robot mẫu</button>
-      </nav>
-      <a class="src" href="https://github.com/ThingEdu/thingbot-sim" target="_blank" rel="noopener">Mã nguồn AGPL-3.0</a>
-    </header>
+  <!-- Bố cục như TiFa (ThingBot FanRoc): màn chính là sân 3D chạy nền + các ô lớn; màn làm việc là cột biểu tượng,
+       một khung bên (khối / hướng dẫn / lắp robot / mã) và sân 3D chiếm phần còn lại với thanh chạy nổi. -->
+  <body class="scr-home">
+    <div id="stage">
+      <canvas id="field" hidden></canvas>
+      <div id="views">
+        <button data-view="san" class="on" title="Cả sân">3D</button>
+        <button data-view="tren" title="Nhìn từ trên">Trên</button>
+        <button data-view="theo" data-robot="0" title="Camera theo robot 1">Theo R1</button>
+        <button data-view="theo" data-robot="1" hidden title="Camera theo robot 2">Theo R2</button>
+        <button data-view="2d" title="Bản đồ 2D">2D</button>
+      </div>
+      <div id="runbar">
+        <button id="run" class="primary" title="Chạy chương trình">▶</button>
+        <button id="stop" title="Dừng">■</button>
+        <button id="reset" title="Đặt lại sân">⟲</button>
+        <button id="press" title="Bấm nút Start (BOOT) trên mạch">Start</button>
+        <select id="speed" title="Tốc độ"><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option></select>
+        <button id="replay" title="Xem lại vệt lượt vừa chạy">⟲ Vệt</button>
+        <label id="reallbl" title="Robot ThingCore không có encoder: hai bánh mạnh yếu khác nhau, pin yếu dần, sàn trơn nhám. Mỗi lần chạy lệch một kiểu — tập căn tường, dò line để chắc ăn."><input type="checkbox" id="real" /> Sai số thật</label>
+        <span id="clock"></span>
+        <span id="score" hidden></span>
+      </div>
+      <div id="challenge" hidden></div>
+      <div id="info"></div>
+      <div id="error" hidden></div>
+      <div id="result" hidden></div>
+    </div>
+
+    <section id="home" class="screen">
+      <div class="hero">
+        <h1>THINGBOT <span>ROBOT FOR GOOD</span></h1>
+        <p id="homeSub">TiGO · mô phỏng 3D sân RFG 2026–27 "Health Emergencies" · robot ThingCore / Cobot</p>
+      </div>
+      <div class="tiles">
+        <button class="tile big red" data-go="match"><kbd>Enter</kbd><b>LƯỢT THI RFG</b><small>Hai robot tự động · 2 phút · chấm đúng luật</small></button>
+        <button class="tile blue" data-go="lessons"><b>BÀI HỌC</b><small id="tileLessons">10 bài · từ chạy thẳng tới lượt thi</small></button>
+        <button class="tile green" data-go="workshop"><b>XƯỞNG LẬP TRÌNH</b><small>Lập trình robot của em bằng khối</small></button>
+        <button class="tile amber" data-go="gallery"><b>ROBOT MẪU</b><small>6 robot ThingCore / Cobot · cách lắp · đấu dây</small></button>
+      </div>
+      <a class="src" href="https://github.com/ThingEdu/thingbot-sim" target="_blank" rel="noopener">Mã nguồn (AGPL)</a>
+    </section>
+
+    <section id="lessonsScr" class="screen"></section>
+    <section id="gallery" class="screen"></section>
+
     <main id="studio">
-      <aside id="side"></aside>
-      <section id="blocks"></section>
-      <section id="right">
-        <div class="toolbar">
-          <button id="run" class="primary">▶ Chạy</button>
-          <button id="stop">■ Dừng</button>
-          <button id="reset">⟲ Đặt lại</button>
-          <button id="press">Nhấn Start</button>
-          <label>Tốc độ <select id="speed"><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option></select></label>
-          <label id="reallbl" title="Robot ThingCore không có encoder: hai bánh mạnh yếu khác nhau, pin yếu dần, sàn trơn nhám. Mỗi lần chạy lệch một kiểu — tập căn tường, dò line để chắc ăn."><input type="checkbox" id="real"> Sai số thật</label>
-          <span id="clock"></span>
-          <span id="score" hidden></span>
+      <nav id="activity">
+        <button data-tab="blocks" title="Khối lập trình">🧩</button>
+        <button data-tab="guide" title="Hướng dẫn">📖</button>
+        <button data-tab="build" title="Lắp robot">🔧</button>
+        <button data-tab="code" title="Mã Arduino">&lt;/&gt;</button>
+        <span class="grow"></span>
+        <button data-go="lessons" id="toLessons" title="Danh sách bài">☰</button>
+        <button data-go="home" title="Về màn chính">⌂</button>
+      </nav>
+      <aside id="dock">
+        <div id="dockhead"></div>
+        <section id="blocks"></section>
+        <div id="pane">
+          <div id="side"></div>
+          <div id="panel"></div>
         </div>
-        <div id="error" hidden></div>
-        <div id="stage">
-          <canvas id="field" hidden></canvas>
-          <div id="views">
-            <button data-view="san" class="on">3D cả sân</button>
-            <button data-view="tren">Nhìn từ trên</button>
-            <button data-view="theo" data-robot="0">Theo R1</button>
-            <button data-view="theo" data-robot="1" hidden>Theo R2</button>
-            <button data-view="2d">Bản đồ 2D</button>
-            <button id="big" title="Phóng to sân">⛶</button>
-            <button id="replay" title="Chạy lại lượt vừa rồi theo vệt đi">⟲ Xem lại vệt</button>
-          </div>
-          <div id="challenge" hidden></div>
-        </div>
-        <div id="tabs"></div>
-        <div id="panel"></div>
-      </section>
+      </aside>
     </main>
-    <main id="gallery" hidden></main>
+    <footer id="status"><span id="statusL"></span><a class="src" href="https://github.com/ThingEdu/thingbot-sim" target="_blank" rel="noopener">Mã nguồn (AGPL)</a></footer>
     <script type="module" src="/src/tigo/main.ts"></script>
   </body>
 </html>

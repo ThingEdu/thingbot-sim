@@ -16,7 +16,8 @@ import { ROBOTS, type RobotId, type RobotTemplate, type Tool } from './robots.ts
 import type { Item, RobotState, TigoWorld } from './world.ts'
 
 /** Góc nhìn: cả sân từ phía vùng xuất phát, nhìn thẳng từ trên, theo sau robot. */
-export type View3D = 'san' | 'tren' | 'theo'
+/** 'quay' = camera quay chậm quanh sân (màn chính, như TiFa). */
+export type View3D = 'san' | 'tren' | 'theo' | 'quay'
 
 export interface SceneOpts {
   targets?: Target[]
@@ -422,7 +423,13 @@ export function createTigoScene(el: HTMLElement): TigoScene {
     const span = Math.max(arena.w, arena.h)
     const fit = (size: number) => size / 2 / Math.tan(((camera.fov / 2) * Math.PI) / 180) / Math.min(1, camera.aspect)
     controls.enabled = current.view !== 'theo'
-    if (current.view === 'tren') {
+    controls.autoRotate = current.view === 'quay'
+    controls.autoRotateSpeed = 0.5
+    if (current.view === 'quay') {
+      const d = fit(span + 100) * 0.9
+      camera.position.set(d * 0.5, d * 0.55, d * 0.75)
+      controls.target.set(0, 0, 0)
+    } else if (current.view === 'tren') {
       camera.position.set(0, fit(span + 140) * 1.02, 1)
       controls.target.set(0, 0, 0)
     } else if (current.view === 'san') {
