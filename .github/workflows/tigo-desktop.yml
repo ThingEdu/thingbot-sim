@@ -25,7 +25,7 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            args: --target universal-apple-darwin --config src-tauri/tauri.tigo.conf.json
+            args: --target universal-apple-darwin --config src-tauri/tauri.tigo.conf.json --config src-tauri/tauri.tigo.dmg.json
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
           - os: windows-latest
             args: '--config src-tauri/tauri.tigo.conf.json'
@@ -76,7 +76,7 @@ jobs:
 
             Giấy phép AGPL-3.0. Mã nguồn đúng của bản này: https://github.com/${{ github.repository }}/tree/${{ github.sha }} (khối ThingBlock https://github.com/ThingEdu/thingblock-editor/tree/${{ env.THINGBLOCK_REF }}). Bộ cài kèm `LICENSE`, `NGUON.md`, `THIRD_PARTY_LICENSES.txt`.
 
-            - macOS: tải `TiGO_universal.app.tar.gz`, giải nén, kéo TiGO vào Applications. Ứng dụng chưa ký với Apple: lần đầu bấm chuột phải › Mở (Open) › Mở.
+            - macOS: tải `TiGO_<version>_universal.dmg`, mở ra, kéo TiGO vào Applications. Ứng dụng chưa ký với Apple: lần đầu bấm chuột phải › Mở (Open) › Mở.
             - Windows: tải `.msi` hoặc `-setup.exe`. Ứng dụng chưa ký: nếu SmartScreen chặn, bấm "More info" › "Run anyway".
           releaseDraft: false
           prerelease: true
