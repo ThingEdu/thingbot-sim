@@ -398,7 +398,7 @@ export const LESSONS: Lesson[] = [
     guide: [
       'Dầm nằm sẵn trong nạng sau. Nạng chỉ giữ dầm khi xe LÙI — tiến là dầm rơi, nên đặt dầm TRƯỚC.',
       'Quay và lùi lên, lùi sang trái, rồi "lùi vòng" (bánh trái lùi, bánh phải đứng) cho mũi xe hướng lên mà không quệt tường.',
-      'Lùi xuống cho dầm nằm ngang đúng vạch trên vùng cách ly, rồi tiến ra để thả dầm.',
+      'Lùi xuống cho dầm lớn (280 mm) nằm ngang trên mép vùng cách ly, đầu dầm chạm tường trái, rồi tiến ra để thả dầm.',
       'Vòng sang phải, lùi sát tường dưới để xe thẳng lại, quay mũi sang trái rồi lược 3 mẫu vào lab như bài 8.',
       'Robot chờ nút Start như bài 4 (trọng tài bấm ở giây 1).',
     ],
@@ -413,14 +413,14 @@ export const LESSONS: Lesson[] = [
     solution: program(
       setup(
         waitUntil(button()),
-        // Chặng 1 — dầm. Nạng sau chỉ giữ dầm khi xe LÙI, nên chỉ lùi và quay cho tới khi dầm nằm trên vạch.
+        // Chặng 1 — dầm. Nạng sau chỉ giữ dầm khi xe LÙI, nên chỉ lùi và quay cho tới khi dầm nằm đúng chỗ.
         // Quay trái (mũi xuống), lùi lên, quay trái (mũi sang phải), lùi sang trái.
-        L90(), back(2.0), L90(), back(1.6),
+        L90(), back(2.0), L90(), back(1.47),
         // "Lùi vòng": bánh trái lùi, bánh phải đứng yên ⇒ xe xoay quanh bánh phải, đuôi quét xuống, mũi hướng lên — không
         // quệt tường như quay tại chỗ.
         leg(-60, 0, 1.02), leg(0, 0, 0.2),
-        // lùi xuống cho dầm nằm ngang trên vạch, rồi tiến ra: dầm ở lại
-        back(0.9), go(0.4),
+        // lùi xuống cho dầm nằm ngang sát tường trái trên mép vùng cách ly, rồi tiến ra: dầm ở lại
+        back(0.74), go(0.4),
         // Chặng 2 — về hàng mẫu: quay phải, sang phải, quay trái (mũi lên), lùi sát tường dưới (tường nắn xe thẳng), quay trái
         R90(), go(1.5), L90(), back(1.8), L90(),
         // Chặng 3 — lược mẫu vào lab như bài 8
@@ -428,7 +428,7 @@ export const LESSONS: Lesson[] = [
       ),
     ),
     goals: ['Ghi ít nhất 15 điểm', 'Ghi ít nhất 50 điểm', 'Ghi đủ 75 điểm (dầm + 3 mẫu)'],
-    hints: ['Làm từng chặng: chạy thử tới khi dầm vào vạch rồi mới làm tiếp phần mẫu.', 'Mỗi lần quay 90° hơi lệch sẽ cộng dồn — dùng mép tường để "nắn" xe cho thẳng.'],
+    hints: ['Làm từng chặng: chạy thử tới khi dầm vào đúng chỗ rồi mới làm tiếp phần mẫu.', 'Mỗi lần quay 90° hơi lệch sẽ cộng dồn — dùng mép tường để "nắn" xe cho thẳng.'],
     grade(run) {
       const sc = rfgScore(run.world.items)
       return stars(

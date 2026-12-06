@@ -64,22 +64,27 @@ export const RFG_ZONES = {
   PL: rect(0, 0, 230, 190),
   PR: rect(951, 0, 230, 190),
   /** Vùng cách ly (Q) góc dưới trái. */
-  Q: rect(0, 923, 220, 220),
+  Q: rect(0, 883, 270, 260),
   /** Vùng xuất phát (S) 480 × 280 giữa mép dưới. */
   S: rect(350, 863, 480, 280),
   /** Vùng hồi phục (RZ) cho bệnh nhân xanh: nằm trong vùng xuất phát (luật 2.5), lấy dải 130 mm bên phải. */
   RZ: rect(700, 863, 130, 280),
   /** Phòng xét nghiệm (Lab) có 3 khe xếp dọc, sát tường trái. */
-  LAB: rect(0, 600, 70, 200),
+  LAB: rect(0, 595, 70, 210),
 } as const
 
-/** 3 khe của phòng lab xếp dọc theo tường trái (tâm y 640 / 700 / 760), mỗi khe sâu 70 × rộng 60 mm. */
-export const LAB_SLOTS: Rect[] = [640, 700, 760].map((y) => rect(0, y - 30, 70, 60))
+/** 3 khe của phòng lab xếp dọc theo tường trái (tâm y 630 / 700 / 770: khe 60 + vách 10, ƯỚC LƯỢNG như bản thiết kế
+ *  robot mẫu), mỗi khe sâu 70 × rộng 60 mm. */
+export const LAB_SLOTS: Rect[] = [630, 700, 770].map((y) => rect(0, y - 30, 70, 60))
 
-/** Vạch đặt 2 dầm khép vùng cách ly: tâm vạch và trục dài của dầm (0 = dọc, 90 = ngang). */
-export const BEAM_TARGETS: { x: number; y: number; a: number }[] = [
-  { x: 110, y: 923, a: 90 },
-  { x: 220, y: 1033, a: 0 },
+/**
+ * Chỗ đặt 2 dầm khép kín vùng cách ly (luật V11: mỗi dầm chạm một tường cố định, hai dầm chạm nhau ở một đầu; không có
+ * vạch băng keo). Tâm dầm, trục dài (0 = dọc, 90 = ngang) và chiều dài: dầm lớn 280 ngang từ tường trái theo mép trên của
+ * vùng cách ly, dầm nhỏ 250 dọc từ tường dưới theo mép phải. Toạ độ góc vùng cách ly là ƯỚC LƯỢNG.
+ */
+export const BEAM_TARGETS: { x: number; y: number; a: number; len: number }[] = [
+  { x: 140, y: 883, a: 90, len: 280 },
+  { x: 270, y: 1018, a: 0, len: 250 },
 ]
 
 const RFG: Arena = {
@@ -92,16 +97,12 @@ const RFG: Arena = {
     { id: 'H', name: 'Bệnh viện H', rect: RFG_ZONES.H, fill: '#f8d7da', tape: true },
     { id: 'PL', name: 'Trạm y tế', rect: RFG_ZONES.PL, fill: '#fff1c2', tape: true },
     { id: 'PR', name: 'Trạm y tế', rect: RFG_ZONES.PR, fill: '#fff1c2', tape: true },
-    { id: 'Q', name: 'Vùng cách ly', rect: RFG_ZONES.Q, fill: '#e3e7ee', tape: true },
+    { id: 'Q', name: 'Vùng cách ly', rect: RFG_ZONES.Q, fill: '#e3e7ee', tape: false },
     { id: 'S', name: 'Xuất phát', rect: RFG_ZONES.S, fill: '#eef6ff', tape: true },
     { id: 'RZ', name: 'Hồi phục', rect: RFG_ZONES.RZ, fill: '#d9f2e0', tape: true },
     { id: 'LAB', name: 'Lab', rect: RFG_ZONES.LAB, fill: '#e6ddf7', tape: true },
   ],
-  tapes: [
-    // vạch đặt dầm (băng keo đen dài 220 mm)
-    { points: [{ x: 0, y: 923 }, { x: 220, y: 923 }], width: 20 },
-    { points: [{ x: 220, y: 923 }, { x: 220, y: 1143 }], width: 20 },
-  ],
+  tapes: [],
   walls: [],
   starts: [
     { x: 495, y: 1030, th: -Math.PI / 2 },

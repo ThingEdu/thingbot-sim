@@ -23,7 +23,7 @@ type Headless = {
   known(type: string): boolean
   Session: new (code: string, opts?: { now?: () => number }) => SessionLike
 }
-let H: Headless
+export let H: Headless
 
 before(async () => {
   const dir = mkdtempSync(join(tmpdir(), 'tigo-headless-'))
@@ -111,15 +111,16 @@ for (const lesson of LESSONS) {
   })
 }
 
-test('Lượt thi RFG mẫu: 2 robot chạy 2 phút, Robot 1 ≥ 75 điểm, cả đội ≥ 100 điểm', async () => {
-  const { MATCH_R1, MATCH_R2 } = await import('./samples.ts')
+async function runMatch(team: 'mau' | 'nangcao') {
+  const { TEAMS } = await import('./samples.ts')
   const { rfgScore } = await import('./world.ts')
-  const sims = [MATCH_R1, MATCH_R2].map((p) => {
-    const g = H.generate(p)
+  const T = TEAMS[team]
+  const gens = T.programs.map((p) => H.generate(p))
+  const sims = gens.map((g) => {
     assert.equal(g.error, undefined)
     return new H.Session(g.sim, { now: () => 0 })
   })
-  const world = new TigoWorld({ arena: 'rfg', robots: [{ robot: 'cachly' }, { robot: 'cuuthuong' }], items: 'rfg' })
+  const world = new TigoWorld({ arena: 'rfg', robots: T.robots, items: 'rfg' })
   const run = new TigoRunner(world, sims)
   while (run.t < 120) {
     const down = run.t >= 1 && run.t < 1.3
@@ -127,9 +128,26 @@ test('Lượt thi RFG mẫu: 2 robot chạy 2 phút, Robot 1 ≥ 75 điểm, c�
     run.press(1, down)
     run.run(16)
   }
+  assert.deepEqual(run.errors, [undefined, undefined])
   const sc = rfgScore(world.items)
   const info = sc.lines.map((l) => `${l.got}=${l.points}`).join(' ')
-  if (process.env.TIGO_DEBUG) console.log(info, sc.total)
+  if (process.env.TIGO_DEBUG) console.log(team, info, sc.total)
+  return { sc, info, gens, world }
+}
+
+test('Lượt thi đội mẫu đơn giản: Xe Lược đủ 3 mẫu vào lab, Xe Đặt Dầm khép kín vùng cách ly — 120 điểm', async () => {
+  const { sc, info, gens, world } = await runMatch('mau')
+  assert.equal(sc.lines[0].points, 50, info)
+  assert.equal(sc.lines[1].points, 70, info)
+  assert.equal(sc.total, 120, info)
+  // Xe Đặt Dầm: servo SG90 thật ở IO7, xung 50 Hz
+  assert.match(gens[1].arduino, /ledcAttach\(TIGO_SERVO_PIN, 50, 16\)/)
+  assert.match(gens[1].arduino, /#define TIGO_SERVO_PIN 7/)
+  assert.equal(world.robots[1].side.length, 0, 'kẹp bên đã nhả dầm lớn')
+})
+
+test('Lượt thi đội nâng cao: Robot 1 ≥ 75 điểm, cả đội ≥ 100 điểm', async () => {
+  const { sc, info } = await runMatch('nangcao')
   assert.ok(sc.lines[0].points + sc.lines[1].points >= 75, info)
   assert.ok(sc.total >= 100, `${info} tổng ${sc.total}`)
 })

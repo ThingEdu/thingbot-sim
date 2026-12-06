@@ -13,7 +13,7 @@ Cần checkout ThingBlock `thingblock-editor-sim` ở commit `866ff1c` nằm c�
 ```bash
 npm run dev            # rồi mở http://localhost:5190/mo-phong/tigo.html
 npm run build:tigo     # bản độc lập ⇒ dist-tigo/ (mở index.html bằng máy chủ tĩnh bất kỳ)
-npm run test:tigo      # 30 phép thử: vật lý, chấm điểm, 10 lời giải mẫu, lượt thi 2 robot
+npm run test:tigo      # 33 phép thử: vật lý, chấm điểm, 10 lời giải mẫu, lượt thi của 2 đội mẫu
 ```
 
 ## Bốn màn hình
@@ -21,9 +21,9 @@ npm run test:tigo      # 30 phép thử: vật lý, chấm điểm, 10 lời gi�
 | Màn | Dùng để |
 | --- | --- |
 | **Bài học** | 10 bài từ "xe chạy thẳng" tới "lượt thi RFG đầu tiên". Mỗi bài: chuyện kể, các bước, thẻ Lắp robot, hộp khối chỉ mở khối cần dùng, chấm 1–3 sao, gợi ý, lời giải mẫu. |
-| **Xưởng lập trình** | Chọn 1 trong 4 robot mẫu và 1 trong 5 sân, mở đủ khối, chạy tự do. |
-| **Lượt thi RFG** | 2 robot, 2 phút, trọng tài bấm Start ở giây 1, bảng điểm chạy trực tiếp theo luật (tối đa 250). Mỗi robot một chương trình. |
-| **Robot mẫu** | Bản vẽ nhìn từ trên, bảng linh kiện, các bước lắp, bảng đấu dây của 4 robot. |
+| **Xưởng lập trình** | Chọn 1 trong 6 robot mẫu và 1 trong 5 sân, mở đủ khối, chạy tự do. |
+| **Lượt thi RFG** | Chọn đội mẫu (đơn giản: Xe Lược + Xe Đặt Dầm; nâng cao: Cách ly + Cứu thương), 2 robot, 2 phút, trọng tài bấm Start ở giây 1, bảng điểm chạy trực tiếp theo luật (tối đa 250). Mỗi robot một chương trình. |
+| **Robot mẫu** | Bản vẽ nhìn từ trên, bảng linh kiện, các bước lắp, bảng đấu dây của 6 robot. |
 
 Ở mọi màn: thẻ **Mã Arduino** hiện mã C++ do ThingBlock sinh ra, nút **Tải tệp .tb** để mở bằng ThingBlock desktop và
 nạp xuống mạch thật.
@@ -44,18 +44,32 @@ nạp xuống mạch thật.
 | 10 | Lượt thi RFG đầu tiên | Cách ly | Ghép nhiệm vụ: đặt dầm + 3 mẫu (75 điểm) |
 
 Mỗi lời giải mẫu được phép thử chạy thật (khối → bộ sinh mã ThingBlock → bo ThingBot ảo → vật lý) và phải đạt 3 sao;
-chương trình khởi đầu phải chưa đạt 3 sao. Lượt thi mẫu 2 robot đạt 105 điểm.
+chương trình khởi đầu phải chưa đạt 3 sao. Lượt thi đội mẫu đơn giản đạt đúng 120 điểm, đội nâng cao từ 100 điểm.
+
+## Hai robot mẫu đơn giản (theo bản thiết kế "2 robot mẫu RFG")
+
+Cả hai là robot **Cobot** của ThingEdu (mã mẫu `makerviet/cobot-arduino`: bánh IO2/IO10 và IO6/IO5, 4 mắt IO4/IO3/IO1/IO0,
+cảm biến màu TCS34725 qua I2C) gắn tấm gá in 3D 140 × 140 mm. Bấm nút BOOT (S2) là chạy.
+
+| Robot | Đồ gá | Việc | Điểm |
+| --- | --- | --- | --- |
+| A "Xe Lược" | Lược 3 ngăn bước 70 mm ở mũi, không servo | Gom 3 đĩa mẫu trong vùng cách ly, đẩy vào 3 khe lab, lùi ra, chạy lên nhường đường | 50 |
+| B "Xe Đặt Dầm" | Tấm đẩy sau (dầm nhỏ 250) + kẹp bên trái có servo SG90 ở IO7 (dầm lớn 280) | Lùi đặt dầm nhỏ dọc từ tường dưới; vòng lên, chạy sát tường trái, servo 90° nhả dầm lớn | 25 + 25 + 20 |
+
+Mạch ThingCore không có cổng servo (các đầu 3 chân ghi "EXTERN-SERVO" thực ra là ngõ ra động cơ M1/M2), nhưng SG90 cắm
+thẳng chân IO7 trên hàng chân P4 (5 V, GND cạnh bên). TiGO thêm khối **servo SG90 (IO7) quay tới … độ**: mã Arduino
+`ledcAttach(7, 50, 16)` + xung 0,5–2,5 ms; trong mô phỏng servo đi qua kênh S1 của PCA9685 ảo.
 
 ## Kiến trúc (src/tigo/)
 
 | Tệp | Nội dung |
 | --- | --- |
 | `field.ts` | 5 sân (sân tập lưới, vạch đen, đường dò line, có tường, sân RFG), vùng, băng keo, mặt sàn dưới mắt hồng ngoại |
-| `robots.ts` | 4 robot mẫu ThingCore: kích thước, cảm biến, càng, linh kiện, cách lắp, đấu dây |
+| `robots.ts` | 6 robot mẫu ThingCore / Cobot: kích thước, cảm biến, càng, linh kiện, cách lắp, đấu dây |
 | `world.ts` | Vật lý 2D: động cơ TT (vùng chết 20 %, gia tốc giới hạn), va chạm tường, đẩy vật, càng thụ động, cảm biến, bảng điểm RFG |
 | `runner.ts` | Chạy chương trình trên bo ThingBot ảo (`thingblock-sim`) khớp nhịp với vật lý |
 | `thingcore/` | Khối ThingCore = gói CoBot của ThingBlock (chép, AGPL) + bản mô phỏng `sim.ts` |
-| `blocks-tigo.ts` | Khối "nút BOOT (Start)" (IO9) — khối duy nhất TiGO thêm |
+| `blocks-tigo.ts` | Hai khối TiGO thêm: "nút BOOT (Start)" (IO9) và "servo SG90 (IO7)" |
 | `prog.ts`, `lessons.ts`, `samples.ts` | Bộ dựng chương trình, 10 bài học + bộ chấm, chương trình mẫu |
 | `draw.ts`, `main.ts`, `tigo.css` | Vẽ sân và giao diện |
 
@@ -79,21 +93,24 @@ Dùng lại của TiFa: khối ThingBlock và bộ sinh mã (`src/blocks.ts`), g
 Đây trùng khớp với mạch **CoBot** trong ThingBlock (nhánh `develop`, gói `cobot-core`: bánh trái IO2/IO10, bánh phải
 IO6/IO5, mắt 1…4 = IO4, IO3, IO1, IO0). Vì vậy TiGO dùng nguyên khối CoBot (chép vào `src/tigo/thingcore/`, tiếng Việt
 hiện "ThingCore"), mã Arduino là mã CoBot thật và tệp `.tb` mở được trong ThingBlock khi chọn thiết bị CoBot. TiGO viết
-thêm bản mô phỏng cho các khối này (`thingcore/sim.ts`) và một khối riêng: **nút BOOT (Start)**.
+thêm bản mô phỏng cho các khối này (`thingcore/sim.ts`) và hai khối riêng: **nút BOOT (Start)**, **servo SG90 (IO7)**.
 
 ## Sân RFG
 
-Theo luật V7: sân mỗi đội 1181 × 1143 mm (vừa trong tấm 1,2 × 1,2 m), tường 65 mm; vùng xuất phát 480 × 280 mm ở mép
+Theo luật V7 và V11: sân mỗi đội 1181 × 1143 mm (vừa trong tấm 1,2 × 1,2 m), tường 65 mm; vùng xuất phát 480 × 280 mm ở mép
 dưới, vùng hồi phục nằm trong vùng xuất phát; bệnh viện giữa mép trên, hai trạm y tế ở hai góc trên; vùng cách ly góc dưới
 trái dùng 2 tường làm 2 cạnh, 2 dầm khép 2 cạnh còn lại; lab 3 khe 60 mm cạnh vùng cách ly; 12 bệnh nhân, 6 mỗi bên hông.
-Vật: mẫu Ø56 mm, hộp thuốc 25 × 25 × 20 mm, bệnh nhân 20 × 20 mm, dầm tiết diện 60 × 20 mm. Bảng điểm Junior và các khoản
+Vật: mẫu Ø56 mm, hộp thuốc 25 × 25 × 20 mm, bệnh nhân 20 × 20 mm. Luật V11: dầm lớn 280 × 60 × 20 và dầm nhỏ
+250 × 60 × 20, cả hai xuất phát trong vùng xuất phát; khép kín = mỗi dầm chạm một tường cố định và hai dầm chạm nhau ở
+một đầu (không có vạch băng keo). TiGO đặt vùng cách ly 270 × 260 mm: dầm lớn ngang từ tường trái, dầm nhỏ dọc từ tường
+dưới, mỗi dầm chỉ tính điểm ở đúng chỗ của nó. Bảng điểm Junior và các khoản
 trừ Senior chấm đúng luật (chọn hạng ở màn Lượt thi).
 
 ## Giả định cần xác nhận
 
-- Khung robot 150 × 150 mm, khoảng cách hai bánh 130 mm, thanh 4 mắt cách nhau 24 mm ở mũi xe: ước lượng.
+- Khung robot 150 × 150 mm (Cobot mẫu A/B: 140 × 140), khoảng cách hai bánh 130 mm, thanh 4 mắt cách nhau 24 mm ở mũi xe: ước lượng.
 - Siêu âm cắm cổng P1: TRIG IO3, ECHO IO4 (robot Siêu âm không gắn thanh mắt).
-- Kích thước bệnh viện, trạm y tế, vùng hồi phục, vùng cách ly, độ dài dầm (220 mm), chỗ đặt lab và nhãn bệnh nhân: luật
+- Kích thước bệnh viện, trạm y tế, vùng hồi phục, vùng cách ly (270 × 260), lab bước 70 mm (khe 60 + vách 10), chỗ đặt lab và nhãn bệnh nhân: luật
   chỉ có hình vẽ, không ghi số — TiGO ước lượng. Sửa ở `src/tigo/field.ts` khi có bản vẽ kích thước.
 
 ## Việc tiếp theo đề xuất

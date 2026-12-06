@@ -1,7 +1,7 @@
 // Bộ dựng chương trình khối (serialization JSON của scratch-blocks) cho bài học TiGO: khối ThingCore (gói CoBot của
 // ThingBlock, thingcore/), khối siêu âm của ThingBlock, khối chuẩn scratch-blocks và nút BOOT của TiGO (blocks-tigo.ts).
 // Không import thingcore/blocks.ts ở đây (tệp đó nạp JSON) để lessons.ts chạy thẳng được trong Node.
-import { BOOT_BLOCK } from './blocks-tigo.ts'
+import { BOOT_BLOCK, SERVO_BLOCK } from './blocks-tigo.ts'
 import { SONAR_PINS } from './robots.ts'
 
 export type B = Record<string, unknown>
@@ -75,6 +75,8 @@ export const leg = (left: number, right: number, s: number): B[] => [...drive(le
 
 /** «nút BOOT (Start) đang nhấn?» */
 export const button = (): B => ({ type: BOOT_BLOCK })
+/** «servo SG90 (IO7) quay tới deg độ». */
+export const servo = (deg: number): B => ({ type: SERVO_BLOCK, inputs: { ANGLE: slot(deg) } })
 /** «đọc mắt n» (1…4 từ trái sang phải): 0…4095, vạch đen số nhỏ. */
 export const eye = (n: 1 | 2 | 3 | 4): B => ({ type: 'cobotC3_readEye', fields: { EYE: String(n) } })
 /** «mắt n thấy vạch?» (ngưỡng mặc định 2000). */
@@ -90,6 +92,7 @@ export type Tool =
   | 'wait' | 'repeat' | 'forever' | 'if' | 'ifElse' | 'waitUntil' | 'repeatUntil'
   | 'compare' | 'logic'
   | 'button'
+  | 'servo'
   | 'line' | 'pattern' | 'sonar'
 
 /** Hộp công cụ theo bài: luôn có Sự kiện + init + set motor; mở thêm khối theo danh sách `tools`. */
@@ -116,6 +119,7 @@ export function toolbox(tools: Tool[]): object {
     block('cobotC3_stop'),
     block('cobotC3_setTrim', { inputs: { PERCENT: num(0) } }),
     has('button') && block(BOOT_BLOCK),
+    has('servo') && block(SERVO_BLOCK, { inputs: { ANGLE: num(90) } }),
   ].filter(Boolean) as object[]
   const sensors = [
     ...(has('line') ? [block('cobotC3_readEye'), block('cobotC3_onLine'), block('cobotC3_setLine', { inputs: { THRESHOLD: num(2000) } })] : []),
@@ -134,7 +138,7 @@ export function toolbox(tools: Tool[]): object {
   }
 }
 
-export const ALL_TOOLS: Tool[] = ['wait', 'repeat', 'forever', 'if', 'ifElse', 'waitUntil', 'repeatUntil', 'compare', 'logic', 'button', 'line', 'pattern', 'sonar']
+export const ALL_TOOLS: Tool[] = ['wait', 'repeat', 'forever', 'if', 'ifElse', 'waitUntil', 'repeatUntil', 'compare', 'logic', 'button', 'servo', 'line', 'pattern', 'sonar']
 
 /** Mọi opcode trong chương trình (khối, bóng của ô nhập, khối nối tiếp). */
 export function opcodes(state: object): Set<string> {

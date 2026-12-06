@@ -1,17 +1,19 @@
 // Robot mẫu ThingCore của TiGO, theo mạch ThingCore thật (bản thiết kế ThingCore-RD32WB anh Tuấn gửi 06/12/2026):
 // module ESP32-C3 WT32C3-S5, cầu H MX1508 lái 2 động cơ (M1 trái: IO2 tiến / IO10 lùi; M2 phải: IO6 tiến / IO5 lùi),
 // cổng cảm biến 8 chân P1 (5V, SDA IO8, SCL IO9, 4 mắt hồng ngoại IO0/IO1/IO3/IO4, GND), nút BOOT (IO9) và EN, cầu đấu
-// pin P2. Đây đúng là mạch CoBot trong ThingBlock nên robot lập trình bằng khối CoBot (thingcore/). Không servo: mọi cơ
-// cấu là càng in 3D thụ động. Kích thước khung 150 × 150 mm và vị trí mắt là ƯỚC LƯỢNG — sửa ở đây khi có số đo thật.
+// pin P2. Đây đúng là mạch CoBot trong ThingBlock nên robot lập trình bằng khối CoBot (thingcore/). Không có cổng servo, nhưng SG90 nhỏ cắm thẳng IO7 được (Xe Đặt Dầm); các
+// cơ cấu khác là càng in 3D thụ động. Kích thước khung 150 × 150 mm và vị trí mắt là ƯỚC LƯỢNG — sửa ở đây khi có số đo thật.
 
 /** Chân analog của 4 mắt dò line (mắt 1…4 từ trái sang phải = IO4, IO3, IO1, IO0, như gói CoBot). */
 export type SensorPin = 0 | 1 | 3 | 4
 
-export type ToolKind = 'plow' | 'comb' | 'cradle'
+export type ToolKind = 'plow' | 'comb' | 'cradle' | 'plate' | 'clamp'
 
 /**
  * Càng thụ động. Càng trước (`plow` khay ủi 3 làn, `comb` lược 3 khe) ôm vật khi xe TIẾN hay quay, nhả khi xe LÙI.
- * Càng sau (`cradle` nạng chữ U) ôm dầm khi xe LÙI, nhả khi xe TIẾN. Vùng ôm tính từ mép khung ra ngoài.
+ * Càng sau (`cradle` nạng chữ U, `plate` tấm đẩy phẳng) ôm dầm khi xe LÙI, nhả khi xe TIẾN. Vùng ôm tính từ mép khung ra
+ * ngoài. `clamp` là tấm kẹp bên TRÁI xe có tay móc servo SG90: giữ dầm dọc theo hông xe, chỉ nhả khi servo quay tới góc
+ * mở (`openDeg` trở lên); `width` là chiều dài tấm kẹp, `depth` là bề dày phần nhô ra hông.
  */
 export interface Tool {
   kind: ToolKind
@@ -22,6 +24,8 @@ export interface Tool {
   depth: number
   /** Số làn / khe (vẽ vách ngăn). */
   lanes: number
+  /** Kẹp servo: góc (độ) từ đó trở lên là tay móc mở, dầm được nhả. */
+  openDeg?: number
 }
 
 export interface LineSensor {
@@ -34,7 +38,7 @@ export interface LineSensor {
   y: number
 }
 
-export type RobotId = 'coban' | 'sieuam' | 'cachly' | 'cuuthuong'
+export type RobotId = 'coban' | 'sieuam' | 'cachly' | 'cuuthuong' | 'xeluoc' | 'xedatdam'
 
 export interface RobotTemplate {
   id: RobotId
@@ -52,6 +56,8 @@ export interface RobotTemplate {
   sonar: boolean
   front?: Tool
   rear?: Tool
+  /** Kẹp bên trái (servo SG90 ở chân SERVO_PIN). */
+  side?: Tool
   /** Bảng linh kiện. */
   bom: { part: string; qty: number; note?: string }[]
   /** Các bước lắp ráp. */
@@ -63,6 +69,9 @@ export interface RobotTemplate {
 /** Siêu âm cắm cổng cảm biến P1, dùng hai chân mắt IO3 (TRIG) và IO4 (ECHO) — robot Siêu âm không gắn thanh mắt.
  *  Ước lượng: đổi nếu đội dùng chân khác (IO20/IO21 bị khối CoBot dùng cho đèn). */
 export const SONAR_PINS = { trig: 3, echo: 4 } as const
+
+/** Servo SG90 cắm thẳng chân IO7 (hàng chân P4, 5V lấy từ header) — mạch ThingCore không có cổng servo riêng. */
+export const SERVO_PIN = 7
 
 const BASE_BOM = [
   { part: 'Mạch ThingCore (ESP32-C3 WT32C3-S5, cầu H MX1508, cổng USB-C)', qty: 1 },
@@ -98,6 +107,17 @@ const LINE_STEP = 'Bắt thanh 4 mắt hồng ngoại dưới mũi xe, cách sà
 const LINE_WIRING: [string, string][] = [['Cổng cảm biến P1 (8 chân)', '5V · SDA IO8 · SCL IO9 · mắt IO0, IO1, IO3, IO4 · GND']]
 
 const CRADLE: Tool = { kind: 'cradle', name: 'Nạng chữ U giữ dầm', width: 120, depth: 45, lanes: 1 }
+
+/** Robot Cobot của ThingEdu (makerviet/cobot-arduino) + tấm gá in 3D 140 × 140 mm: hai robot mẫu đơn giản cho RFG. */
+const COBOT_BOM = [
+  { part: 'Robot Cobot ThingEdu (mạch ThingCore ESP32-C3, 2 động cơ N20, 4 mắt hồng ngoại, cảm biến màu TCS34725)', qty: 1 },
+  { part: 'Tấm gá 140 × 140 mm (in 3D, tam_ga_cobot_140.scad)', qty: 1, note: 'bắt lên nóc Cobot, giữ đồ gá' },
+  { part: 'Nắp đỏ nút dừng khẩn cấp (in 3D)', qty: 1, note: 'chụp lên công tắc nguồn' },
+]
+const COBOT_STEPS = [
+  'Lắp robot Cobot theo video hướng dẫn của Maker Việt (README của makerviet/cobot-arduino).',
+  'Bắt tấm gá 140 × 140 mm lên nóc Cobot bằng 4 vít M3; chụp nắp đỏ lên công tắc nguồn (nút dừng khẩn cấp theo luật RFG).',
+]
 
 export const ROBOTS: Record<RobotId, RobotTemplate> = {
   coban: {
@@ -142,13 +162,13 @@ export const ROBOTS: Record<RobotId, RobotTemplate> = {
     track: 130,
     line: LINE_EYES,
     sonar: false,
-    front: { kind: 'comb', name: 'Lược 3 khe 60 mm', width: 180, depth: 70, lanes: 3 },
+    front: { kind: 'comb', name: 'Lược 3 khe, bước 70 mm', width: 210, depth: 70, lanes: 3 },
     rear: CRADLE,
     bom: [...BASE_BOM, LINE_BOM, { part: 'Lược 3 khe (in 3D, PETG)', qty: 1, note: 'cắm chốt mũi xe' }, { part: 'Nạng chữ U giữ dầm (in 3D)', qty: 1, note: 'cắm chốt đuôi xe' }],
     steps: [
       ...BASE_STEPS,
       LINE_STEP,
-      'Cắm lược 3 khe vào chốt mũi xe: mỗi khe rộng 60 mm, khớp đúng 3 khe của lab. Lược ôm mẫu khi xe tiến, để mẫu lại khi xe lùi.',
+      'Cắm lược 3 khe vào chốt mũi xe: mỗi khe rộng 70 mm, khớp bước 3 khe của lab (khe 60 + vách 10). Lược ôm mẫu khi xe tiến, để mẫu lại khi xe lùi.',
       'Cắm nạng chữ U vào chốt đuôi xe, sát sàn. Nạng giữ dầm khi xe lùi, tiến ra là dầm ở lại.',
       'Trang trí theo chủ đề sức khoẻ (SDG 3): xe chuyên dụng phòng dịch màu xanh lam.',
     ],
@@ -175,6 +195,51 @@ export const ROBOTS: Record<RobotId, RobotTemplate> = {
       'Trang trí theo chủ đề sức khoẻ (SDG 3): xe cứu thương màu đỏ trắng.',
     ],
     wiring: [...WIRING_BASE, ...LINE_WIRING],
+  },
+  xeluoc: {
+    id: 'xeluoc',
+    name: 'Mẫu A "Xe Lược"',
+    role: 'Robot mẫu đơn giản, không servo: lược 3 ngăn ở mũi gom 3 đĩa mẫu trong vùng cách ly, đẩy vào 3 khe lab (+50).',
+    color: '#1554c0',
+    w: 140,
+    l: 140,
+    track: 130,
+    line: LINE_EYES,
+    sonar: false,
+    front: { kind: 'comb', name: 'Lược 3 ngăn (A_luoc_3_ngan.scad)', width: 208, depth: 40, lanes: 3 },
+    bom: [...COBOT_BOM, { part: 'Lược 3 ngăn (in 3D PETG, vây giữa TPU)', qty: 1, note: 'A_luoc_3_ngan.scad, bắt 2 vít M3 vào mũi tấm gá' }],
+    steps: [
+      ...COBOT_STEPS,
+      'Bắt lược 3 ngăn vào mũi tấm gá, hở sàn 2 mm. Mỗi ngăn ôm một đĩa mẫu Ø56 khi xe tiến; xe lùi là đĩa ở lại trong khe.',
+      'Nạp chương trình: nhấn nút BOOT (S2) là xe chạy — đi trái, rẽ lên, gom mẫu, đẩy vào lab rồi lùi ra nhường đường cho xe B.',
+    ],
+    wiring: [...WIRING_BASE, ...LINE_WIRING],
+  },
+  xedatdam: {
+    id: 'xedatdam',
+    name: 'Mẫu B "Xe Đặt Dầm"',
+    role: 'Robot mẫu 1 servo: tấm đẩy sau đặt dầm nhỏ, kẹp bên servo SG90 (IO7) đặt dầm lớn, khép kín vùng cách ly (+70).',
+    color: '#d62839',
+    w: 140,
+    l: 140,
+    track: 130,
+    line: LINE_EYES,
+    sonar: false,
+    rear: { kind: 'plate', name: 'Tấm đẩy sau (B_tam_day_sau.scad)', width: 140, depth: 15, lanes: 1 },
+    side: { kind: 'clamp', name: 'Kẹp bên servo SG90 (B_kep_ben_servo.scad)', width: 140, depth: 14, lanes: 1, openDeg: 60 },
+    bom: [
+      ...COBOT_BOM,
+      { part: 'Servo SG90 + tay móc in 3D', qty: 1, note: 'dây cam → IO7, đỏ → 5V, nâu → GND (hàng chân P4)' },
+      { part: 'Tấm kẹp bên trái (in 3D PETG)', qty: 1, note: 'B_kep_ben_servo.scad' },
+      { part: 'Tấm đẩy sau (in 3D PETG)', qty: 1, note: 'B_tam_day_sau.scad' },
+    ],
+    steps: [
+      ...COBOT_STEPS,
+      'Bắt tấm kẹp vào hông TRÁI xe, gắn SG90 lên kệ servo, tay móc vào horn. Cắm servo: tín hiệu IO7, nguồn 5V, GND.',
+      'Bắt tấm đẩy phẳng vào đuôi xe. Lúc xuất phát: dầm lớn 280 dựng đứng trong kẹp bên (servo 0° = kẹp), dầm nhỏ 250 dựng sát tấm đẩy sau.',
+      'Xe LÙI là đẩy dầm nhỏ tới chỗ, TIẾN đi là dầm đứng lại. Servo quay 90° là tay móc nhả dầm lớn.',
+    ],
+    wiring: [...WIRING_BASE, ...LINE_WIRING, ['Hàng chân P4 · IO7 · 5V · GND', 'Servo SG90 (kẹp dầm lớn)']],
   },
 }
 

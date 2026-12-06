@@ -61,3 +61,26 @@ test('hạng Senior: đầu trận bị trừ (mẫu còn trong cách ly, vùng 
   const sc = rfgScore(rfgItems(), true)
   assert.equal(sc.total, -5 * 3 - 10 * 3 - 3 * 12)
 })
+
+test('Xe Đặt Dầm: kẹp bên giữ dầm lớn 280 dọc hông xe, servo ≥ 60° mới nhả; tấm đẩy sau giữ dầm nhỏ 250', () => {
+  const w = new TigoWorld({ arena: 'rfg', robots: [{ robot: 'xedatdam', pose: { x: 690, y: 1018, th: Math.PI / 2 } }], items: 'rfg' })
+  const r = w.robots[0]
+  assert.equal(r.side.length, 1)
+  assert.equal(r.side[0].item.len, 280)
+  assert.equal(r.side[0].item.a, 90, 'xe hướng sang phải: dầm trong kẹp nằm ngang')
+  assert.equal(r.rear[0].item.len, 250)
+  w.servo(0, 30)
+  w.step(0.1)
+  assert.equal(r.side.length, 1, 'servo 30°: vẫn kẹp')
+  w.servo(0, 90)
+  w.step(0.1)
+  assert.equal(r.side.length, 0, 'servo 90°: nhả dầm')
+})
+
+test('dầm chỉ tính điểm ở đúng chỗ của nó: dầm nhỏ 250 đặt vào chỗ dầm lớn thì không được điểm', () => {
+  const items = rfgItems()
+  const [big, small] = [items.find((i) => i.id === 'bA')!, items.find((i) => i.id === 'bB')!]
+  Object.assign(small, { x: BEAM_TARGETS[0].x, y: BEAM_TARGETS[0].y, a: BEAM_TARGETS[0].a })
+  Object.assign(big, { x: BEAM_TARGETS[1].x, y: BEAM_TARGETS[1].y, a: BEAM_TARGETS[1].a })
+  assert.equal(rfgScore(items).lines[1].points, 0)
+})

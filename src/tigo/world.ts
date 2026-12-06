@@ -47,6 +47,8 @@ interface Hold {
   /** Toạ độ trong hệ xe: a tới trước, b sang phải. */
   a: number
   b: number
+  /** Dầm nằm dọc theo hướng xe (kẹp bên) thay vì ngang xe. */
+  along?: boolean
 }
 
 export interface RobotState {
@@ -62,6 +64,10 @@ export interface RobotState {
   cmdR: number
   front: Hold[]
   rear: Hold[]
+  /** Kẹp bên trái (servo). */
+  side: Hold[]
+  /** Góc servo SG90 ở IO7 (độ), null = chưa điều khiển (tay móc giữ nguyên). */
+  servo: number | null
   /** Quãng đã đi (mm), góc đã quay (độ, cộng dồn trị tuyệt đối). */
   travelled: number
   turned: number
@@ -116,8 +122,9 @@ export function rfgItems(): Item[] {
     out.push(item(`py${i}`, 'pat', 1121, y, 10, { color: 'y' }))
     out.push(item(`py${i + 2}`, 'pat', 140, y, 10, { color: 'y' }))
   })
-  out.push(item('bA', 'beam', -100, -100, 14, { a: 0, len: 220 }))
-  out.push(item('bB', 'beam', -100, -100, 14, { a: 0, len: 220 }))
+  // luật V11: dầm lớn 280 × 60 × 20 và dầm nhỏ 250 × 60 × 20, cả hai xuất phát trong vùng xuất phát (nạp sẵn lên robot)
+  out.push(item('bA', 'beam', -100, -100, 14, { a: 0, len: 280 }))
+  out.push(item('bB', 'beam', -100, -100, 14, { a: 0, len: 250 }))
   return out
 }
 
@@ -132,7 +139,7 @@ export class TigoWorld {
     this.robots = opts.robots.map((spec, i) => {
       const tpl = ROBOTS[spec.robot]
       const pose = spec.pose ?? this.arena.starts[i] ?? this.arena.starts[0]
-      return { tpl, x: pose.x, y: pose.y, th: pose.th, vL: 0, vR: 0, cmdL: 0, cmdR: 0, front: [], rear: [], travelled: 0, turned: 0, bumps: 0, touching: false, pressed: false }
+      return { tpl, x: pose.x, y: pose.y, th: pose.th, vL: 0, vR: 0, cmdL: 0, cmdR: 0, front: [], rear: [], side: [], servo: null, travelled: 0, turned: 0, bumps: 0, touching: false, pressed: false }
     })
     const items = opts.items ?? 'none'
     if (Array.isArray(items)) this.items = items.map((i) => ({ ...i }))
@@ -143,16 +150,26 @@ export class TigoWorld {
     this.preload()
   }
 
-  /** Nạp sẵn: hộp thuốc vào khay ủi, dầm vào nạng sau (theo thứ tự robot). */
+  /** Nạp sẵn: hộp thuốc vào khay ủi, dầm lớn vào kẹp bên, các dầm còn lại vào càng sau (theo thứ tự robot). */
   private preload(): void {
     const kits = this.items.filter((i) => i.kind === 'kit')
     const beams = this.items.filter((i) => i.kind === 'beam')
+    this.robots.forEach((r, idx) => {
+      if (r.tpl.side?.kind === 'clamp') {
+        const b = beams.shift()
+        if (b) {
+          r.side.push({ item: b, ...this.sideSlot(r), along: true })
+          b.heldBy = idx
+          this.place(r)
+        }
+      }
+    })
     this.robots.forEach((r, idx) => {
       if (r.tpl.front?.kind === 'plow') {
         // làn giữa 6 hộp, hai làn bên mỗi làn 2 hộp
         kits.splice(0).forEach((k, j) => this.hold(r, idx, 'front', k, j < 6 ? 0 : j < 8 ? -60 : 60))
       }
-      if (r.tpl.rear?.kind === 'cradle') {
+      if (r.tpl.rear) {
         const b = beams.shift()
         if (b) this.hold(r, idx, 'rear', b)
       }
@@ -164,7 +181,7 @@ export class TigoWorld {
   // ---------- càng ----------
   /** Chỗ của vật thứ n trong càng (hệ xe), hoặc null khi càng đã đầy. */
   private slot(r: RobotState, tool: Tool, side: 'front' | 'rear', it: Item, b0: number): { a: number; b: number } | null {
-    if (side === 'rear') return { a: -(r.tpl.l / 2 + 20), b: 0 }
+    if (side === 'rear') return { a: this.rearA(r), b: 0 }
     const laneW = tool.width / tool.lanes
     const lane = Math.max(0, Math.min(tool.lanes - 1, Math.floor((b0 + tool.width / 2) / laneW)))
     const centre = -tool.width / 2 + laneW * (lane + 0.5)
@@ -174,8 +191,25 @@ export class TigoWorld {
     const col = inLane % cols
     const row = Math.floor(inLane / cols)
     const a = r.tpl.l / 2 + it.r + 2 + row * d
-    if (a + it.r > r.tpl.l / 2 + tool.depth + it.r * 0.6) return null
+    // hàng đầu luôn ôm được (vật to hơn ngăn thì lòi ra ngoài, như đĩa mẫu Ø56 trong lược sâu 40); hàng sau phải còn chỗ
+    if (row > 0 && a + it.r > r.tpl.l / 2 + tool.depth + it.r * 0.6) return null
     return { a, b: centre + (col - (cols - 1) / 2) * d }
+  }
+
+  /** Dầm trong càng sau: nằm trong nạng chữ U, hoặc tựa sau tấm đẩy phẳng. */
+  private rearA(r: RobotState): number {
+    const t = r.tpl.rear
+    return t?.kind === 'plate' ? -(r.tpl.l / 2 + t.depth + 10) : -(r.tpl.l / 2 + 20)
+  }
+
+  /** Dầm trong kẹp bên trái: giữa hông xe, áp sát tấm kẹp. */
+  private sideSlot(r: RobotState): { a: number; b: number } {
+    return { a: 0, b: -(r.tpl.w / 2 + (r.tpl.side?.depth ?? 0) + 10) }
+  }
+
+  /** Đặt góc servo SG90 (IO7) của robot i; null = thả. */
+  servo(i: number, deg: number | null): void {
+    this.robots[i].servo = deg
   }
 
   private hold(r: RobotState, idx: number, side: 'front' | 'rear', it: Item, b0 = 0): boolean {
@@ -192,10 +226,10 @@ export class TigoWorld {
   private place(r: RobotState): void {
     const f = fwd(r.th)
     const s = right(r.th)
-    for (const h of [...r.front, ...r.rear]) {
+    for (const h of [...r.front, ...r.rear, ...r.side]) {
       h.item.x = r.x + f.x * h.a + s.x * h.b
       h.item.y = r.y + f.y * h.a + s.y * h.b
-      if (h.item.kind === 'beam') h.item.a = ((((r.th * 180) / Math.PI + 90) % 180) + 180) % 180
+      if (h.item.kind === 'beam') h.item.a = ((((r.th * 180) / Math.PI + (h.along ? 0 : 90)) % 180) + 180) % 180
     }
   }
 
@@ -237,13 +271,18 @@ export class TigoWorld {
         for (const it of this.items) {
           if (it.heldBy !== null || it.kind !== 'beam') continue
           const p = this.local(r, it)
-          if (p.a <= -r.tpl.l / 2 && p.a >= -(r.tpl.l / 2 + rear.depth + 15) && Math.abs(p.b) <= rear.width / 2) {
-            r.rear.push({ item: it, a: -(r.tpl.l / 2 + 20), b: 0 })
+          if (p.a <= -r.tpl.l / 2 && p.a >= -(r.tpl.l / 2 + Math.max(rear.depth, 30) + 15) && Math.abs(p.b) <= rear.width / 2) {
+            r.rear.push({ item: it, a: this.rearA(r), b: 0 })
             it.heldBy = idx
             break
           }
         }
       }
+    }
+    const side = r.tpl.side
+    if (side && r.servo !== null && r.servo >= (side.openDeg ?? 60) && r.side.length) {
+      for (const h of r.side) h.item.heldBy = null
+      r.side = []
     }
   }
 
@@ -258,6 +297,12 @@ export class TigoWorld {
     const out = [box(-hl, hl, r.tpl.w / 2)]
     if (r.tpl.front) out.push(box(hl - 1, hl + r.tpl.front.depth, r.tpl.front.width / 2))
     if (r.tpl.rear) out.push(box(-(hl + r.tpl.rear.depth), -hl + 1, r.tpl.rear.width / 2))
+    const sd = r.tpl.side
+    if (sd) {
+      const b1 = -r.tpl.w / 2 + 1
+      const b0 = -(r.tpl.w / 2 + sd.depth)
+      out.push(([[sd.width / 2, b0], [sd.width / 2, b1], [-sd.width / 2, b1], [-sd.width / 2, b0]] as const).map(([a, b]) => ({ x: r.x + f.x * a + s.x * b, y: r.y + f.y * a + s.y * b })))
+    }
     return out
   }
 
@@ -470,7 +515,7 @@ export class TigoWorld {
         }
       }
       // vật đang ôm cũng không được xuyên tường: kẹt thì xe dừng
-      for (const hld of [...r.front, ...r.rear]) {
+      for (const hld of [...r.front, ...r.rear, ...r.side]) {
         const it = hld.item
         const px = it.x
         const py = it.y
@@ -478,6 +523,23 @@ export class TigoWorld {
           r.x += it.x - px
           r.y += it.y - py
           touch = true
+        }
+        // dầm trong kẹp bên: hai đầu dầm cũng chạm tường (xe chạy tới khi đầu dầm tì vào tường thì dừng)
+        if (hld.along && it.kind === 'beam' && it.len) {
+          this.place(r)
+          const f = fwd(r.th)
+          for (const sgn of [1, -1]) {
+            const k = sgn * (it.len / 2 - 10)
+            const end: Item = { ...it, x: it.x + f.x * k, y: it.y + f.y * k, r: 10 }
+            const ex = end.x
+            const ey = end.y
+            if (this.wallItem(end)) {
+              r.x += end.x - ex
+              r.y += end.y - ey
+              touch = true
+              this.place(r)
+            }
+          }
         }
       }
       if (touch) this.place(r)
@@ -577,9 +639,9 @@ export function rfgScore(items: readonly Item[], senior = false): { lines: Score
   const beams = items.filter((i) => i.kind === 'beam' && i.heldBy === null)
   let ok = 0
   for (const t of BEAM_TARGETS) {
-    if (beams.some((b) => Math.hypot(b.x - t.x, b.y - t.y) <= BEAM_POS_TOL && Math.abs((((b.a ?? 0) - t.a) % 180 + 270) % 180 - 90) <= BEAM_ANGLE_TOL)) ok++
+    if (beams.some((b) => Math.abs((b.len ?? 0) - t.len) < 1 && Math.hypot(b.x - t.x, b.y - t.y) <= BEAM_POS_TOL && Math.abs((((b.a ?? 0) - t.a) % 180 + 270) % 180 - 90) <= BEAM_ANGLE_TOL)) ok++
   }
-  lines.push({ text: 'Dầm đặt đúng vạch (+25 mỗi dầm, khép kín vùng cách ly thêm +20)', got: `${ok}/2`, points: ok * 25 + (ok === 2 ? 20 : 0) })
+  lines.push({ text: 'Dầm đặt đúng chỗ (+25 mỗi dầm, khép kín vùng cách ly thêm +20)', got: `${ok}/2`, points: ok * 25 + (ok === 2 ? 20 : 0) })
   const kits = items.filter((i) => i.kind === 'kit')
   const kH = kits.filter((k) => inRect(k, z.H)).length
   const kL = kits.filter((k) => inRect(k, z.PL)).length

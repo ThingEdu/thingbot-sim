@@ -99,6 +99,7 @@ export class TigoRunner {
       if (typeof snap.serial === 'string') this.serial[i] = snap.serial
       const p = decodePorts(snap.pwm)
       w.command(i, p.M1, p.M2)
+      if (p.S1 !== null) w.servo(i, p.S1)
     })
     w.step(ms / 1000)
     if (w.t + 1e-9 >= this.nextTrace) this.record()

@@ -12,8 +12,8 @@ import { ARENAS, type ArenaId, type Pt } from './field.ts'
 import { ROBOTS, ROBOT_IDS, type RobotId } from './robots.ts'
 import { LESSONS, lessonDone, type Grade, type Lesson } from './lessons.ts'
 import { ALL_TOOLS, toolbox } from './prog.ts'
-import { MATCH_R1, MATCH_R2, workshopStarter } from './samples.ts'
-import { TigoRunner, type SessionLike } from './runner.ts'
+import { TEAMS, workshopPose, workshopStarter, type TeamId } from './samples.ts'
+import { FRAME_MS, TigoRunner, type SessionLike } from './runner.ts'
 import { rfgScore, TigoWorld } from './world.ts'
 import { drawRobotCard, drawWorld } from './draw.ts'
 import './tigo.css'
@@ -50,7 +50,7 @@ const bestStars = (): Record<number, number> => store.get('stars', {})
 
 // ---------- trạng thái ----------
 const WORKSHOP_ARENAS: ArenaId[] = ['tap', 'vach', 'line', 'tuong', 'rfg']
-const ITEMS_FOR: Record<RobotId, 'none' | 'samples' | 'kits' | 'rfg'> = { coban: 'none', sieuam: 'none', cachly: 'rfg', cuuthuong: 'rfg' }
+const ITEMS_FOR: Record<RobotId, 'none' | 'samples' | 'kits' | 'rfg'> = { coban: 'none', sieuam: 'none', cachly: 'rfg', cuuthuong: 'rfg', xeluoc: 'rfg', xedatdam: 'rfg' }
 
 const state = {
   mode: 'lesson' as Mode,
@@ -58,6 +58,7 @@ const state = {
   wsRobot: 'coban' as RobotId,
   wsArena: 'line' as ArenaId,
   matchSlot: 0,
+  team: store.get('team', 'mau') as TeamId,
   /** Chương trình đang mở trong vùng khối (theo khoá lưu). */
   key: '',
   running: false,
@@ -79,12 +80,13 @@ let loading = false
 function programKey(): string {
   if (state.mode === 'lesson') return `lesson:${state.lesson.id}`
   if (state.mode === 'workshop') return `ws:${state.wsRobot}`
-  return `match:r${state.matchSlot + 1}`
+  return `match:${state.team}:r${state.matchSlot + 1}`
 }
 function defaultProgram(key: string): object {
   if (key.startsWith('lesson:')) return LESSONS.find((l) => `lesson:${l.id}` === key)!.starter
   if (key.startsWith('ws:')) return workshopStarter(key.slice(3) as RobotId)
-  return key === 'match:r1' ? MATCH_R1 : MATCH_R2
+  const [, team, slot] = key.split(':')
+  return (TEAMS[team as TeamId] ?? TEAMS.mau).programs[slot === 'r2' ? 1 : 0]
 }
 function loadProgram(key: string): object {
   return store.get(`prog:${key}`, defaultProgram(key))
@@ -116,9 +118,10 @@ function makeWorld(): TigoWorld {
   }
   if (state.mode === 'workshop') {
     const items = state.wsArena === 'rfg' ? ITEMS_FOR[state.wsRobot] : 'none'
-    return new TigoWorld({ arena: state.wsArena, robots: [{ robot: state.wsRobot }], items })
+    const pose = state.wsArena === 'rfg' ? workshopPose(state.wsRobot) : undefined
+    return new TigoWorld({ arena: state.wsArena, robots: [{ robot: state.wsRobot, pose }], items })
   }
-  return new TigoWorld({ arena: 'rfg', robots: [{ robot: 'cachly' }, { robot: 'cuuthuong' }], items: 'rfg' })
+  return new TigoWorld({ arena: 'rfg', robots: TEAMS[state.team].robots, items: 'rfg' })
 }
 
 function reset(): void {
@@ -133,7 +136,7 @@ function reset(): void {
 }
 
 function programsForRun(): object[] {
-  if (state.mode === 'match') return [loadProgram('match:r1'), loadProgram('match:r2')]
+  if (state.mode === 'match') return [loadProgram(`match:${state.team}:r1`), loadProgram(`match:${state.team}:r2`)]
   return [ScratchBlocks.serialization.workspaces.save(blocks.workspace)]
 }
 
@@ -174,16 +177,18 @@ function limit(): number {
 }
 
 let manualPress = 0
+let stepCarry = 0
 let last = 0
 function tick(now: number): void {
   const dt = Math.min(100, now - last)
   last = now
   const run = state.runner
   if (state.running && run) {
-    let left = dt * state.speed
-    while (left > 0 && state.running) {
-      const h = Math.min(16, left)
-      left -= h
+    // bước cố định 16 ms (dư thì để dành sang khung sau): trang chạy y hệt phép thử, không lệch theo tốc độ máy
+    stepCarry += dt * state.speed
+    while (stepCarry >= FRAME_MS && state.running) {
+      const h = FRAME_MS
+      stepCarry -= h
       const pa = pressAt()
       const auto = pa !== undefined && run.t >= pa && run.t < pa + 0.3
       const manual = manualPress > performance.now()
@@ -279,7 +284,7 @@ function renderSide(): void {
       b.onclick = () => {
         saveCurrent()
         state.wsRobot = id
-        if (id === 'cachly' || id === 'cuuthuong') state.wsArena = 'rfg'
+        if (ITEMS_FOR[id] === 'rfg') state.wsArena = 'rfg'
         renderSide()
         openProgram()
         reset()
@@ -300,8 +305,22 @@ function renderSide(): void {
     side.append(el('p', { class: 'note' }, 'Xưởng mở đủ mọi khối. Robot tự bấm Start ở giây 1; nút "Nhấn Start" để bấm tay.'))
   } else if (state.mode === 'match') {
     side.append(el('h3', {}, 'Lượt thi RFG 2026–27'), el('p', { class: 'note' }, 'Hai robot tự động hoàn toàn, 2 phút, trọng tài bấm Start ở giây 1. Mỗi robot một chương trình.'))
-    ;['Robot 1 "Cách ly"', 'Robot 2 "Cứu thương"'].forEach((name, i) => {
-      const b = el('button', { class: `pick${i === state.matchSlot ? ' on' : ''}` }, el('i', { style: `background:${ROBOTS[i ? 'cuuthuong' : 'cachly'].color}` }), `Sửa chương trình ${name}`)
+    const team = el('select', {}, ...(Object.keys(TEAMS) as TeamId[]).map((id) => el('option', { value: id }, TEAMS[id].name))) as HTMLSelectElement
+    team.value = state.team
+    team.onchange = () => {
+      saveCurrent()
+      state.team = team.value as TeamId
+      store.set('team', state.team)
+      state.matchSlot = 0
+      renderSide()
+      openProgram()
+      reset()
+      renderPanel()
+    }
+    side.append(team, el('p', { class: 'note' }, TEAMS[state.team].note))
+    TEAMS[state.team].robots.forEach((spec, i) => {
+      const name = ROBOTS[spec.robot].name
+      const b = el('button', { class: `pick${i === state.matchSlot ? ' on' : ''}` }, el('i', { style: `background:${ROBOTS[spec.robot].color}` }), `Sửa chương trình ${name}`)
       b.onclick = () => {
         saveCurrent()
         state.matchSlot = i
@@ -353,7 +372,7 @@ function renderPanel(): void {
   )
   const p = $('#panel')
   p.replaceChildren()
-  const robotId: RobotId = state.mode === 'lesson' ? state.lesson.robot : state.mode === 'workshop' ? state.wsRobot : state.matchSlot ? 'cuuthuong' : 'cachly'
+  const robotId: RobotId = state.mode === 'lesson' ? state.lesson.robot : state.mode === 'workshop' ? state.wsRobot : TEAMS[state.team].robots[state.matchSlot].robot
   if (state.panel === 'guide') {
     if (state.mode === 'lesson') {
       const l = state.lesson
@@ -380,8 +399,8 @@ function renderPanel(): void {
       p.append(
         el('h2', {}, 'Lượt thi Robot for Good'),
         el('p', {}, 'Chủ đề 2026–27 "Health Emergencies": đưa mẫu bệnh phẩm vào lab, đặt dầm khép vùng cách ly, chở hộp thuốc lên bệnh viện và trạm y tế, đưa bệnh nhân đúng vùng.'),
-        el('p', {}, 'Chương trình mẫu: Robot 1 đặt dầm + 3 mẫu (75 điểm), Robot 2 chở 10 hộp thuốc (30 điểm). Phần còn lại — dầm thứ hai, bệnh nhân, chia hộp 6/2/2 — để đội tự làm.'),
-        el('p', { class: 'note' }, 'Số đo sân, vùng xuất phát, vật phẩm và bảng điểm theo luật RFG 2026–27 (V7). Kích thước bệnh viện, trạm y tế, vùng hồi phục, vùng cách ly và chỗ đặt lab chưa có trong luật (chỉ có hình vẽ) nên là ước lượng.'),
+        el('p', {}, state.team === 'mau' ? 'Đội mẫu đơn giản: Xe Lược đưa 3 mẫu vào lab (50 điểm), Xe Đặt Dầm đặt 2 dầm khép kín vùng cách ly (70 điểm) — 120 điểm. Phần còn lại (hộp thuốc, bệnh nhân) để đội tự làm.' : 'Đội nâng cao: Robot 1 đặt dầm lớn + 3 mẫu (75 điểm), Robot 2 chở 10 hộp thuốc (30 điểm). Phần còn lại — dầm nhỏ, bệnh nhân, chia hộp 6/2/2 — để đội tự làm.'),
+        el('p', { class: 'note' }, 'Số đo sân, vùng xuất phát, vật phẩm và bảng điểm theo luật RFG 2026–27 (V7, dầm theo V11: 280 và 250 mm). Kích thước bệnh viện, trạm y tế, vùng hồi phục, vùng cách ly và chỗ đặt lab chưa có trong luật (chỉ có hình vẽ) nên là ước lượng.'),
       )
     }
   } else if (state.panel === 'build') {
@@ -483,7 +502,7 @@ function renderGallery(): void {
   const g = $('#gallery')
   g.replaceChildren(
     el('h2', {}, 'Robot mẫu ThingCore'),
-    el('p', { class: 'note' }, 'Mạch ThingCore: ESP32-C3 (WT32C3-S5) + cầu H MX1508 lái 2 động cơ (M1 trái, M2 phải), cổng cảm biến 4 mắt hồng ngoại, nút BOOT làm nút Start. Lập trình bằng khối CoBot của ThingBlock. Không servo: mọi cơ cấu là càng in 3D thụ động. Khung 150 × 150 mm là số ước lượng.'),
+    el('p', { class: 'note' }, 'Mạch ThingCore: ESP32-C3 (WT32C3-S5) + cầu H MX1508 lái 2 động cơ (M1 trái, M2 phải), cổng cảm biến 4 mắt hồng ngoại, nút BOOT làm nút Start. Lập trình bằng khối CoBot của ThingBlock. Mạch không có cổng servo, nhưng servo SG90 nhỏ cắm thẳng chân IO7 được (Xe Đặt Dầm). Hai robot mẫu đơn giản Xe Lược, Xe Đặt Dầm là robot Cobot của ThingEdu + tấm gá in 3D 140 × 140 mm. Khung 150 × 150 mm của 4 robot còn lại là số ước lượng.'),
   )
   const grid = el('div', { class: 'cards' })
   for (const id of ROBOT_IDS) {
@@ -492,7 +511,7 @@ function renderGallery(): void {
     const open = el('button', {}, 'Mở trong Xưởng lập trình')
     open.onclick = () => {
       state.wsRobot = id
-      state.wsArena = id === 'cachly' || id === 'cuuthuong' ? 'rfg' : id === 'sieuam' ? 'tuong' : 'line'
+      state.wsArena = ITEMS_FOR[id] === 'rfg' ? 'rfg' : id === 'sieuam' ? 'tuong' : 'line'
       setMode('workshop')
     }
     card.append(open)

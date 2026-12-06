@@ -204,6 +204,25 @@ function drawRobot(ctx: CanvasRenderingContext2D, world: TigoWorld, r: RobotStat
     ctx.lineTo(rw, hl)
     ctx.lineTo(rw, hl + t.rear.depth)
     ctx.stroke()
+    if (t.rear.kind === 'plate') {
+      ctx.fillStyle = '#495057'
+      ctx.fillRect(-rw, hl + t.rear.depth - 5, t.rear.width, 5)
+    }
+  }
+  // kẹp bên trái có servo: tấm kẹp, tay móc (đỏ = đang kẹp, xanh = đã mở)
+  if (t.side) {
+    const x0 = -(hw + t.side.depth)
+    ctx.fillStyle = '#495057'
+    ctx.fillRect(x0, -t.side.width / 2, 4, t.side.width)
+    const open = r.servo !== null && r.servo >= (t.side.openDeg ?? 60)
+    ctx.fillStyle = '#343a40'
+    ctx.fillRect(x0 + 4, -12, 20, 24)
+    ctx.strokeStyle = open ? '#2b8a3e' : '#c92a2a'
+    ctx.lineWidth = 5
+    ctx.beginPath()
+    ctx.moveTo(x0 + 10, 0)
+    ctx.lineTo(open ? x0 + 10 : x0 - 24, open ? -26 : 0)
+    ctx.stroke()
   }
   // bánh
   ctx.fillStyle = '#212529'
