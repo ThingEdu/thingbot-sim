@@ -1,0 +1,58 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { BEAM_TARGETS, floorIr, IR_BLACK, IR_WHITE, LAB_SLOTS, RFG_ZONES, ARENAS } from './field.ts'
+import { rfgItems, rfgScore, TigoWorld, ttFraction } from './world.ts'
+
+test('động cơ TT: dưới 20 % không quay, 100 % là hết tốc', () => {
+  assert.equal(ttFraction(15), 0)
+  assert.equal(ttFraction(100), 1)
+  assert.equal(ttFraction(-100), -1)
+  assert.ok(Math.abs(ttFraction(60) - 0.5) < 1e-9)
+})
+
+test('hai bánh cùng tốc độ: xe đi thẳng lên, 60 % ≈ 20 cm/s', () => {
+  const w = new TigoWorld({ arena: 'tap', robots: [{ robot: 'coban', pose: { x: 600, y: 900, th: 0 } }] })
+  w.command(0, 60, 60)
+  w.step(2)
+  const r = w.robots[0]
+  assert.ok(Math.abs(r.x - 600) < 0.01)
+  assert.ok(Math.abs(900 - r.y - 388) < 5, `y=${r.y}`) // 2 s × 200 mm/s trừ quãng tăng tốc
+})
+
+test('tường chặn xe và đếm một lần đâm', () => {
+  const w = new TigoWorld({ arena: 'tuong', robots: [{ robot: 'sieuam' }] })
+  w.command(0, 100, 100)
+  w.step(5)
+  const r = w.robots[0]
+  assert.ok(r.y - 75 >= 220 - 1, `mũi xe xuyên tường: ${r.y}`)
+  assert.equal(r.bumps, 1)
+  assert.ok(w.sensors(0).sonarCm! <= 1)
+})
+
+test('mắt hồng ngoại: sàn trắng số lớn, băng keo đen số nhỏ', () => {
+  assert.equal(floorIr(ARENAS.vach, { x: 600, y: 450 }), IR_BLACK)
+  assert.equal(floorIr(ARENAS.vach, { x: 600, y: 700 }), IR_WHITE)
+})
+
+test('bảng điểm RFG: đặt mọi thứ đúng chỗ được đủ 250 điểm', () => {
+  const items = rfgItems()
+  const slot = (r: { x: number; y: number; w: number; h: number }) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
+  items.filter((i) => i.kind === 'sample').forEach((s, k) => Object.assign(s, slot(LAB_SLOTS[k])))
+  items.filter((i) => i.kind === 'beam').forEach((b, k) => Object.assign(b, BEAM_TARGETS[k]))
+  items.filter((i) => i.kind === 'kit').forEach((k, n) => Object.assign(k, slot(n < 6 ? RFG_ZONES.H : n < 8 ? RFG_ZONES.PL : RFG_ZONES.PR)))
+  let y = 0
+  for (const p of items.filter((i) => i.kind === 'pat')) {
+    const z = p.color === 'r' ? RFG_ZONES.H : p.color === 'g' ? RFG_ZONES.RZ : y++ % 2 ? RFG_ZONES.PL : RFG_ZONES.PR
+    Object.assign(p, slot(z))
+  }
+  assert.equal(rfgScore(items).total, 250)
+  assert.equal(rfgScore(rfgItems()).total, 0)
+})
+
+test('robot Cứu thương nạp sẵn 10 hộp thuốc (6 làn giữa, 2 + 2 hai bên) và dầm trong nạng', () => {
+  const w = new TigoWorld({ arena: 'rfg', robots: [{ robot: 'cuuthuong' }], items: 'rfg' })
+  const r = w.robots[0]
+  assert.equal(r.front.length, 10)
+  assert.deepEqual([r.front.filter((h) => h.b < -30).length, r.front.filter((h) => Math.abs(h.b) <= 30).length, r.front.filter((h) => h.b > 30).length], [2, 6, 2])
+  assert.equal(r.rear.length, 1)
+})

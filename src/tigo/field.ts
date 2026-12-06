@@ -1,0 +1,230 @@
+// Sân của TiGO (ThingBot Robot for Good): hằng số thuần, đơn vị milimét, không phụ thuộc đồ hoạ.
+// Toạ độ nhìn từ trên xuống: gốc ở góc trên trái, +x sang phải, +y xuống dưới (về phía vùng xuất phát).
+// Hướng robot `th` (radian): 0 = mũi xe hướng lên (−y), dương = quay theo chiều kim đồng hồ.
+//
+// Sân RFG lấy theo bản tóm tắt luật Robot for Good 2026–2027 "Health Emergencies" (ITU + WHO): mặt sân
+// 1181 × 1143 mm, vùng xuất phát 480 × 280 mm. Toạ độ từng vùng là ƯỚC LƯỢNG theo hình vẽ trong luật (chưa có bản
+// vẽ kích thước của ban tổ chức) — sửa ở đây khi có bản vẽ chính thức.
+
+export type Rect = { x: number; y: number; w: number; h: number }
+export type Pt = { x: number; y: number }
+export type Pose = { x: number; y: number; th: number }
+
+/** Một vùng dán trên sân: tên hiển thị, màu tô, có viền đen (băng keo) hay không. */
+export interface Zone {
+  id: string
+  name: string
+  rect: Rect
+  fill: string
+  /** Viền băng keo đen 19 mm (cảm biến dò line thấy được). */
+  tape?: boolean
+}
+
+/** Đường băng keo đen (dò line): polyline, rộng `width` mm. */
+export interface Tape {
+  points: Pt[]
+  closed?: boolean
+  width: number
+}
+
+export type ArenaId = 'tap' | 'vach' | 'line' | 'tuong' | 'rfg'
+
+export interface Arena {
+  id: ArenaId
+  name: string
+  w: number
+  h: number
+  /** Ô lưới vẽ trên sàn (mm), 0 = không vẽ. */
+  grid: number
+  zones: Zone[]
+  tapes: Tape[]
+  /** Vật cản cố định cao (tường, hộp) — robot không đi xuyên, siêu âm thấy. */
+  walls: Rect[]
+  /** Tư thế xuất phát gợi ý của robot 1, 2. */
+  starts: Pose[]
+}
+
+export const rect = (x: number, y: number, w: number, h: number): Rect => ({ x, y, w, h })
+export const inRect = (p: Pt, r: Rect): boolean => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h
+
+// ---------- Sân RFG 2026–2027 ----------
+export const RFG_W = 1181
+export const RFG_H = 1143
+
+/** Vùng của sân RFG (ước lượng theo hình vẽ luật). */
+export const RFG_ZONES = {
+  /** Bệnh viện (H) giữa mép trên. */
+  H: rect(440, 0, 300, 210),
+  /** Trạm y tế (PCC) hai góc trên. */
+  PL: rect(0, 0, 230, 190),
+  PR: rect(951, 0, 230, 190),
+  /** Vùng cách ly (Q) góc dưới trái. */
+  Q: rect(0, 923, 220, 220),
+  /** Vùng xuất phát (S) 480 × 280 giữa mép dưới. */
+  S: rect(350, 863, 480, 280),
+  /** Vùng hồi phục (RZ) cho bệnh nhân xanh. */
+  RZ: rect(860, 870, 140, 265),
+  /** Phòng xét nghiệm (Lab) có 3 khe xếp dọc, sát tường trái. */
+  LAB: rect(0, 600, 70, 200),
+} as const
+
+/** 3 khe của phòng lab xếp dọc theo tường trái (tâm y 640 / 700 / 760), mỗi khe sâu 70 × rộng 60 mm. */
+export const LAB_SLOTS: Rect[] = [640, 700, 760].map((y) => rect(0, y - 30, 70, 60))
+
+/** Vạch đặt 2 dầm khép vùng cách ly: tâm vạch và trục dài của dầm (0 = dọc, 90 = ngang). */
+export const BEAM_TARGETS: { x: number; y: number; a: number }[] = [
+  { x: 110, y: 923, a: 90 },
+  { x: 220, y: 1033, a: 0 },
+]
+
+const RFG: Arena = {
+  id: 'rfg',
+  name: 'Sân Robot for Good 2026–27',
+  w: RFG_W,
+  h: RFG_H,
+  grid: 0,
+  zones: [
+    { id: 'H', name: 'Bệnh viện H', rect: RFG_ZONES.H, fill: '#f8d7da', tape: true },
+    { id: 'PL', name: 'Trạm y tế', rect: RFG_ZONES.PL, fill: '#fff1c2', tape: true },
+    { id: 'PR', name: 'Trạm y tế', rect: RFG_ZONES.PR, fill: '#fff1c2', tape: true },
+    { id: 'Q', name: 'Vùng cách ly', rect: RFG_ZONES.Q, fill: '#e3e7ee', tape: true },
+    { id: 'S', name: 'Xuất phát', rect: RFG_ZONES.S, fill: '#eef6ff', tape: true },
+    { id: 'RZ', name: 'Hồi phục', rect: RFG_ZONES.RZ, fill: '#d9f2e0', tape: true },
+    { id: 'LAB', name: 'Lab', rect: RFG_ZONES.LAB, fill: '#e6ddf7', tape: true },
+  ],
+  tapes: [
+    // vạch đặt dầm (băng keo đen dài 220 mm)
+    { points: [{ x: 0, y: 923 }, { x: 220, y: 923 }], width: 19 },
+    { points: [{ x: 220, y: 923 }, { x: 220, y: 1143 }], width: 19 },
+  ],
+  walls: [],
+  starts: [
+    { x: 495, y: 1030, th: -Math.PI / 2 },
+    { x: 705, y: 1000, th: 0 },
+  ],
+}
+
+// ---------- Sân tập (lưới 10 cm) và các biến thể cho bài học ----------
+const TAP: Arena = {
+  id: 'tap',
+  name: 'Sân tập 1,2 × 1,2 m',
+  w: 1200,
+  h: 1200,
+  grid: 100,
+  zones: [],
+  tapes: [],
+  walls: [],
+  starts: [{ x: 300, y: 1000, th: 0 }],
+}
+
+/** Sân tập có một vạch đen ngang (bài dừng ở vạch). */
+const VACH: Arena = {
+  ...TAP,
+  id: 'vach',
+  name: 'Sân tập có vạch đen',
+  tapes: [{ points: [{ x: 100, y: 450 }, { x: 1100, y: 450 }], width: 19 }],
+  starts: [{ x: 600, y: 1000, th: 0 }],
+}
+
+/** Đường dò line: một vòng chữ nhật bo góc, băng keo đen 19 mm. */
+export const LINE_LOOP: Pt[] = (() => {
+  const pts: Pt[] = []
+  const x0 = 250
+  const x1 = 950
+  const y0 = 250
+  const y1 = 950
+  const r = 200
+  const arc = (cx: number, cy: number, a0: number, a1: number) => {
+    for (let i = 0; i <= 12; i++) {
+      const a = a0 + ((a1 - a0) * i) / 12
+      pts.push({ x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r })
+    }
+  }
+  // đi theo chiều kim đồng hồ (nhìn từ trên), bắt đầu cạnh trái phía dưới
+  pts.push({ x: x0, y: y1 - r })
+  arc(x0 + r, y0 + r, Math.PI, 1.5 * Math.PI)
+  arc(x1 - r, y0 + r, 1.5 * Math.PI, 2 * Math.PI)
+  arc(x1 - r, y1 - r, 0, 0.5 * Math.PI)
+  arc(x0 + r, y1 - r, 0.5 * Math.PI, Math.PI)
+  return pts
+})()
+
+const LINE: Arena = {
+  ...TAP,
+  id: 'line',
+  name: 'Đường dò line',
+  zones: [{ id: 'FIN', name: 'Đích', rect: rect(870, 560, 160, 120), fill: '#d9f2e0' }],
+  tapes: [{ points: LINE_LOOP, closed: true, width: 19 }],
+  starts: [{ x: 250, y: 780, th: 0 }],
+}
+
+/** Sân tập có tường phía trước (bài siêu âm). */
+const TUONG: Arena = {
+  ...TAP,
+  id: 'tuong',
+  name: 'Sân tập có tường',
+  walls: [rect(300, 180, 600, 40)],
+  starts: [{ x: 600, y: 1000, th: 0 }],
+}
+
+export const ARENAS: Record<ArenaId, Arena> = { tap: TAP, vach: VACH, line: LINE, tuong: TUONG, rfg: RFG }
+
+// ---------- Mặt sàn dưới mắt hồng ngoại ----------
+/** Số mắt hồng ngoại đọc (analogRead 0…4095): sàn trắng phản xạ nhiều ⇒ số lớn; băng keo đen ⇒ số nhỏ.
+ *  Cùng thang với mắt hồng ngoại của thingblock-sim (bóng trắng 3500, đen 300). */
+export const IR_WHITE = 3400
+export const IR_BLACK = 300
+/** Ngưỡng gợi ý cho học sinh: dưới số này là "thấy vạch đen". */
+export const IR_THRESHOLD = 1500
+
+const distToSeg = (p: Pt, a: Pt, b: Pt): number => {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const len2 = dx * dx + dy * dy
+  const t = len2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2)) : 0
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
+}
+
+/** Khoảng cách từ p tới đường băng keo gần nhất. */
+export function distToTape(p: Pt, tapes: readonly Tape[]): number {
+  let best = Infinity
+  for (const t of tapes) {
+    const n = t.points.length
+    const segs = t.closed ? n : n - 1
+    for (let i = 0; i < segs; i++) best = Math.min(best, distToSeg(p, t.points[i], t.points[(i + 1) % n]) - t.width / 2)
+  }
+  return best
+}
+
+/** Viền băng keo của các vùng có `tape`, như đoạn thẳng rộng 19 mm. */
+const zoneTapes = (a: Arena): Tape[] =>
+  a.zones
+    .filter((z) => z.tape)
+    .map((z) => {
+      const { x, y, w, h } = z.rect
+      return { points: [{ x, y }, { x: x + w, y }, { x: x + w, y: y + h }, { x, y: y + h }], closed: true, width: 19 }
+    })
+
+const tapeCache = new WeakMap<Arena, Tape[]>()
+export function allTapes(a: Arena): Tape[] {
+  let t = tapeCache.get(a)
+  if (!t) {
+    t = [...a.tapes, ...zoneTapes(a)]
+    tapeCache.set(a, t)
+  }
+  return t
+}
+
+/**
+ * Số mắt hồng ngoại đọc khi đặt tại p (mắt nhìn một đốm Ø ~6 mm): trên băng keo đen là IR_BLACK, mép băng keo chuyển
+ * dần trong 6 mm, sàn có màu (vùng tô) phản xạ kém hơn sàn trắng một chút. Ngoài sân: không phản xạ (như mép bàn).
+ */
+export function floorIr(a: Arena, p: Pt): number {
+  if (p.x < 0 || p.y < 0 || p.x > a.w || p.y > a.h) return 80
+  const d = distToTape(p, allTapes(a))
+  let base = IR_WHITE
+  for (const z of a.zones) if (inRect(p, z.rect)) base = 2900
+  if (d <= 0) return IR_BLACK
+  if (d >= 6) return base
+  return Math.round(IR_BLACK + ((base - IR_BLACK) * d) / 6)
+}

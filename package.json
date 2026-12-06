@@ -14,7 +14,9 @@
     "smoke": "node scripts/smoke-lessons.mjs && node scripts/smoke-lessons.mjs --starter",
     "typecheck": "tsc --noEmit",
     "test:unit": "node --test \"src/fanroc/**/*.test.ts\"",
-    "e2e:fanroc": "node scripts/fanroc-e2e.mjs"
+    "e2e:fanroc": "node scripts/fanroc-e2e.mjs",
+    "build:tigo": "vite build -c vite.tigo.config.ts",
+    "test:tigo": "node --test \"src/tigo/**/*.test.ts\""
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.14.0",

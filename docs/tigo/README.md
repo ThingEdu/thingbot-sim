@@ -1,0 +1,86 @@
+# TiGO — ThingBot Robot for Good
+
+TiGO là phần mềm mô phỏng và học liệu cho cuộc thi **Robot for Good 2026–27 "Health Emergencies"** (ITU + WHO) trên
+robot **ThingCore**, làm cùng khuôn với TiFa (ThingBot FanRoc). Học sinh lắp robot ảo, lập trình bằng **khối ThingBlock
+thật**, chạy thử trên sân ảo, rồi tải chương trình xuống robot thật.
+
+Mã nguồn: nhánh `tigo` của kho `ThingEdu/thingbot-sim` (tách từ nhánh TiFa `feat/fanroc`), giấy phép AGPL-3.0.
+
+## Chạy thử
+
+Cần checkout ThingBlock `thingblock-editor-sim` ở commit `866ff1c` nằm cạnh kho này (như TiFa) và `npm ci` ở cả hai.
+
+```bash
+npm run dev            # rồi mở http://localhost:5190/mo-phong/tigo.html
+npm run build:tigo     # bản độc lập ⇒ dist-tigo/ (mở index.html bằng máy chủ tĩnh bất kỳ)
+npm run test:tigo      # 29 phép thử: vật lý, chấm điểm, 10 lời giải mẫu, lượt thi 2 robot
+```
+
+## Bốn màn hình
+
+| Màn | Dùng để |
+| --- | --- |
+| **Bài học** | 10 bài từ "xe chạy thẳng" tới "lượt thi RFG đầu tiên". Mỗi bài: chuyện kể, các bước, thẻ Lắp robot, hộp khối chỉ mở khối cần dùng, chấm 1–3 sao, gợi ý, lời giải mẫu. |
+| **Xưởng lập trình** | Chọn 1 trong 4 robot mẫu và 1 trong 5 sân, mở đủ khối, chạy tự do. |
+| **Lượt thi RFG** | 2 robot, 2 phút, trọng tài bấm Start ở giây 1, bảng điểm chạy trực tiếp theo luật (tối đa 250). Mỗi robot một chương trình. |
+| **Robot mẫu** | Bản vẽ nhìn từ trên, bảng linh kiện, các bước lắp, bảng đấu dây của 4 robot. |
+
+Ở mọi màn: thẻ **Mã Arduino** hiện mã C++ do ThingBlock sinh ra, nút **Tải tệp .tb** để mở bằng ThingBlock desktop và
+nạp xuống mạch thật.
+
+## 10 bài học mẫu
+
+| # | Bài | Robot | Kỹ năng |
+| - | --- | --- | --- |
+| 1 | Lắp ThingCore và chạy thẳng | Cơ bản | 2 động cơ M1/M2, đợi, dừng |
+| 2 | Rẽ phải tới trạm y tế | Cơ bản | Quay tại chỗ |
+| 3 | Đi tuần quanh vùng cách ly | Cơ bản | Vòng lặp "lặp lại" — hình vuông |
+| 4 | Chờ trọng tài bấm Start | Cơ bản | Nút trên mạch, "đợi cho tới khi" (luật tự động hoàn toàn) |
+| 5 | Dừng ở vạch đen | Cơ bản | Mắt hồng ngoại, so sánh ngưỡng |
+| 6 | Dò line tới vùng hồi phục | Cơ bản | Nếu / không thì, bám vạch 2 mắt, nhận ô màu |
+| 7 | Siêu âm: dừng trước vách | Siêu âm | Đo khoảng cách (cm) |
+| 8 | Lược mẫu bệnh phẩm vào lab | Cách ly | Càng thụ động: tiến là ôm, lùi là thả |
+| 9 | Chở thuốc lên bệnh viện | Cứu thương | Khay ủi 3 làn |
+| 10 | Lượt thi RFG đầu tiên | Cách ly | Ghép nhiệm vụ: đặt dầm + 3 mẫu (75 điểm) |
+
+Mỗi lời giải mẫu được phép thử chạy thật (khối → bộ sinh mã ThingBlock → bo ThingBot ảo → vật lý) và phải đạt 3 sao;
+chương trình khởi đầu phải chưa đạt 3 sao. Lượt thi mẫu 2 robot đạt 105 điểm.
+
+## Kiến trúc (src/tigo/)
+
+| Tệp | Nội dung |
+| --- | --- |
+| `field.ts` | 5 sân (sân tập lưới, vạch đen, đường dò line, có tường, sân RFG), vùng, băng keo, mặt sàn dưới mắt hồng ngoại |
+| `robots.ts` | 4 robot mẫu ThingCore: kích thước, cảm biến, càng, linh kiện, cách lắp, đấu dây |
+| `world.ts` | Vật lý 2D: động cơ TT (vùng chết 20 %, gia tốc giới hạn), va chạm tường, đẩy vật, càng thụ động, cảm biến, bảng điểm RFG |
+| `runner.ts` | Chạy chương trình trên bo ThingBot ảo (`thingblock-sim`) khớp nhịp với vật lý |
+| `blocks-tigo.ts` | Khối "mắt dò line" (analogRead IO4/IO0) — khối duy nhất TiGO thêm |
+| `prog.ts`, `lessons.ts`, `samples.ts` | Bộ dựng chương trình, 10 bài học + bộ chấm, chương trình mẫu |
+| `draw.ts`, `main.ts`, `tigo.css` | Vẽ sân và giao diện |
+
+Dùng lại của TiFa: khối ThingBlock và bộ sinh mã (`src/blocks.ts`), giải mã PWM (`src/fanroc/ports.ts`), xuất `.tb`
+(`src/fanroc/tb.ts`), cách chạy khối không giao diện trong phép thử (`src/fanroc/headless.ts`).
+
+## Giả định cần xác nhận
+
+- **ThingCore** được mô phỏng là mạch ThingBot (ESP32-C3) + 2 động cơ TT ở M1 (trái), M2 (phải), không servo, khung
+  150 × 150 mm. Mắt dò line cắm IO4 / IO0, siêu âm TRIG IO0 / ECHO IO4, nút Start là SW (IO3). Có số đo / sơ đồ chân
+  thật thì sửa `robots.ts`.
+- **Toạ độ sân RFG** là ước lượng theo hình vẽ trong luật (chưa có bản vẽ kích thước của ban tổ chức). Sửa ở `field.ts`.
+- ThingBlock chưa có khối đọc analog, nên khối "mắt dò line" là khối riêng của TiGO: mã Arduino nạp được, nhưng tệp `.tb`
+  có khối này chỉ mở được khi ThingBlock thêm khối tương ứng (đề xuất gói `ir-line`).
+
+## Việc tiếp theo đề xuất
+
+1. Đóng gói desktop như TiFa (Tauri, `src-tauri/`), hoặc tách kho riêng `ThingEdu/tigo-robot-for-good`.
+2. Thêm khối "mắt dò line" vào ThingBlock để `.tb` mở được ở mọi nơi.
+3. Cập nhật toạ độ sân khi có bản vẽ chính thức; thêm thử thách bệnh nhân và chia hộp 6/2/2.
+4. Lớp học, giải đấu ảo (dùng lại phần giải đấu của TiFa).
+
+## Nguồn
+
+- Khối lệnh, bộ sinh mã và bo ThingBot ảo: ThingBlock (`ThingEdu/thingblock-editor`, commit `866ff1cc8`) — AGPL-3.0 /
+  Apache-2.0, như TiFa (xem `NGUON.md` ở gốc kho).
+- Luật chơi: Robot for Good 2026–27 "Health Emergencies" (ITU + WHO, rulebook V7) — TiGO tóm tắt bằng lời riêng, không
+  chép văn bản; toạ độ sân là ước lượng.
+- Vật lý 2D, robot mẫu, bài học: viết mới cho TiGO.

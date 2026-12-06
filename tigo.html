@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="only light" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%230b3d2e%22/%3E%3Ctext x=%2216%22 y=%2222%22 font-size=%2216%22 text-anchor=%22middle%22 fill=%22%2369db7c%22 font-family=%22sans-serif%22 font-weight=%22bold%22%3ET%3C/text%3E%3C/svg%3E" />
+    <title>TiGO — ThingBot Robot for Good</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><b>TiGO</b><span>ThingBot Robot for Good · mô phỏng ThingCore</span></div>
+      <nav>
+        <button data-mode="lesson">Bài học</button>
+        <button data-mode="workshop">Xưởng lập trình</button>
+        <button data-mode="match">Lượt thi RFG</button>
+        <button data-mode="gallery">Robot mẫu</button>
+      </nav>
+      <a class="src" href="https://github.com/ThingEdu/thingbot-sim/tree/tigo" target="_blank" rel="noopener">Mã nguồn AGPL-3.0</a>
+    </header>
+    <main id="studio">
+      <aside id="side"></aside>
+      <section id="blocks"></section>
+      <section id="right">
+        <div class="toolbar">
+          <button id="run" class="primary">▶ Chạy</button>
+          <button id="stop">■ Dừng</button>
+          <button id="reset">⟲ Đặt lại</button>
+          <button id="press">Nhấn Start</button>
+          <label>Tốc độ <select id="speed"><option value="1">×1</option><option value="2">×2</option><option value="4">×4</option></select></label>
+          <span id="clock"></span>
+          <span id="score" hidden></span>
+        </div>
+        <div id="error" hidden></div>
+        <canvas id="field"></canvas>
+        <div id="tabs"></div>
+        <div id="panel"></div>
+      </section>
+    </main>
+    <main id="gallery" hidden></main>
+    <script type="module" src="/src/tigo/main.ts"></script>
+  </body>
+</html>
