@@ -1,13 +1,15 @@
 # Bộ cài TiGO (ThingBot Robot for Good) (Tauri 2, dùng chung src-tauri với TiFa, cấu hình riêng src-tauri/tauri.tigo.conf.json)
 # cho macOS (universal: Apple Silicon + Intel) và Windows (.msi + .exe).
-# Chạy khi đẩy tag `tigo-v*`: dựng trên máy chủ GitHub rồi gắn bộ cài vào bản phát hành cùng tên tag.
+# Chạy khi đẩy lên nhánh `tigo-release` (hoặc bấm tay): dựng trên máy chủ GitHub rồi gắn bộ cài vào bản phát hành
+# `tigo-v<version>` (version lấy từ tauri.tigo.conf.json; tauri-action tự tạo tag). Tăng version để ra bản mới.
 # Trang game cần mã ThingBlock (vite.config.ts, public/media) ở thư mục anh em ../thingblock-editor-sim — tải đúng
 # commit đang dùng khi dựng bản này (THINGBLOCK_REF).
 name: TiGO desktop
 
 on:
   push:
-    tags: ['tigo-v*']
+    branches: [tigo-release]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -67,12 +69,12 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: TiGO — ThingBot Robot for Good ${{ github.ref_name }}
+          tagName: tigo-v__VERSION__
+          releaseName: TiGO — ThingBot Robot for Good v__VERSION__
           releaseBody: |
             Bản thử nghiệm TiGO — mô phỏng và học liệu Robot for Good 2026–27 trên robot ThingCore / Cobot.
 
-            Giấy phép AGPL-3.0. Mã nguồn đúng của bản này: https://github.com/${{ github.repository }}/tree/${{ github.ref_name }} (khối ThingBlock https://github.com/ThingEdu/thingblock-editor/tree/${{ env.THINGBLOCK_REF }}). Bộ cài kèm `LICENSE`, `NGUON.md`, `THIRD_PARTY_LICENSES.txt`.
+            Giấy phép AGPL-3.0. Mã nguồn đúng của bản này: https://github.com/${{ github.repository }}/tree/${{ github.sha }} (khối ThingBlock https://github.com/ThingEdu/thingblock-editor/tree/${{ env.THINGBLOCK_REF }}). Bộ cài kèm `LICENSE`, `NGUON.md`, `THIRD_PARTY_LICENSES.txt`.
 
             - macOS: tải `TiGO_universal.app.tar.gz`, giải nén, kéo TiGO vào Applications. Ứng dụng chưa ký với Apple: lần đầu bấm chuột phải › Mở (Open) › Mở.
             - Windows: tải `.msi` hoặc `-setup.exe`. Ứng dụng chưa ký: nếu SmartScreen chặn, bấm "More info" › "Run anyway".
