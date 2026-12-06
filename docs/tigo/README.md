@@ -29,7 +29,24 @@ Như TiFa, sân hiện bằng 3D (Three.js, `src/tigo/scene3d.ts`): cả sân RF
 sàn, lab 3 khe có vách, vật phẩm thật cỡ (đĩa mẫu, hộp thuốc, bệnh nhân, dầm dựng đứng) và robot dựng khối theo kích
 thước khung, bánh, mắt dò line, siêu âm và đồ gá (tay móc servo của Xe Đặt Dầm quay theo góc servo). Góc nhìn: 3D cả
 sân, nhìn từ trên, theo robot R1 / R2 (kéo chuột để xoay, lăn để phóng to), nút ⛶ phóng sân ra cả màn, và Bản đồ 2D.
-Thẻ Robot mẫu có hình 3D. Vật lý vẫn ở `world.ts` (mặt sân RFG phẳng nên tính trên mặt phẳng là đủ); cảnh 3D chỉ vẽ.
+Thẻ Robot mẫu có hình 3D. Robot dùng linh kiện CAD của TiFa (bánh, động cơ, mạch, khay pin, servo SG90 —
+`src/fanroc/assets/robot-parts.json`). Bảng thử thách nổi trên sân (3 mức sao của bài, hoặc bảng điểm RFG trực tiếp) và
+nút "⟲ Xem lại vệt" chạy lại lượt vừa rồi (băng ghi 10 khung/giây).
+
+## Vật lý 3D thật (Rapier, như TiFa)
+
+Từ v0.3.0 TiGO chạy trên Rapier 3D (`src/tigo/phys3d.ts`, cùng thư viện TiFa dùng): sàn, tường cao 65 mm, robot là vật
+rắn động lái bằng vận tốc (khoá lật, như `src/fanroc/robot.ts`), vật phẩm có khối lượng, ma sát, cản — bị thân xe đẩy,
+va vào nhau, trượt dọc tường. Càng trước / sau / kẹp bên va tường thật (lược rộng 21 cm quét vòng bán kính ~18 cm khi
+quay tại chỗ, sát tường là kẹt); vật trong càng gắn vào thân xe nên dầm dài chạm tường thì xe dừng. Hệ quả cho chiến
+thuật (đã sửa lời giải mẫu theo):
+
+- Đặt dầm trước thì dầm chặn đường đưa mẫu ra khỏi vùng cách ly ⇒ bài 10 lược mẫu TRƯỚC, rồi đẩy dầm nhỏ dọc tường dưới.
+- Gần tường thì quay trụ (một bánh đứng) thay cho quay tại chỗ (bài 8, bài 10, đội nâng cao).
+- Đẩy vật dài lệch tâm làm xe xoay ⇒ đẩy ngang tâm dầm.
+
+`WorldOpts.engine`: `'3d'` (mặc định khi Rapier đã nạp, trang gọi `initPhysics()` lúc mở) hoặc `'phang'` (mô hình phẳng
+cũ, `world.test.ts`). Phép thử bài học / lượt thi chạy 3D; `TIGO_ENGINE=phang` chạy lại bằng mô hình phẳng.
 
 ## Bốn màn hình
 
@@ -81,7 +98,9 @@ thẳng chân IO7 trên hàng chân P4 (5 V, GND cạnh bên). TiGO thêm khối
 | --- | --- |
 | `field.ts` | 5 sân (sân tập lưới, vạch đen, đường dò line, có tường, sân RFG), vùng, băng keo, mặt sàn dưới mắt hồng ngoại |
 | `robots.ts` | 6 robot mẫu ThingCore / Cobot: kích thước, cảm biến, càng, linh kiện, cách lắp, đấu dây |
-| `world.ts` | Vật lý 2D: động cơ TT (vùng chết 20 %, gia tốc giới hạn), va chạm tường, đẩy vật, càng thụ động, cảm biến, bảng điểm RFG |
+| `world.ts` | Thế giới: động cơ TT (vùng chết 20 %, gia tốc giới hạn, sai số thật có seed), càng thụ động, cảm biến, bảng điểm RFG; va chạm bằng `phys3d.ts` (Rapier 3D) hoặc mô hình phẳng cũ |
+| `phys3d.ts` | Vật lý 3D thật Rapier: sàn, tường, thân xe + càng, vật phẩm có khối lượng |
+| `scene3d.ts` | Cảnh Three.js: sân, vật phẩm, robot với linh kiện CAD của TiFa, góc nhìn |
 | `runner.ts` | Chạy chương trình trên bo ThingBot ảo (`thingblock-sim`) khớp nhịp với vật lý |
 | `thingcore/` | Khối ThingCore = gói CoBot của ThingBlock (chép, AGPL) + bản mô phỏng `sim.ts` |
 | `blocks-tigo.ts` | Hai khối TiGO thêm: "nút BOOT (Start)" (IO9) và "servo SG90 (IO7)" |
