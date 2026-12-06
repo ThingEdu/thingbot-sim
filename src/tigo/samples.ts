@@ -1,6 +1,6 @@
 // Chương trình mẫu cho Xưởng lập trình và Lượt thi RFG (2 robot, 2 phút, chấm đúng luật).
 import { LESSONS, back, go, L90, R90 } from './lessons.ts'
-import { button, drive, lineLeft, lt, program, setup, stop, wait, waitUntil, forever, ifElse, loop, lineRight } from './prog.ts'
+import { button, drive, onLine, program, setup, stop, wait, waitUntil, ifElse, loop } from './prog.ts'
 import type { RobotId } from './robots.ts'
 
 /** Robot 1 "Cách ly": đúng lời giải bài 10 — đặt dầm khép vùng cách ly rồi đưa 3 mẫu vào lab (75 điểm). */
@@ -24,7 +24,7 @@ export function workshopStarter(robot: RobotId): object {
     default:
       return program(
         setup(),
-        loop(240, forever(ifElse(lt(lineRight(), 1500), [drive(55, 0)], [ifElse(lt(lineLeft(), 1500), [drive(0, 55)], [drive(45, 45)])]))),
+        loop(240, ifElse(onLine(4), [drive(55, 0)], [ifElse(onLine(1), [drive(0, 55)], [ifElse(onLine(3), [drive(50, 30)], [ifElse(onLine(2), [drive(30, 50)], [drive(45, 45)])])])])),
       )
   }
 }

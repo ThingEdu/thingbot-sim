@@ -57,3 +57,4 @@ canvas.robotcard { width: 220px; height: 220px; border-radius: 8px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 16px; }
 .card { background: #fff; border: 1px solid #e1e4e8; border-radius: 10px; padding: 14px; font-size: 14px; }
 .card button { border: 1px solid #2b8a3e; background: #2f9e44; color: #fff; border-radius: 6px; padding: 6px 12px; cursor: pointer; margin-top: 8px; }
+label.cat select { width: 100%; margin: 8px 0 4px; padding: 4px; }

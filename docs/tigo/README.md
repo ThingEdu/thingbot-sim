@@ -13,7 +13,7 @@ Cần checkout ThingBlock `thingblock-editor-sim` ở commit `866ff1c` nằm c�
 ```bash
 npm run dev            # rồi mở http://localhost:5190/mo-phong/tigo.html
 npm run build:tigo     # bản độc lập ⇒ dist-tigo/ (mở index.html bằng máy chủ tĩnh bất kỳ)
-npm run test:tigo      # 29 phép thử: vật lý, chấm điểm, 10 lời giải mẫu, lượt thi 2 robot
+npm run test:tigo      # 30 phép thử: vật lý, chấm điểm, 10 lời giải mẫu, lượt thi 2 robot
 ```
 
 ## Bốn màn hình
@@ -54,31 +54,58 @@ chương trình khởi đầu phải chưa đạt 3 sao. Lượt thi mẫu 2 rob
 | `robots.ts` | 4 robot mẫu ThingCore: kích thước, cảm biến, càng, linh kiện, cách lắp, đấu dây |
 | `world.ts` | Vật lý 2D: động cơ TT (vùng chết 20 %, gia tốc giới hạn), va chạm tường, đẩy vật, càng thụ động, cảm biến, bảng điểm RFG |
 | `runner.ts` | Chạy chương trình trên bo ThingBot ảo (`thingblock-sim`) khớp nhịp với vật lý |
-| `blocks-tigo.ts` | Khối "mắt dò line" (analogRead IO4/IO0) — khối duy nhất TiGO thêm |
+| `thingcore/` | Khối ThingCore = gói CoBot của ThingBlock (chép, AGPL) + bản mô phỏng `sim.ts` |
+| `blocks-tigo.ts` | Khối "nút BOOT (Start)" (IO9) — khối duy nhất TiGO thêm |
 | `prog.ts`, `lessons.ts`, `samples.ts` | Bộ dựng chương trình, 10 bài học + bộ chấm, chương trình mẫu |
 | `draw.ts`, `main.ts`, `tigo.css` | Vẽ sân và giao diện |
 
 Dùng lại của TiFa: khối ThingBlock và bộ sinh mã (`src/blocks.ts`), giải mã PWM (`src/fanroc/ports.ts`), xuất `.tb`
 (`src/fanroc/tb.ts`), cách chạy khối không giao diện trong phép thử (`src/fanroc/headless.ts`).
 
+## Mạch ThingCore (theo bản thiết kế ThingCore-RD32WB)
+
+Đọc từ sơ đồ nguyên lý và mạch in Altium anh Tuấn gửi (06/12/2026):
+
+| Phần | Chân |
+| --- | --- |
+| Vi điều khiển | ESP32-C3, module WT32C3-S5 (có chỗ cho ESP32-C3-MINI-1) |
+| Động cơ M1 (bánh trái) | MX1508 kênh 1: IO2 tiến, IO10 lùi — cổng 3 chân P6/J2 |
+| Động cơ M2 (bánh phải) | MX1508 kênh 2: IO6 tiến, IO5 lùi — cổng 3 chân P5/J1 |
+| Cổng cảm biến P1 (8 chân) | 5V · SDA IO8 · SCL IO9 · IO0 · IO1 · IO3 · IO4 · GND (4 mắt hồng ngoại analog) |
+| Nút | S2 = BOOT (IO9, kéo lên, nhấn = LOW), S1 = EN (khởi động lại) |
+| Nguồn | Cầu đấu pin P2 / P7 (VBAT), USB-C, ổn áp 3,3 V |
+| Hàng rào P3 / P4 | TXD, RXD, IO0–IO7, IO10, SDA, SCL, 3,3 V, 5 V, GND |
+
+Đây trùng khớp với mạch **CoBot** trong ThingBlock (nhánh `develop`, gói `cobot-core`: bánh trái IO2/IO10, bánh phải
+IO6/IO5, mắt 1…4 = IO4, IO3, IO1, IO0). Vì vậy TiGO dùng nguyên khối CoBot (chép vào `src/tigo/thingcore/`, tiếng Việt
+hiện "ThingCore"), mã Arduino là mã CoBot thật và tệp `.tb` mở được trong ThingBlock khi chọn thiết bị CoBot. TiGO viết
+thêm bản mô phỏng cho các khối này (`thingcore/sim.ts`) và một khối riêng: **nút BOOT (Start)**.
+
+## Sân RFG
+
+Theo luật V7: sân mỗi đội 1181 × 1143 mm (vừa trong tấm 1,2 × 1,2 m), tường 65 mm; vùng xuất phát 480 × 280 mm ở mép
+dưới, vùng hồi phục nằm trong vùng xuất phát; bệnh viện giữa mép trên, hai trạm y tế ở hai góc trên; vùng cách ly góc dưới
+trái dùng 2 tường làm 2 cạnh, 2 dầm khép 2 cạnh còn lại; lab 3 khe 60 mm cạnh vùng cách ly; 12 bệnh nhân, 6 mỗi bên hông.
+Vật: mẫu Ø56 mm, hộp thuốc 25 × 25 × 20 mm, bệnh nhân 20 × 20 mm, dầm tiết diện 60 × 20 mm. Bảng điểm Junior và các khoản
+trừ Senior chấm đúng luật (chọn hạng ở màn Lượt thi).
+
 ## Giả định cần xác nhận
 
-- **ThingCore** được mô phỏng là mạch ThingBot (ESP32-C3) + 2 động cơ TT ở M1 (trái), M2 (phải), không servo, khung
-  150 × 150 mm. Mắt dò line cắm IO4 / IO0, siêu âm TRIG IO0 / ECHO IO4, nút Start là SW (IO3). Có số đo / sơ đồ chân
-  thật thì sửa `robots.ts`.
-- **Toạ độ sân RFG** là ước lượng theo hình vẽ trong luật (chưa có bản vẽ kích thước của ban tổ chức). Sửa ở `field.ts`.
-- ThingBlock chưa có khối đọc analog, nên khối "mắt dò line" là khối riêng của TiGO: mã Arduino nạp được, nhưng tệp `.tb`
-  có khối này chỉ mở được khi ThingBlock thêm khối tương ứng (đề xuất gói `ir-line`).
+- Khung robot 150 × 150 mm, khoảng cách hai bánh 130 mm, thanh 4 mắt cách nhau 24 mm ở mũi xe: ước lượng.
+- Siêu âm cắm cổng P1: TRIG IO3, ECHO IO4 (robot Siêu âm không gắn thanh mắt).
+- Kích thước bệnh viện, trạm y tế, vùng hồi phục, vùng cách ly, độ dài dầm (220 mm), chỗ đặt lab và nhãn bệnh nhân: luật
+  chỉ có hình vẽ, không ghi số — TiGO ước lượng. Sửa ở `src/tigo/field.ts` khi có bản vẽ kích thước.
 
 ## Việc tiếp theo đề xuất
 
 1. Đóng gói desktop như TiFa (Tauri, `src-tauri/`), hoặc tách kho riêng `ThingEdu/tigo-robot-for-good`.
-2. Thêm khối "mắt dò line" vào ThingBlock để `.tb` mở được ở mọi nơi.
+2. Thêm khối "nút BOOT" và bản mô phỏng khối CoBot vào ThingBlock; nâng TiFa/TiGO lên commit ThingBlock có gói cobot-core.
 3. Cập nhật toạ độ sân khi có bản vẽ chính thức; thêm thử thách bệnh nhân và chia hộp 6/2/2.
 4. Lớp học, giải đấu ảo (dùng lại phần giải đấu của TiFa).
 
 ## Nguồn
 
+- Khối ThingCore: gói `cobot-core` và `shared/localize.ts` của ThingBlock nhánh `develop` commit `8a4fb7e` — AGPL-3.0.
 - Khối lệnh, bộ sinh mã và bo ThingBot ảo: ThingBlock (`ThingEdu/thingblock-editor`, commit `866ff1cc8`) — AGPL-3.0 /
   Apache-2.0, như TiFa (xem `NGUON.md` ở gốc kho).
 - Luật chơi: Robot for Good 2026–27 "Health Emergencies" (ITU + WHO, rulebook V7) — TiGO tóm tắt bằng lời riêng, không

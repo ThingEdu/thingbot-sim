@@ -1,6 +1,8 @@
-// Bộ dựng chương trình khối (serialization JSON của scratch-blocks) cho bài học TiGO: chỉ khối ThingBlock thật
-// (thingbot-core, siêu âm), khối chuẩn scratch-blocks và khối mắt dò line của TiGO (blocks-tigo.ts).
-import { LINE_BLOCK } from './blocks-tigo.ts'
+// Bộ dựng chương trình khối (serialization JSON của scratch-blocks) cho bài học TiGO: khối ThingCore (gói CoBot của
+// ThingBlock, thingcore/), khối siêu âm của ThingBlock, khối chuẩn scratch-blocks và nút BOOT của TiGO (blocks-tigo.ts).
+// Không import thingcore/blocks.ts ở đây (tệp đó nạp JSON) để lessons.ts chạy thẳng được trong Node.
+import { BOOT_BLOCK } from './blocks-tigo.ts'
+import { SONAR_PINS } from './robots.ts'
 
 export type B = Record<string, unknown>
 
@@ -25,7 +27,7 @@ export const setup = (...body: (B | B[])[]): B => hat('event_whenarduinobegin', 
 export const loop = (y: number, ...body: (B | B[])[]): B => hat('event_whenarduinoloop', 40, y, ...body)
 export const program = (...blocks: B[]) => ({ blocks: { languageVersion: 0, blocks } })
 
-export const init = (): B => ({ type: 'thingBotC3_init' })
+export const init = (): B => ({ type: 'cobotC3_init' })
 export const wait = (s: number): B => ({ type: 'control_wait', inputs: { DURATION: shadow('math_positive_number', 'NUM', s) } })
 export const repeat = (n: number, ...body: (B | B[])[]): B => {
   const sub = chain(...body)
@@ -54,26 +56,31 @@ const compare = (type: string) => (a: number | B, b: number | B): B => ({ type, 
 export const lt = compare('operator_lt')
 export const gt = compare('operator_gt')
 export const and = (a: B, b: B): B => ({ type: 'operator_and', inputs: { OPERAND1: { block: a }, OPERAND2: { block: b } } })
+export const or = (a: B, b: B): B => ({ type: 'operator_or', inputs: { OPERAND1: { block: a }, OPERAND2: { block: b } } })
 export const not = (a: B): B => ({ type: 'operator_not', inputs: { OPERAND: { block: a } } })
 
-/** «set motor M<m> go forward/backward at <speed>»; speed âm = lùi. */
+/** «động cơ trái/phải tốc độ <speed> %»; speed âm = lùi. M1 = bánh trái, M2 = bánh phải. */
 export const motor = (m: 1 | 2, speed: number): B => ({
-  type: 'thingBotC3_setMotor',
-  fields: { MOTOR: String(m), DIRECTION: speed < 0 ? 'backward' : 'forward' },
-  inputs: { SPEED: slot(Math.abs(speed)) },
+  type: 'cobotC3_setMotor',
+  fields: { MOTOR: m === 1 ? 'left' : 'right' },
+  inputs: { SPEED: slot(speed) },
 })
-/** Hai bánh: trái, phải (−100…100). */
-export const drive = (left: number, right: number): B[] => [motor(1, left), motor(2, right)]
-export const stop = (): B[] => drive(0, 0)
+/** «dừng ThingCore». */
+export const halt = (): B => ({ type: 'cobotC3_stop' })
+/** Hai bánh: trái, phải (−100…100); cả hai 0 là khối «dừng». */
+export const drive = (left: number, right: number): B[] => (left === 0 && right === 0 ? [halt()] : [motor(1, left), motor(2, right)])
+export const stop = (): B[] => [halt()]
 /** Chạy hai bánh `s` giây. */
 export const leg = (left: number, right: number, s: number): B[] => [...drive(left, right), wait(s)]
 
-export const led = (n: 1 | 2, brightness: number): B => ({ type: 'thingBotC3_setLed', fields: { LED: `LED_${n}` }, inputs: { BRIGHTNESS: slot(brightness) } })
-export const button = (): B => ({ type: 'thingBotC3_switch' })
-export const lineLeft = (): B => ({ type: LINE_BLOCK, fields: { PIN: '4' } })
-export const lineRight = (): B => ({ type: LINE_BLOCK, fields: { PIN: '0' } })
-/** Siêu âm cắm TRIG IO0, ECHO IO4 (đấu nối của robot ThingCore Siêu âm), đọc cm. */
-export const sonar = (): B => ({ type: 'ultrasonic_readDistance', fields: { TRIG: 0, ECHO: 4, UNIT: 'CM' } })
+/** «nút BOOT (Start) đang nhấn?» */
+export const button = (): B => ({ type: BOOT_BLOCK })
+/** «đọc mắt n» (1…4 từ trái sang phải): 0…4095, vạch đen số nhỏ. */
+export const eye = (n: 1 | 2 | 3 | 4): B => ({ type: 'cobotC3_readEye', fields: { EYE: String(n) } })
+/** «mắt n thấy vạch?» (ngưỡng mặc định 2000). */
+export const onLine = (n: 1 | 2 | 3 | 4): B => ({ type: 'cobotC3_onLine', fields: { EYE: String(n) } })
+/** Siêu âm cắm TRIG IO3, ECHO IO4 (robot ThingCore Siêu âm), đọc cm. */
+export const sonar = (): B => ({ type: 'ultrasonic_readDistance', fields: { TRIG: SONAR_PINS.trig, ECHO: SONAR_PINS.echo, UNIT: 'CM' } })
 
 // ---------- Hộp công cụ ----------
 const block = (type: string, extra: object = {}) => ({ kind: 'block', type, ...extra })
@@ -82,8 +89,8 @@ const category = (name: string, colour: string, secondaryColour: string, content
 export type Tool =
   | 'wait' | 'repeat' | 'forever' | 'if' | 'ifElse' | 'waitUntil' | 'repeatUntil'
   | 'compare' | 'logic'
-  | 'led' | 'button'
-  | 'line' | 'sonar'
+  | 'button'
+  | 'line' | 'pattern' | 'sonar'
 
 /** Hộp công cụ theo bài: luôn có Sự kiện + init + set motor; mở thêm khối theo danh sách `tools`. */
 export function toolbox(tools: Tool[]): object {
@@ -98,18 +105,22 @@ export function toolbox(tools: Tool[]): object {
     has('repeatUntil') && block('control_repeat_until'),
   ].filter(Boolean) as object[]
   const ops = [
-    ...(has('compare') ? ['operator_lt', 'operator_gt'].map((t) => block(t, { inputs: { OPERAND1: shadow('text', 'TEXT', ''), OPERAND2: shadow('text', 'TEXT', '1500') } })) : []),
+    ...(has('compare') ? ['operator_lt', 'operator_gt'].map((t) => block(t, { inputs: { OPERAND1: shadow('text', 'TEXT', ''), OPERAND2: shadow('text', 'TEXT', '2000') } })) : []),
     ...(has('logic') ? [block('operator_and'), block('operator_or'), block('operator_not')] : []),
   ]
+  const speed = (n: number) => ({ SPEED: num(n) })
   const bot = [
-    block('thingBotC3_init'),
-    block('thingBotC3_setMotor', { fields: { MOTOR: '1', DIRECTION: 'forward' }, inputs: { SPEED: num(60) } }),
-    has('led') && block('thingBotC3_setLed', { inputs: { BRIGHTNESS: num(100) } }),
-    has('button') && block('thingBotC3_switch'),
+    block('cobotC3_init'),
+    block('cobotC3_setMotor', { fields: { MOTOR: 'left' }, inputs: speed(60) }),
+    block('cobotC3_drive', { inputs: speed(60) }),
+    block('cobotC3_stop'),
+    block('cobotC3_setTrim', { inputs: { PERCENT: num(0) } }),
+    has('button') && block(BOOT_BLOCK),
   ].filter(Boolean) as object[]
   const sensors = [
-    has('line') && block(LINE_BLOCK),
-    has('sonar') && block('ultrasonic_readDistance', { fields: { TRIG: 0, ECHO: 4, UNIT: 'CM' } }),
+    ...(has('line') ? [block('cobotC3_readEye'), block('cobotC3_onLine'), block('cobotC3_setLine', { inputs: { THRESHOLD: num(2000) } })] : []),
+    ...(has('pattern') ? [block('cobotC3_pattern'), block('cobotC3_patternIs', { inputs: { PATTERN: shadow('text', 'TEXT', '0110') } })] : []),
+    has('sonar') && block('ultrasonic_readDistance', { fields: { TRIG: SONAR_PINS.trig, ECHO: SONAR_PINS.echo, UNIT: 'CM' } }),
   ].filter(Boolean) as object[]
   return {
     kind: 'categoryToolbox',
@@ -117,13 +128,13 @@ export function toolbox(tools: Tool[]): object {
       { ...category('Sự kiện', '#FFD500', '#CC9900', [block('event_whenarduinobegin'), block('event_whenarduinoloop')]), categorystyle: 'events_category' },
       ...(control.length ? [category('Điều khiển', '#FFAB19', '#CF8B17', control)] : []),
       ...(ops.length ? [category('Toán tử', '#59C059', '#389438', ops)] : []),
-      category('ThingCore', '#6600ff', '#4400aa', bot),
-      ...(sensors.length ? [category('Cảm biến', '#0FBD8C', '#0B8E69', sensors)] : []),
+      category('ThingCore', '#0FA3A3', '#0B7A7A', bot),
+      ...(sensors.length ? [category('Cảm biến', '#5C6BC0', '#3F4CA0', sensors)] : []),
     ],
   }
 }
 
-export const ALL_TOOLS: Tool[] = ['wait', 'repeat', 'forever', 'if', 'ifElse', 'waitUntil', 'repeatUntil', 'compare', 'logic', 'led', 'button', 'line', 'sonar']
+export const ALL_TOOLS: Tool[] = ['wait', 'repeat', 'forever', 'if', 'ifElse', 'waitUntil', 'repeatUntil', 'compare', 'logic', 'button', 'line', 'pattern', 'sonar']
 
 /** Mọi opcode trong chương trình (khối, bóng của ô nhập, khối nối tiếp). */
 export function opcodes(state: object): Set<string> {

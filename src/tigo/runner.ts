@@ -5,6 +5,8 @@
 import { decodePorts } from '../fanroc/ports.ts'
 import type { Pose } from './field.ts'
 import type { TigoWorld } from './world.ts'
+import { SONAR_PINS } from './robots.ts'
+import { BOOT_PIN } from './blocks-tigo.ts'
 
 /** Phần của `Session` (thingblock-sim) mà TiGO dùng. */
 export interface SessionLike {
@@ -13,14 +15,14 @@ export interface SessionLike {
   setInput(key: string, value: number): void
 }
 
-/** Khoá đầu vào bo ảo: mắt dò line chân 4 / 0, siêu âm TRIG IO0 ECHO IO4 (sim-extra.ts), nút SW = IO3 (nhấn = 0). */
-export const INPUT = { line4: 'adc4', line0: 'adc0', sonar: 'adcsonar_0_4', button: 'gpio3' } as const
+/** Khoá đầu vào bo ảo: mắt dò line `adc<chân>`, siêu âm TRIG IO7 ECHO IO20 (khoá của sim-extra.ts), nút BOOT IO9 (nhấn = 0). */
+export const INPUT = { sonar: `adcsonar_${SONAR_PINS.trig}_${SONAR_PINS.echo}`, button: `gpio${BOOT_PIN}` } as const
 
 export const FRAME_MS = 16
 
 export interface TraceRow {
   t: number
-  robots: { pose: Pose; m1: number; m2: number; ir4?: number; ir0?: number; sonar?: number | null; pressed: boolean }[]
+  robots: { pose: Pose; m1: number; m2: number; ir: Partial<Record<number, number>>; sonar?: number | null; pressed: boolean }[]
 }
 
 export class TigoRunner {
@@ -84,8 +86,7 @@ export class TigoRunner {
         return
       }
       const sn = w.sensors(i)
-      if (sn.ir[4] !== undefined) this.put(i, INPUT.line4, Math.round(sn.ir[4]))
-      if (sn.ir[0] !== undefined) this.put(i, INPUT.line0, Math.round(sn.ir[0]))
+      for (const [pin, v] of Object.entries(sn.ir)) if (v !== undefined) this.put(i, `adc${pin}`, Math.round(v))
       if (sn.sonarCm !== null) this.put(i, INPUT.sonar, sn.sonarCm)
       this.put(i, INPUT.button, r.pressed ? 0 : 1)
       const snap = s.tick(ms)
@@ -109,7 +110,7 @@ export class TigoRunner {
       t: w.t,
       robots: w.robots.map((r, i) => {
         const sn = w.sensors(i)
-        return { pose: { x: r.x, y: r.y, th: r.th }, m1: r.cmdL, m2: r.cmdR, ir4: sn.ir[4], ir0: sn.ir[0], sonar: sn.sonarCm, pressed: r.pressed }
+        return { pose: { x: r.x, y: r.y, th: r.th }, m1: r.cmdL, m2: r.cmdR, ir: sn.ir, sonar: sn.sonarCm, pressed: r.pressed }
       }),
     })
     this.nextTrace = w.t + 0.1

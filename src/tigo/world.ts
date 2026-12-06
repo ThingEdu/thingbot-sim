@@ -73,8 +73,8 @@ export interface RobotState {
 }
 
 export interface Sensors {
-  /** Số đọc của mắt hồng ngoại theo chân (0, 4). */
-  ir: Partial<Record<0 | 4, number>>
+  /** Số đọc của mắt hồng ngoại theo chân analog (IO4, IO3, IO1, IO0). */
+  ir: Partial<Record<number, number>>
   /** Siêu âm, cm (số nguyên như thư viện Ultrasonic), hoặc null khi robot không có. */
   sonarCm: number | null
 }
@@ -563,8 +563,12 @@ export interface ScoreLine {
 const BEAM_POS_TOL = 18
 const BEAM_ANGLE_TOL = 10
 
-/** Bảng điểm RFG 2026–27 (tối đa 250) theo vị trí vật phẩm lúc này. Vật đang nằm trong càng robot vẫn tính theo chỗ. */
-export function rfgScore(items: readonly Item[]): { lines: ScoreLine[]; total: number } {
+/**
+ * Bảng điểm RFG 2026–27 (tối đa 250) theo vị trí vật phẩm lúc này. Vật đang nằm trong càng robot vẫn tính theo chỗ.
+ * `senior`: thêm các khoản trừ của hạng Senior (mẫu ngoài cách ly và lab −3, mẫu còn trong cách ly −5, vùng đích không
+ * có hộp thuốc nào −10, bệnh nhân sai vùng −3).
+ */
+export function rfgScore(items: readonly Item[], senior = false): { lines: ScoreLine[]; total: number } {
   const z = RFG_ZONES
   const lines: ScoreLine[] = []
   const samples = items.filter((i) => i.kind === 'sample')
@@ -590,5 +594,14 @@ export function rfgScore(items: readonly Item[]): { lines: ScoreLine[]; total: n
   const y = yL + yR
   const bonus = (r === 4 ? 6 : 0) + (yL === 2 && yR === 2 ? 8 : 0) + (g === 4 ? 6 : 0)
   lines.push({ text: 'Bệnh nhân đúng vùng (+5 mỗi người; đủ đỏ H +6, vàng chia 2 trạm +8, xanh RZ +6)', got: `${g + r + y}/12`, points: (g + r + y) * 5 + bonus })
+  if (senior) {
+    const inQ = samples.filter((s) => inRect(s, z.Q)).length
+    const loose = samples.length - inLab - inQ
+    lines.push({ text: 'Senior: mẫu ngoài cách ly và lab (−3), mẫu còn trong cách ly (−5)', got: `${loose} / ${inQ}`, points: -3 * loose - 5 * inQ })
+    const empty = [kH, kL, kR].filter((n) => n === 0).length
+    lines.push({ text: 'Senior: vùng đích (H, 2 trạm) không có hộp thuốc nào (−10 mỗi vùng)', got: `${empty}/3`, points: -10 * empty })
+    const wrong = pats.filter((p) => !okPat(p)).length
+    lines.push({ text: 'Senior: bệnh nhân sai vùng (−3 mỗi người)', got: `${wrong}/12`, points: -3 * wrong })
+  }
   return { lines, total: lines.reduce((a, l) => a + l.points, 0) }
 }

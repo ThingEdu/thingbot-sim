@@ -2,9 +2,14 @@
 // Toạ độ nhìn từ trên xuống: gốc ở góc trên trái, +x sang phải, +y xuống dưới (về phía vùng xuất phát).
 // Hướng robot `th` (radian): 0 = mũi xe hướng lên (−y), dương = quay theo chiều kim đồng hồ.
 //
-// Sân RFG lấy theo bản tóm tắt luật Robot for Good 2026–2027 "Health Emergencies" (ITU + WHO): mặt sân
-// 1181 × 1143 mm, vùng xuất phát 480 × 280 mm. Toạ độ từng vùng là ƯỚC LƯỢNG theo hình vẽ trong luật (chưa có bản
-// vẽ kích thước của ban tổ chức) — sửa ở đây khi có bản vẽ chính thức.
+// Sân RFG theo luật Robot for Good 2026–2027 "Health Emergencies" (ITU + WHO, rulebook V7). Số đo CÓ trong luật: mỗi đội
+// một sân 1181 × 1143 mm (vừa trong tấm 1,2 × 1,2 m), tường cao 65 mm; vùng xuất phát 480 × 280 mm ở mép dưới, viền băng
+// keo đen 20 mm; vùng hồi phục (RZ) nằm TRONG vùng xuất phát; bệnh viện H giữa mép trên, 2 trạm y tế (PCC) ở hai góc trên;
+// vùng cách ly ở góc dưới trái, lấy 2 tường sân làm 2 cạnh, 2 dầm khép 2 cạnh còn lại thành hình gần vuông, dầm phải chạm
+// vạch đen; lab 3 khe 60 mm cạnh vùng cách ly; 12 nhãn bệnh nhân Ø20 mm, 6 nhãn mỗi bên hông sân. Vật: mẫu Ø56 mm, hộp
+// thuốc 25 × 25 × 20 mm, bệnh nhân 20 × 20 mm, dầm tiết diện 60 × 20 mm.
+// KHÔNG có trong luật (chỉ có hình vẽ): kích thước H / PCC / RZ / vùng cách ly, độ dài dầm, chỗ đặt lab và nhãn bệnh nhân —
+// TiGO ước lượng (vùng cách ly 220 × 220 = độ dài dầm 220 mm). Sửa ở đây khi có bản vẽ kích thước của ban tổ chức.
 
 export type Rect = { x: number; y: number; w: number; h: number }
 export type Pt = { x: number; y: number }
@@ -62,8 +67,8 @@ export const RFG_ZONES = {
   Q: rect(0, 923, 220, 220),
   /** Vùng xuất phát (S) 480 × 280 giữa mép dưới. */
   S: rect(350, 863, 480, 280),
-  /** Vùng hồi phục (RZ) cho bệnh nhân xanh. */
-  RZ: rect(860, 870, 140, 265),
+  /** Vùng hồi phục (RZ) cho bệnh nhân xanh: nằm trong vùng xuất phát (luật 2.5), lấy dải 130 mm bên phải. */
+  RZ: rect(700, 863, 130, 280),
   /** Phòng xét nghiệm (Lab) có 3 khe xếp dọc, sát tường trái. */
   LAB: rect(0, 600, 70, 200),
 } as const
@@ -94,8 +99,8 @@ const RFG: Arena = {
   ],
   tapes: [
     // vạch đặt dầm (băng keo đen dài 220 mm)
-    { points: [{ x: 0, y: 923 }, { x: 220, y: 923 }], width: 19 },
-    { points: [{ x: 220, y: 923 }, { x: 220, y: 1143 }], width: 19 },
+    { points: [{ x: 0, y: 923 }, { x: 220, y: 923 }], width: 20 },
+    { points: [{ x: 220, y: 923 }, { x: 220, y: 1143 }], width: 20 },
   ],
   walls: [],
   starts: [
@@ -175,7 +180,7 @@ export const ARENAS: Record<ArenaId, Arena> = { tap: TAP, vach: VACH, line: LINE
 export const IR_WHITE = 3400
 export const IR_BLACK = 300
 /** Ngưỡng gợi ý cho học sinh: dưới số này là "thấy vạch đen". */
-export const IR_THRESHOLD = 1500
+export const IR_THRESHOLD = 2000
 
 const distToSeg = (p: Pt, a: Pt, b: Pt): number => {
   const dx = b.x - a.x

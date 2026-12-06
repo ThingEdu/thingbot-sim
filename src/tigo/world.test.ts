@@ -56,3 +56,8 @@ test('robot Cứu thương nạp sẵn 10 hộp thuốc (6 làn giữa, 2 + 2 ha
   assert.deepEqual([r.front.filter((h) => h.b < -30).length, r.front.filter((h) => Math.abs(h.b) <= 30).length, r.front.filter((h) => h.b > 30).length], [2, 6, 2])
   assert.equal(r.rear.length, 1)
 })
+
+test('hạng Senior: đầu trận bị trừ (mẫu còn trong cách ly, vùng đích trống, bệnh nhân sai vùng)', () => {
+  const sc = rfgScore(rfgItems(), true)
+  assert.equal(sc.total, -5 * 3 - 10 * 3 - 3 * 12)
+})

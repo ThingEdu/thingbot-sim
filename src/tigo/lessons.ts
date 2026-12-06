@@ -7,7 +7,8 @@ import type { RobotId } from './robots.ts'
 import type { TigoRunner } from './runner.ts'
 import { rfgScore, type WorldOpts } from './world.ts'
 import {
-  and, button, drive, forever, gt, ifElse, init, led, leg, lineLeft, lineRight, loop, lt, motor, opcodes, program, repeat,
+  or as OR,
+  and, button, drive, eye, forever, gt, ifElse, init, leg, loop, lt, motor, not, onLine, opcodes, program, repeat,
   repeatUntil, setup, sonar, stop, toolbox, wait, waitUntil, type Tool,
 } from './prog.ts'
 
@@ -91,13 +92,13 @@ export const LESSONS: Lesson[] = [
   {
     id: 1,
     title: 'Lắp ThingCore và chạy thẳng',
-    skill: 'Hai động cơ M1, M2 — chạy, đợi, dừng',
+    skill: 'Hai động cơ trái / phải — chạy, đợi, dừng',
     story: 'Xe cứu thương ThingCore đầu tiên của đội vừa lắp xong. Hãy cho xe chạy thẳng lên ô "Bệnh viện" rồi dừng lại.',
     guide: [
-      'Xem thẻ "Lắp robot": lắp khung, 2 động cơ TT (trái cắm M1, phải cắm M2), bánh tự lựa, pin và mạch ThingBot.',
-      'Chương trình mẫu chỉ bật động cơ M1 — bấm Chạy để thấy xe quay vòng vì chỉ một bánh chạy.',
-      'Thêm khối "set motor 2 go forward at 60" để cả hai bánh cùng chạy.',
-      'Đổi số giây trong khối "đợi" cho xe dừng đúng ô xanh, rồi thêm hai khối đặt tốc độ 0 để dừng.',
+      'Xem thẻ "Lắp robot": lắp khung, 2 động cơ (trái cắm M1, phải cắm M2), bánh tự lựa, pin và mạch ThingCore.',
+      'Chương trình mẫu chỉ bật động cơ trái — bấm Chạy để thấy xe quay vòng vì chỉ một bánh chạy.',
+      'Thêm khối "động cơ phải tốc độ 60 %" để cả hai bánh cùng chạy.',
+      'Đổi số giây trong khối "đợi" cho xe dừng đúng ô xanh, rồi thêm khối "dừng ThingCore".',
     ],
     robot: 'coban',
     arena: 'tap',
@@ -108,7 +109,7 @@ export const LESSONS: Lesson[] = [
     starter: program(setup(motor(1, 60), wait(1))),
     solution: program(setup(leg(60, 60, 2.7), stop())),
     goals: ['Xe chạy tới trước ít nhất 30 cm', 'Xe dừng trong ô "Bệnh viện"', 'Dừng trong ô, xe vẫn thẳng hướng (lệch dưới 10°)'],
-    hints: ['Hai bánh cùng tốc độ thì xe đi thẳng.', 'Tốc độ 60 chạy được khoảng 20 cm mỗi giây.', 'Xe chỉ dừng khi cả M1 và M2 về 0.'],
+    hints: ['Hai bánh cùng tốc độ thì xe đi thẳng.', 'Tốc độ 60 chạy được khoảng 20 cm mỗi giây.', 'Xe chỉ dừng khi cả hai động cơ về 0 — khối "dừng ThingCore" làm việc đó.'],
     grade(run) {
       const r = robot0(run)
       const start = run.trace[0].robots[0].pose
@@ -126,7 +127,7 @@ export const LESSONS: Lesson[] = [
     story: 'Trạm y tế nằm sau góc rẽ. Xe phải đi thẳng, quay phải 90° rồi chạy tiếp vào ô "Trạm y tế".',
     guide: [
       'Đi thẳng như bài 1 cho tới ngang hàng ô đích.',
-      'Quay phải tại chỗ: bánh trái (M1) tiến, bánh phải (M2) lùi cùng tốc độ.',
+      'Quay phải tại chỗ: động cơ trái tốc độ 60, động cơ phải tốc độ −60 (số âm là lùi).',
       'Thử số giây quay cho tới khi xe quay đúng 90°.',
       'Đi thẳng tiếp vào ô đích rồi dừng.',
     ],
@@ -139,7 +140,7 @@ export const LESSONS: Lesson[] = [
     starter: program(setup(leg(60, 60, 2.5), stop())),
     solution: program(setup(leg(60, 60, 2.5), leg(60, -60, 0.51), leg(60, 60, 2.5), stop())),
     goals: ['Xe quay được ít nhất 60°', 'Xe dừng trong ô "Trạm y tế"', 'Tới đích trong 8 giây, không đâm tường'],
-    hints: ['M1 tiến + M2 lùi = quay phải. M1 lùi + M2 tiến = quay trái.', 'Ở tốc độ 60, quay 90° mất chừng 0,5 giây.'],
+    hints: ['Trái dương + phải âm = quay phải. Trái âm + phải dương = quay trái. Khối "ThingCore xoay phải" cũng làm vậy.', 'Ở tốc độ 60, quay 90° mất chừng 0,5 giây.'],
     grade(run) {
       const r = robot0(run)
       const t = firstIn(run, L2_TARGET.rect)
@@ -188,9 +189,8 @@ export const LESSONS: Lesson[] = [
     skill: 'Nút bấm trên mạch — "đợi cho tới khi"',
     story: 'Luật RFG: robot tự động hoàn toàn và chỉ chạy khi trọng tài cho xuất phát. Robot phải đứng yên tới khi nút Start được bấm.',
     guide: [
-      'Bật đèn LED 1 để báo "robot sẵn sàng".',
-      'Dùng "đợi cho tới khi <read switch>" — chương trình đứng ở đây tới khi nút được bấm.',
-      'Sau đó tắt đèn và chạy lên ô đích như bài 1.',
+      'Dùng "đợi cho tới khi <nút BOOT (Start) đang nhấn?>" — chương trình đứng ở đây tới khi nút BOOT trên mạch được bấm.',
+      'Sau đó chạy lên ô đích như bài 1.',
       'Trong mô phỏng trọng tài tự bấm nút ở giây 1,5 (hoặc bấm nút "Nhấn Start" trên màn hình).',
     ],
     robot: 'coban',
@@ -198,12 +198,12 @@ export const LESSONS: Lesson[] = [
     targets: [L4_TARGET],
     limit: 9,
     pressAt: 1.5,
-    tools: ['wait', 'waitUntil', 'led', 'button'],
-    toolbox: toolbox(['wait', 'waitUntil', 'led', 'button']),
-    starter: program(setup(led(1, 100), leg(60, 60, 2.5), stop())),
-    solution: program(setup(led(1, 100), waitUntil(button()), led(1, 0), leg(60, 60, 2.45), stop())),
+    tools: ['wait', 'waitUntil', 'button'],
+    toolbox: toolbox(['wait', 'waitUntil', 'button']),
+    starter: program(setup(leg(60, 60, 2.5), stop())),
+    solution: program(setup(waitUntil(button()), leg(60, 60, 2.45), stop())),
     goals: ['Robot đứng yên cho tới khi bấm Start', 'Sau đó dừng trong ô đích', 'Tới ô đích trong 4 giây kể từ khi bấm'],
-    hints: ['"read switch" đúng khi nút đang được nhấn.', 'Khối "đợi cho tới khi" nằm trong nhóm Điều khiển.'],
+    hints: ['Nút BOOT nằm ở IO9; khối "nút BOOT đang nhấn?" đúng khi nút đang được giữ.', 'Khối "đợi cho tới khi" nằm trong nhóm Điều khiển.'],
     grade(run) {
       const press = 1.5
       const early = run.trace.filter((row) => row.t < press - 0.05)
@@ -223,9 +223,9 @@ export const LESSONS: Lesson[] = [
     skill: 'Mắt hồng ngoại: trắng số lớn, đen số nhỏ',
     story: 'Trước cửa phòng lab có vạch đen. Robot chạy tới và dừng ngay tại vạch, không cần đếm giây.',
     guide: [
-      'Lắp 2 mắt hồng ngoại dưới mũi xe (trái IO4, phải IO0).',
-      'Mắt nhìn sàn trắng đọc khoảng 3400, nhìn băng keo đen đọc khoảng 300.',
-      'Cho xe chạy, rồi "đợi cho tới khi (mắt dò line trái) < 1500", rồi dừng.',
+      'Lắp thanh 4 mắt hồng ngoại dưới mũi xe, cắm cổng cảm biến P1 (mắt 1 trái … mắt 4 phải).',
+      'Mắt nhìn sàn trắng đọc khoảng 3400, nhìn băng keo đen đọc khoảng 300 (thang 0…4095).',
+      'Cho xe chạy, rồi "đợi cho tới khi (đọc mắt 2) < 2000", rồi dừng.',
     ],
     robot: 'coban',
     arena: 'vach',
@@ -233,9 +233,9 @@ export const LESSONS: Lesson[] = [
     tools: ['wait', 'waitUntil', 'compare', 'line'],
     toolbox: toolbox(['wait', 'waitUntil', 'compare', 'line']),
     starter: program(setup(drive(50, 50), wait(2), stop())),
-    solution: program(setup(drive(50, 50), waitUntil(lt(lineLeft(), 1500)), stop())),
+    solution: program(setup(drive(50, 50), waitUntil(lt(eye(2), 2000)), stop())),
     goals: ['Xe dừng trước khi chạm tường', 'Mắt dò line dừng cách vạch dưới 4 cm', 'Dừng cách vạch dưới 1,5 cm'],
-    hints: ['Thả khối "mắt dò line" vào ô trái của khối "<".', 'Xe chạy chậm thì dừng chính xác hơn.'],
+    hints: ['Thả khối "đọc mắt 2" vào ô trái của khối "<".', 'Xe chạy chậm thì dừng chính xác hơn.'],
     grade(run) {
       const r = robot0(run)
       const eyeY = r.y - 62 * Math.cos(r.th)
@@ -253,32 +253,33 @@ export const LESSONS: Lesson[] = [
     skill: 'Vòng lặp + nếu/không thì — bám vạch bằng 2 mắt',
     story: 'Đường tới vùng hồi phục là một vạch đen uốn cong. Robot bám vạch bằng hai mắt và dừng khi tới ô xanh "Đích".',
     guide: [
-      'Xe đặt trên vạch, vạch nằm giữa hai mắt (hai mắt đều thấy trắng).',
-      'Mắt phải thấy đen ⇒ xe lệch trái ⇒ rẽ phải (M1 nhanh, M2 dừng). Mắt trái thấy đen ⇒ rẽ trái.',
-      'Hai mắt đều trắng ⇒ đi thẳng. Lặp lại liên tục trong "lặp lại cho tới khi".',
-      'Ô xanh đọc khoảng 2900 (thấp hơn sàn trắng 3400, cao hơn vạch đen): mắt trái thấy số trong khoảng 2500…3150 là mũi xe đã vào đích — chạy thêm 0,6 giây cho cả xe vào ô rồi dừng.',
+      'Xe đặt trên vạch, vạch nằm dưới hai mắt giữa (mắt 2 và 3).',
+      'Mắt bên phải (3 hoặc 4) thấy vạch mà mắt 2 không thấy ⇒ xe lệch trái ⇒ rẽ phải (bánh trái nhanh, bánh phải dừng). Ngược lại thì rẽ trái.',
+      'Còn lại ⇒ đi thẳng. Lặp lại liên tục trong "lặp lại cho tới khi".',
+      'Ô xanh đọc khoảng 2900 (thấp hơn sàn trắng 3400, cao hơn vạch đen): mắt 1 (ngoài cùng bên trái) đọc số trong khoảng 2500…3150 là mũi xe đã vào đích — chạy thêm 0,6 giây cho cả xe vào ô rồi dừng.',
     ],
     robot: 'coban',
     arena: 'line',
     limit: 30,
     tools: ['wait', 'forever', 'if', 'ifElse', 'repeatUntil', 'compare', 'logic', 'line'],
     toolbox: toolbox(['wait', 'forever', 'if', 'ifElse', 'repeatUntil', 'compare', 'logic', 'line']),
-    starter: program(
-      setup(),
-      loop(240, ifElse(lt(lineRight(), 1500), [drive(55, 0)], [drive(45, 45)])),
-    ),
+    starter: program(setup(), loop(240, ifElse(onLine(4), [drive(55, 0)], [drive(45, 45)]))),
     solution: program(
       setup(
         repeatUntil(
-          and(lt(lineLeft(), 3150), gt(lineLeft(), 2500)),
-          ifElse(lt(lineRight(), 1500), [drive(55, 0)], [ifElse(lt(lineLeft(), 1500), [drive(0, 55)], [drive(45, 45)])]),
+          and(lt(eye(1), 3150), gt(eye(1), 2500)),
+          ifElse(
+            OR(onLine(4), and(onLine(3), not(onLine(2)))),
+            [drive(55, 0)],
+            [ifElse(OR(onLine(1), and(onLine(2), not(onLine(3)))), [drive(0, 55)], [drive(45, 45)])],
+          ),
         ),
         leg(45, 45, 0.6),
         stop(),
       ),
     ),
     goals: ['Bám vạch được ít nhất 60 cm', 'Tới ô "Đích"', 'Dừng hẳn trong ô "Đích"'],
-    hints: ['Starter chỉ biết rẽ phải — thêm nhánh cho mắt trái.', 'Tốc độ thẳng thấp (45) dễ bám ở khúc cua hơn.', 'Dùng "và" để ghép hai điều kiện: lớn hơn 2500 và nhỏ hơn 3150.'],
+    hints: ['Starter chỉ biết rẽ phải — thêm nhánh cho các mắt bên trái.', 'Tốc độ thẳng thấp (45) dễ bám ở khúc cua hơn.', 'Dùng "và", "hoặc", "không phải" để ghép điều kiện của nhiều mắt.'],
     grade(run) {
       const r = robot0(run)
       const fin = ARENAS.line.zones[0].rect
@@ -295,7 +296,7 @@ export const LESSONS: Lesson[] = [
     skill: 'Cảm biến siêu âm đo khoảng cách (cm)',
     story: 'Robot tiến tới cửa vùng cách ly và phải dừng cách vách 15 cm để không va vào người bệnh.',
     guide: [
-      'Lắp cảm biến siêu âm ở mũi xe: TRIG cắm IO0, ECHO cắm IO4.',
+      'Lắp cảm biến siêu âm ở mũi xe, cắm cổng P1: TRIG vào IO3, ECHO vào IO4.',
       'Khối siêu âm đọc khoảng cách tới vật cản phía trước (cm).',
       'Cho xe chạy, "đợi cho tới khi (khoảng cách) < 15", rồi dừng.',
     ],
@@ -307,7 +308,7 @@ export const LESSONS: Lesson[] = [
     starter: program(setup(drive(50, 50), wait(3), stop())),
     solution: program(setup(drive(50, 50), waitUntil(lt(sonar(), 16)), stop())),
     goals: ['Không đâm vào vách', 'Mũi xe dừng cách vách 10–20 cm', 'Dừng cách vách 13–17 cm'],
-    hints: ['Khối siêu âm phải để chân TRIG 0, ECHO 4.', 'Xe cần một quãng ngắn để phanh, nên ngưỡng nên lớn hơn 15 một chút.'],
+    hints: ['Khối siêu âm phải để chân TRIG 3, ECHO 4.', 'Xe cần một quãng ngắn để phanh, nên ngưỡng nên lớn hơn 15 một chút.'],
     grade(run) {
       const r = robot0(run)
       const d = (run.world.sonarMm(r)) / 10
@@ -406,8 +407,8 @@ export const LESSONS: Lesson[] = [
     items: 'rfg',
     limit: 60,
     pressAt: 1,
-    tools: ['wait', 'repeat', 'waitUntil', 'compare', 'led', 'button', 'line'],
-    toolbox: toolbox(['wait', 'repeat', 'waitUntil', 'compare', 'led', 'button', 'line']),
+    tools: ['wait', 'repeat', 'waitUntil', 'compare', 'button', 'line'],
+    toolbox: toolbox(['wait', 'repeat', 'waitUntil', 'compare', 'button', 'line']),
     starter: program(setup(waitUntil(button()), leg(60, 60, 1.25), stop())),
     solution: program(
       setup(

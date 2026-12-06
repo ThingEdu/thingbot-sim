@@ -103,6 +103,7 @@ for (const lesson of LESSONS) {
     if (process.env.TIGO_DEBUG) console.log(`bài ${lesson.id}: ${g.stars}★ ${info}`)
     assert.equal(g.stars, 3, info)
     assert.match(arduino, /void setup\(\)/)
+    assert.match(arduino, /ledcAttach\(COBOT_LEFT_A/, 'mã Arduino phải là mã ThingCore / CoBot')
   })
   test(`bài ${lesson.id}: chương trình khởi đầu chạy được nhưng chưa đạt 3 sao`, () => {
     const { run } = runLesson(lesson, lesson.starter)

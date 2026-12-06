@@ -68,6 +68,7 @@ const state = {
   program: [] as object[],
   graded: false,
   panel: 'guide' as 'guide' | 'build' | 'code' | 'result',
+  senior: store.get('senior', false),
 }
 
 registerTigo()
@@ -244,7 +245,7 @@ function updateHud(): void {
   $<HTMLButtonElement>('#run').disabled = state.running
   $<HTMLButtonElement>('#stop').disabled = !state.running
   if (state.mode === 'match' || (state.mode === 'workshop' && state.wsArena === 'rfg')) {
-    const sc = rfgScore(state.world?.items ?? [])
+    const sc = rfgScore(state.world?.items ?? [], state.senior)
     $('#score').textContent = `${sc.total} điểm`
     $('#score').hidden = false
     if (state.mode === 'match') renderScoreTable(sc)
@@ -310,8 +311,16 @@ function renderSide(): void {
       }
       side.append(b)
     })
-    side.append(el('div', { id: 'scoretable' }))
-    renderScoreTable(rfgScore(state.world?.items ?? []))
+    const cat = el('select', {}, el('option', { value: 'j' }, 'Hạng Junior (vị trí cố định)'), el('option', { value: 's' }, 'Hạng Senior (có điểm trừ)')) as HTMLSelectElement
+    cat.value = state.senior ? 's' : 'j'
+    cat.onchange = () => {
+      state.senior = cat.value === 's'
+      store.set('senior', state.senior)
+      updateHud()
+      renderScoreTable(rfgScore(state.world?.items ?? [], state.senior))
+    }
+    side.append(el('label', { class: 'cat' }, cat), el('div', { id: 'scoretable' }))
+    renderScoreTable(rfgScore(state.world?.items ?? [], state.senior))
   }
 }
 
@@ -372,7 +381,7 @@ function renderPanel(): void {
         el('h2', {}, 'Lượt thi Robot for Good'),
         el('p', {}, 'Chủ đề 2026–27 "Health Emergencies": đưa mẫu bệnh phẩm vào lab, đặt dầm khép vùng cách ly, chở hộp thuốc lên bệnh viện và trạm y tế, đưa bệnh nhân đúng vùng.'),
         el('p', {}, 'Chương trình mẫu: Robot 1 đặt dầm + 3 mẫu (75 điểm), Robot 2 chở 10 hộp thuốc (30 điểm). Phần còn lại — dầm thứ hai, bệnh nhân, chia hộp 6/2/2 — để đội tự làm.'),
-        el('p', { class: 'note' }, 'Toạ độ các vùng trên sân là ước lượng theo hình vẽ luật; sẽ cập nhật khi có bản vẽ chính thức.'),
+        el('p', { class: 'note' }, 'Số đo sân, vùng xuất phát, vật phẩm và bảng điểm theo luật RFG 2026–27 (V7). Kích thước bệnh viện, trạm y tế, vùng hồi phục, vùng cách ly và chỗ đặt lab chưa có trong luật (chỉ có hình vẽ) nên là ước lượng.'),
       )
     }
   } else if (state.panel === 'build') {
@@ -383,12 +392,13 @@ function renderPanel(): void {
     const dl = el('button', {}, 'Tải tệp .tb (mở bằng ThingBlock)')
     dl.onclick = () => downloadTb(prog)
     p.append(el('div', { class: 'row' }, dl), el('pre', { class: 'code' }, g.arduino))
-    if (JSON.stringify(prog).includes('tigo_readLine'))
-      p.append(el('p', { class: 'note' }, 'Khối "mắt dò line" là khối riêng của TiGO (analogRead). Mã Arduino ở trên nạp được; tệp .tb chỉ mở được trong ThingBlock khi ThingBlock có khối này.'))
+    p.append(el('p', { class: 'note' }, 'Mở tệp .tb bằng ThingBlock và chọn thiết bị CoBot (mạch ThingCore dùng chung khối CoBot).'))
+    if (JSON.stringify(prog).includes('tigo_bootPressed'))
+      p.append(el('p', { class: 'note' }, 'Khối "nút BOOT (Start)" là khối riêng của TiGO (digitalRead IO9). Mã Arduino ở trên nạp được; tệp .tb chỉ mở được khối này khi ThingBlock thêm nó.'))
   } else {
     if (state.mode === 'lesson' && state.graded && lastGrade) p.append(gradeView(lastGrade))
     else if (state.mode !== 'lesson') {
-      const sc = rfgScore(state.world?.items ?? [])
+      const sc = rfgScore(state.world?.items ?? [], state.senior)
       p.append(el('h2', {}, `${sc.total} điểm`), el('ul', {}, ...sc.lines.map((l) => el('li', {}, `${l.text}: ${l.got} → ${l.points} điểm`))))
     } else p.append(el('p', {}, 'Bấm ▶ Chạy để chấm bài.'))
   }
@@ -473,7 +483,7 @@ function renderGallery(): void {
   const g = $('#gallery')
   g.replaceChildren(
     el('h2', {}, 'Robot mẫu ThingCore'),
-    el('p', { class: 'note' }, 'ThingCore = mạch ThingBot + 2 động cơ TT (M1 trái, M2 phải), không servo: mọi cơ cấu là càng in 3D thụ động. Số đo khung 150 × 150 mm là bản dựng thử.'),
+    el('p', { class: 'note' }, 'Mạch ThingCore: ESP32-C3 (WT32C3-S5) + cầu H MX1508 lái 2 động cơ (M1 trái, M2 phải), cổng cảm biến 4 mắt hồng ngoại, nút BOOT làm nút Start. Lập trình bằng khối CoBot của ThingBlock. Không servo: mọi cơ cấu là càng in 3D thụ động. Khung 150 × 150 mm là số ước lượng.'),
   )
   const grid = el('div', { class: 'cards' })
   for (const id of ROBOT_IDS) {
