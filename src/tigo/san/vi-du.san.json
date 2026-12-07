@@ -1,0 +1,28 @@
+{
+  "$comment": "Sân VÍ DỤ cho định dạng .san.json — số tự đặt, KHÔNG phải sân Lab Maker Việt. Sân Lab dựng khi có phiếu đo.",
+  "format": "tigo-san/1",
+  "id": "vi-du",
+  "name": "Sân ví dụ (tệp .san.json)",
+  "version": 1,
+  "w": 1200,
+  "h": 1200,
+  "floor": { "color": "#f4f1e8", "ir": null, "friction": null },
+  "grid": 100,
+  "zones": [
+    { "id": "S", "name": "Xuất phát", "rect": { "x": 450, "y": 950, "w": 300, "h": 250 }, "fill": "#eef6ff", "tape": true },
+    { "id": "D", "name": "Đích", "rect": { "x": 900, "y": 80, "w": 220, "h": 180 }, "fill": "#d9f2e0", "tape": true }
+  ],
+  "tapes": [
+    { "points": [{ "x": 600, "y": 950 }, { "x": 600, "y": 600 }, { "x": 1010, "y": 600 }, { "x": 1010, "y": 260 }], "width": 19 }
+  ],
+  "walls": [
+    { "rect": { "x": 150, "y": 300, "w": 300, "h": 40 }, "height": 100 }
+  ],
+  "items": [
+    { "id": "k1", "kind": "box", "x": 300, "y": 600, "size": [40, 40, 40], "mass": null, "color": "#e8590c" },
+    { "id": "k2", "kind": "cyl", "x": 800, "y": 400, "size": [50, 50, 60], "mass": 30, "color": "#1971c2" }
+  ],
+  "starts": [{ "x": 600, "y": 1080, "deg": 0 }],
+  "variants": [{ "target": "k1", "dx": [-60, 60], "dy": [-60, 60] }],
+  "source": "Claude tự đặt 06/12/2026 để thử định dạng"
+}

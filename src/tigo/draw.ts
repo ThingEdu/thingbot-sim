@@ -43,7 +43,7 @@ export function drawWorld(
   ctx.fillStyle = '#c79a63'
   ctx.fillRect(-25, -25, a.w + 50, a.h + 50)
   // sàn
-  ctx.fillStyle = '#fbfbf8'
+  ctx.fillStyle = a.floorColor ?? '#fbfbf8'
   ctx.fillRect(0, 0, a.w, a.h)
   if (a.grid) {
     ctx.strokeStyle = '#e4e7ec'
@@ -163,7 +163,7 @@ function drawItem(ctx: CanvasRenderingContext2D, it: Item): void {
       break
     }
     default:
-      ctx.fillStyle = '#868e96'
+      ctx.fillStyle = it.fill ?? '#868e96'
       ctx.fillRect(-it.r, -it.r, it.r * 2, it.r * 2)
   }
   ctx.restore()

@@ -7,7 +7,7 @@
 // - Robot là hình chữ nhật (khung + càng) không đi xuyên tường; vật phẩm là hình tròn, bị thân xe đẩy ra, bị tường chặn;
 //   vật kẹt giữa xe và tường thì xe bị đẩy lùi lại (xe "đâm").
 // - Càng trước ôm vật khi xe tiến / quay, nhả khi xe lùi; nạng sau ôm dầm khi xe lùi, nhả khi xe tiến (robots.ts).
-import { ARENAS, BEAM_TARGETS, floorIr, inRect, LAB_SLOTS, RFG_ZONES, type Arena, type ArenaId, type Pose, type Pt, type Rect } from './field.ts'
+import { arenaById, BEAM_TARGETS, floorIr, inRect, LAB_SLOTS, RFG_ZONES, type Arena, type ArenaId, type Pose, type Pt, type Rect } from './field.ts'
 import { ROBOTS, type RobotId, type RobotTemplate, type Tool } from './robots.ts'
 
 /** Tốc độ mặt bánh khi lệnh 100 %, mm/s (động cơ TT + bánh 65 mm, pin 2 × 18650). */
@@ -35,6 +35,8 @@ export interface Item {
   r: number
   /** Bệnh nhân: màu. */
   color?: PatColor
+  /** Vật từ tệp sân: màu tô. */
+  fill?: string
   /** Dầm: trục dài (độ, 0 = dọc theo y, 90 = ngang), dài `len`. */
   a?: number
   len?: number
@@ -93,7 +95,8 @@ export interface RobotSpec {
 export interface WorldOpts {
   arena: ArenaId
   robots: RobotSpec[]
-  /** Vật phẩm: 'rfg' = đủ bộ đề RFG; 'samples' = chỉ 3 mẫu; 'kits' = 10 hộp thuốc trong khay; mảng = tự đặt. */
+  /** Vật phẩm: 'rfg' = đủ bộ đề RFG; 'samples' = chỉ 3 mẫu; 'kits' = 10 hộp thuốc trong khay; mảng = tự đặt.
+   *  Bỏ trống: vật đặt sẵn của sân (`arena.items`, sân từ tệp), không có thì không vật nào. */
   items?: 'rfg' | 'samples' | 'kits' | 'none' | Item[]
 }
 
@@ -135,13 +138,13 @@ export class TigoWorld {
   t = 0
 
   constructor(opts: WorldOpts) {
-    this.arena = ARENAS[opts.arena]
+    this.arena = arenaById(opts.arena)
     this.robots = opts.robots.map((spec, i) => {
       const tpl = ROBOTS[spec.robot]
       const pose = spec.pose ?? this.arena.starts[i] ?? this.arena.starts[0]
       return { tpl, x: pose.x, y: pose.y, th: pose.th, vL: 0, vR: 0, cmdL: 0, cmdR: 0, front: [], rear: [], side: [], servo: null, travelled: 0, turned: 0, bumps: 0, touching: false, pressed: false }
     })
-    const items = opts.items ?? 'none'
+    const items = opts.items ?? (this.arena.items ? this.arena.items.map((i) => item(i.id, 'box', i.x, i.y, i.r, { fill: i.fill })) : 'none')
     if (Array.isArray(items)) this.items = items.map((i) => ({ ...i }))
     else if (items === 'rfg') this.items = rfgItems()
     else if (items === 'samples') this.items = rfgItems().filter((i) => i.kind === 'sample')

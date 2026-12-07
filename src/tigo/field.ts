@@ -32,11 +32,38 @@ export interface Tape {
   width: number
 }
 
-export type ArenaId = 'tap' | 'vach' | 'line' | 'tuong' | 'rfg'
+/** Năm sân dựng sẵn trong mã. Sân nạp từ tệp `.san.json` (san.ts) có id tuỳ ý, đăng ký qua `registerArena`. */
+export type BuiltinArenaId = 'tap' | 'vach' | 'line' | 'tuong' | 'rfg'
+export type ArenaId = BuiltinArenaId | (string & {})
+
+/** Vật cản cố định; `height` (mm) chỉ dùng để vẽ 3D, mặc định bằng tường bao 65 mm. */
+export type Wall = Rect & { height?: number }
+
+/** Vật đặt sẵn trên sân nạp từ tệp (TigoWorld biến thành vật phẩm loại 'box'). */
+export interface ArenaItem {
+  id: string
+  x: number
+  y: number
+  /** Bán kính va chạm (mm). */
+  r: number
+  fill?: string
+}
 
 export interface Arena {
   id: ArenaId
   name: string
+  /** Phiên bản số đo (sân từ tệp). */
+  version?: number
+  /** Nguồn số đo (sân từ tệp). */
+  source?: string
+  /** Màu nền để vẽ (sân từ tệp). */
+  floorColor?: string
+  /** Số mắt hồng ngoại đọc trên nền sân; mặc định IR_WHITE. */
+  floorIr?: number
+  /** Hệ số ma sát bánh – sàn (sân từ tệp). Chưa dùng trong mô phỏng — đợt L2 đối chiếu thật – ảo. */
+  friction?: number
+  /** Vật đặt sẵn, dùng khi thế giới không được chỉ định vật phẩm khác. */
+  items?: ArenaItem[]
   w: number
   h: number
   /** Ô lưới vẽ trên sàn (mm), 0 = không vẽ. */
@@ -44,7 +71,7 @@ export interface Arena {
   zones: Zone[]
   tapes: Tape[]
   /** Vật cản cố định cao (tường, hộp) — robot không đi xuyên, siêu âm thấy. */
-  walls: Rect[]
+  walls: Wall[]
   /** Tư thế xuất phát gợi ý của robot 1, 2. */
   starts: Pose[]
 }
@@ -173,7 +200,23 @@ const TUONG: Arena = {
   starts: [{ x: 600, y: 1000, th: 0 }],
 }
 
-export const ARENAS: Record<ArenaId, Arena> = { tap: TAP, vach: VACH, line: LINE, tuong: TUONG, rfg: RFG }
+export const ARENAS: Record<BuiltinArenaId, Arena> = { tap: TAP, vach: VACH, line: LINE, tuong: TUONG, rfg: RFG }
+
+const extraArenas = new Map<string, Arena>()
+
+/** Đăng ký (hoặc thay) một sân nạp từ tệp. Không được trùng id sân dựng sẵn. */
+export function registerArena(a: Arena): void {
+  if (a.id in ARENAS) throw new Error(`Mã sân "${a.id}" trùng sân dựng sẵn`)
+  extraArenas.set(a.id, a)
+}
+
+export const extraArenaList = (): Arena[] => [...extraArenas.values()]
+
+export function arenaById(id: ArenaId): Arena {
+  const a = (ARENAS as Record<string, Arena>)[id] ?? extraArenas.get(id)
+  if (!a) throw new Error(`Không có sân "${id}"`)
+  return a
+}
 
 // ---------- Mặt sàn dưới mắt hồng ngoại ----------
 /** Số mắt hồng ngoại đọc (analogRead 0…4095): sàn trắng phản xạ nhiều ⇒ số lớn; băng keo đen ⇒ số nhỏ.
@@ -228,7 +271,7 @@ export function allTapes(a: Arena): Tape[] {
 export function floorIr(a: Arena, p: Pt): number {
   if (p.x < 0 || p.y < 0 || p.x > a.w || p.y > a.h) return 80
   const d = distToTape(p, allTapes(a))
-  let base = IR_WHITE
+  let base = a.floorIr ?? IR_WHITE
   for (const z of a.zones) if (inRect(p, z.rect)) base = 2900
   if (d <= 0) return IR_BLACK
   if (d >= 6) return base

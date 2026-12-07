@@ -8,7 +8,9 @@ import { createBlocks, type BlocksApi } from '../blocks.ts'
 import { generate } from '../fanroc/headless.ts'
 import { toTb } from '../fanroc/tb.ts'
 import { registerTigo } from './register.ts'
-import { ARENAS, type ArenaId, type Pt } from './field.ts'
+import { arenaById, extraArenaList, registerArena, type ArenaId, type BuiltinArenaId, type Pt } from './field.ts'
+import { parseSan } from './san.ts'
+import sanExample from './san/vi-du.san.json?raw'
 import { ROBOTS, ROBOT_IDS, type RobotId } from './robots.ts'
 import { LESSONS, lessonDone, type Grade, type Lesson } from './lessons.ts'
 import { ALL_TOOLS, toolbox } from './prog.ts'
@@ -51,7 +53,7 @@ const store = {
 const bestStars = (): Record<number, number> => store.get('stars', {})
 
 // ---------- trạng thái ----------
-const WORKSHOP_ARENAS: ArenaId[] = ['tap', 'vach', 'line', 'tuong', 'rfg']
+const WORKSHOP_ARENAS: BuiltinArenaId[] = ['tap', 'vach', 'line', 'tuong', 'rfg']
 const ITEMS_FOR: Record<RobotId, 'none' | 'samples' | 'kits' | 'rfg'> = { coban: 'none', sieuam: 'none', cachly: 'rfg', cuuthuong: 'rfg', xeluoc: 'rfg', xedatdam: 'rfg' }
 
 const state = {
@@ -121,7 +123,8 @@ function makeWorld(): TigoWorld {
     return new TigoWorld({ arena: l.arena, robots: [{ robot: l.robot, pose: l.start }], items: l.items })
   }
   if (state.mode === 'workshop') {
-    const items = state.wsArena === 'rfg' ? ITEMS_FOR[state.wsRobot] : 'none'
+    // sân dựng sẵn không có vật; sân từ tệp mang vật đặt sẵn của nó (items bỏ trống)
+    const items = state.wsArena === 'rfg' ? ITEMS_FOR[state.wsRobot] : undefined
     const pose = state.wsArena === 'rfg' ? workshopPose(state.wsRobot) : undefined
     return new TigoWorld({ arena: state.wsArena, robots: [{ robot: state.wsRobot, pose }], items })
   }
@@ -324,15 +327,20 @@ function renderSide(): void {
       side.append(b)
     }
     side.append(el('h3', {}, 'Sân'))
-    for (const id of WORKSHOP_ARENAS) {
-      const b = el('button', { class: `pick${id === state.wsArena ? ' on' : ''}` }, ARENAS[id].name)
+    for (const id of [...WORKSHOP_ARENAS, ...extraArenaList().map((a) => a.id)]) {
+      const a = arenaById(id)
+      const b = el('button', { class: `pick${id === state.wsArena ? ' on' : ''}` }, a.version ? `${a.name} · bản ${a.version}` : a.name)
       b.onclick = () => {
         state.wsArena = id
         renderSide()
         reset()
+        renderPanel()
       }
       side.append(b)
     }
+    side.append(sanLoader())
+    const cur = arenaById(state.wsArena)
+    if (cur.source) side.append(el('p', { class: 'note' }, `Số đo: ${cur.source}`))
     side.append(el('p', { class: 'note' }, 'Xưởng mở đủ mọi khối. Robot tự bấm Start ở giây 1; nút "Nhấn Start" để bấm tay.'))
   } else if (state.mode === 'match') {
     side.append(el('h3', {}, 'Lượt thi RFG 2026–27'), el('p', { class: 'note' }, 'Hai robot tự động hoàn toàn, 2 phút, trọng tài bấm Start ở giây 1. Mỗi robot một chương trình.'))
@@ -425,7 +433,7 @@ function renderPanel(): void {
       }
       p.append(el('div', { class: 'row' }, rs, sol))
     } else if (state.mode === 'workshop') {
-      p.append(el('h2', {}, 'Xưởng lập trình'), el('p', {}, `${ROBOTS[robotId].name}: ${ROBOTS[robotId].role}`), el('p', {}, `Sân: ${ARENAS[state.wsArena].name}.`))
+      p.append(el('h2', {}, 'Xưởng lập trình'), el('p', {}, `${ROBOTS[robotId].name}: ${ROBOTS[robotId].role}`), el('p', {}, `Sân: ${arenaById(state.wsArena).name}.`))
     } else {
       p.append(
         el('h2', {}, 'Lượt thi Robot for Good'),
@@ -567,8 +575,57 @@ function renderGallery(): void {
   g.append(grid)
 }
 
+// ---------- sân nạp từ tệp .san.json ----------
+/** Tệp sân đã nạp, lưu nguyên văn để mở lại app vẫn còn (theo id sân). */
+const savedSans = (): Record<string, string> => store.get('sans', {})
+
+/** Đọc một tệp sân; trả về thông báo cho người dùng. Không nạp bản số đo cũ hơn bản đang có. */
+function loadSan(text: string, save: boolean): { ok: boolean; msg: string; id?: string } {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch (e) {
+    return { ok: false, msg: `Tệp không phải JSON hợp lệ: ${(e as Error).message}` }
+  }
+  const r = parseSan(raw)
+  if (!r.ok) return { ok: false, msg: `Không nạp được sân:\n- ${r.errors.join('\n- ')}` }
+  const old = extraArenaList().find((a) => a.id === r.arena.id)
+  if (old && (old.version ?? 0) > (r.arena.version ?? 0)) return { ok: false, msg: `Sân "${r.arena.id}" đang có bản ${old.version}, tệp này là bản ${r.arena.version} cũ hơn.` }
+  registerArena(r.arena)
+  if (save) store.set('sans', { ...savedSans(), [r.arena.id]: text })
+  const warn = r.warnings.length ? `\nCảnh báo:\n- ${r.warnings.join('\n- ')}` : ''
+  return { ok: true, msg: `Đã nạp "${r.arena.name}" bản ${r.arena.version}.${warn}`, id: r.arena.id }
+}
+
+function sanLoader(): HTMLElement {
+  const input = el('input', { type: 'file', accept: '.json,application/json', hidden: '' }) as HTMLInputElement
+  input.onchange = async () => {
+    const f = input.files?.[0]
+    if (!f) return
+    const res = loadSan(await f.text(), true)
+    input.value = ''
+    alert(res.msg)
+    if (res.id) {
+      state.wsArena = res.id
+      renderSide()
+      reset()
+      renderPanel()
+    }
+  }
+  const pick = el('button', { class: 'pick' }, 'Nạp sân từ tệp .san.json…')
+  pick.onclick = () => input.click()
+  const sample = el('a', { href: '#', download: 'vi-du.san.json', class: 'note' }, 'Tải tệp sân mẫu')
+  sample.onclick = () => {
+    const url = URL.createObjectURL(new Blob([sanExample], { type: 'application/json' }))
+    sample.setAttribute('href', url)
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  }
+  return el('div', { class: 'san-loader' }, pick, input, sample)
+}
+
 // ---------- khởi động ----------
 function boot(): void {
+  for (const text of Object.values(savedSans())) loadSan(text, false)
   document.querySelectorAll<HTMLButtonElement>('nav button').forEach((b) => (b.onclick = () => setMode(b.dataset.mode as Mode)))
   $('#run').onclick = () => startRun()
   $('#stop').onclick = () => {

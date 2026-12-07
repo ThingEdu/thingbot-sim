@@ -86,7 +86,7 @@ function floorTexture(a: Arena, targets: readonly Target[]): THREE.CanvasTexture
   c.height = Math.round(a.h * k)
   const g = c.getContext('2d')!
   g.scale(k, k)
-  g.fillStyle = COLORS.floor
+  g.fillStyle = a.floorColor ?? COLORS.floor
   g.fillRect(0, 0, a.w, a.h)
   if (a.grid) {
     g.strokeStyle = '#e4e7ec'
@@ -152,7 +152,10 @@ function buildArena(a: Arena, targets: readonly Target[]): THREE.Group {
     box(WALL_T, WALL_H, D, M.wood, cx + WALL_T / 2, WALL_H / 2, 0),
   )
   const inner = mat(0x8d6e4a, { roughness: 0.8 })
-  for (const w of a.walls) g.add(box(w.w, WALL_H, w.h, inner, w.x + w.w / 2 - cx, WALL_H / 2, w.y + w.h / 2 - cz))
+  for (const w of a.walls) {
+    const wh = w.height ?? WALL_H
+    g.add(box(w.w, wh, w.h, inner, w.x + w.w / 2 - cx, wh / 2, w.y + w.h / 2 - cz))
+  }
   if (a.id === 'rfg') {
     // Lab: vách 10 mm cao 40 mm giữa / quanh 3 khe (chỉ là hình — mẫu vào khe theo toạ độ, như luật chấm).
     const labMat = mat(0x9c7fd6, { roughness: 0.6 })
@@ -222,7 +225,7 @@ function buildItem(it: Item): THREE.Object3D {
     }
     default: {
       const g = new THREE.Group()
-      g.add(box(it.r * 2, it.r * 2, it.r * 2, mat(0x868e96), 0, it.r, 0))
+      g.add(box(it.r * 2, it.r * 2, it.r * 2, mat(it.fill ? new THREE.Color(it.fill).getHex() : 0x868e96), 0, it.r, 0))
       return g
     }
   }
