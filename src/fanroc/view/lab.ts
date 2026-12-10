@@ -24,8 +24,10 @@ export const LAB_APPS = {
 }
 type AppKey = keyof typeof LAB_APPS
 const LOGO = { thingedu: brand('thingedu.png'), makerViet: brand('maker-viet.png'), langMaker: brand('lang-maker.png') }
+/** Faddy Dế — linh vật của Làng, theo bản vẽ tay của anh Tuấn (nguồn: NGUON.md). */
+export const LAB_FADDY = app('faddy.png')
 
-export type LabKind = 'station' | 'workbench' | 'makerTable' | 'bins' | 'hexTable' | 'cabinet' | 'shelf'
+export type LabKind = 'station' | 'workbench' | 'makerTable' | 'bins' | 'hexTable' | 'cabinet' | 'shelf' | 'fruitPiano' | 'filmStation'
 /** Hộp chiếm sàn của từng loại đồ, toạ độ cục bộ (m): mặt trước là +z. */
 export const LAB_SIZE: Record<LabKind, { x0: number; x1: number; z0: number; z1: number }> = {
   station: { x0: -0.5, x1: 0.5, z0: -0.55, z1: 0.6 }, // bàn 1 × 0,6 sát tường + ghế phía trước
@@ -35,6 +37,8 @@ export const LAB_SIZE: Record<LabKind, { x0: number; x1: number; z0: number; z1:
   hexTable: { x0: -0.9, x1: 0.9, z0: -0.9, z1: 0.9 }, // bàn lục giác + 5 ghế
   cabinet: { x0: -0.5, x1: 0.5, z0: -0.23, z1: 0.23 }, // tủ cúp kính
   shelf: { x0: -0.7, x1: 0.7, z0: -0.2, z1: 0.2 }, // tủ dụng cụ / kit
+  fruitPiano: { x0: -0.8, x1: 0.8, z0: -0.4, z1: 0.75 }, // bàn đàn hoa quả 1,6 × 0,7 sát tường + 3 ghế đẩu
+  filmStation: { x0: -1.05, x1: 1.05, z0: -0.25, z1: 1.45 }, // phông xanh sát tường, bàn dựng cảnh, chân máy quay, 2 đèn
 }
 export interface LabItem {
   kind: LabKind
@@ -60,13 +64,16 @@ export const LAB_ITEMS: readonly LabItem[] = [
   { kind: 'bins', x: -5.35, z: 3.225, yaw: FACE_Z },
   { kind: 'bins', x: -4.65, z: 3.225, yaw: FACE_Z },
   { kind: 'shelf', x: -3.4, z: 3.225, yaw: FACE_Z },
-  // Khu E — Trưng bày: tường xa bên phải.
-  { kind: 'cabinet', x: 2.6, z: -3.2, yaw: 0 },
-  { kind: 'bins', x: 3.5, z: -3.225, yaw: 0 },
-  // Khu D — Học nhóm: bên phải.
-  { kind: 'hexTable', x: 3.0, z: -1.6, yaw: 0 },
-  { kind: 'hexTable', x: 4.55, z: 0.45, yaw: 0.3 },
-  { kind: 'hexTable', x: 3.0, z: 2.5, yaw: 0 },
+  // Khu E — Trưng bày: tủ cúp tường xa, cạnh trạm làm phim.
+  { kind: 'cabinet', x: 2.45, z: -3.2, yaw: 0 },
+  // Khu F — Trạm làm phim (stop-motion): góc xa bên phải, phông xanh sát tường.
+  { kind: 'filmStation', x: 4.4, z: -3.19, yaw: 0 },
+  // Khu G — Đàn hoa quả: sát tường phải, giữa phòng.
+  { kind: 'fruitPiano', x: 5.35, z: -0.35, yaw: -FACE_X },
+  // Khu D — Học nhóm: hai bàn lục giác thẳng hàng phía gần + một bàn giữa.
+  { kind: 'hexTable', x: 2.75, z: 0.2, yaw: 0 },
+  { kind: 'hexTable', x: 2.75, z: 2.4, yaw: 0 },
+  { kind: 'hexTable', x: 4.7, z: 2.4, yaw: 0 },
 ]
 
 /** Hộp chiếm sàn (toạ độ sân) của một đồ, đã quay theo yaw. */
@@ -89,10 +96,8 @@ export type WallArt = 'banner' | 'brandBoard' | 'tv'
 /** Đồ treo tường: `at` = toạ độ dọc tường (x với tường xa / gần, z với tường trái / phải), `y` = mép dưới. */
 export const LAB_WALL_ART: readonly { art: WallArt; wall: Wall; at: number; y: number; w: number; h: number }[] = [
   { art: 'brandBoard', wall: 'far', at: 0, y: 1.45, w: 2.4, h: 0.85 },
-  { art: 'tv', wall: 'far', at: -2.0, y: 1.45, w: 1.2, h: 0.7 },
-  { art: 'banner', wall: 'far', at: 4.9, y: 0.9, w: 0.7, h: 1.9 },
-  { art: 'banner', wall: 'right', at: -2.2, y: 0.9, w: 0.7, h: 1.9 },
-  { art: 'banner', wall: 'right', at: 2.2, y: 0.9, w: 0.7, h: 1.9 },
+  { art: 'tv', wall: 'far', at: -2.05, y: 1.4, w: 1.4, h: 0.8 },
+  { art: 'banner', wall: 'right', at: 1.25, y: 0.9, w: 0.7, h: 1.9 },
   { art: 'banner', wall: 'left', at: 1.9, y: 1.05, w: 0.7, h: 1.9 },
   { art: 'banner', wall: 'near', at: 0, y: 0.9, w: 0.7, h: 1.9 },
 ]
@@ -167,12 +172,12 @@ function bannerTexture(): THREE.CanvasTexture {
     blob('#f26b2a', [[230, 190], [W, 150], [W, 640], [300, 560]])
     blob('#8cc63f', [[0, 260], [330, 330], [380, 720], [0, 860]])
     blob('#29a8e0', [[170, 760], [W, 620], [W, 1120], [240, 1060]])
-    contain(g, mv, 24, 26, 210, 100)
-    contain(g, lm, 262, 30, 92, 92)
+    contain(g, mv, 24, 20, 220, 112)
+    contain(g, lm, 276, 52, 48, 48)
     g.fillStyle = '#2b8a3e'
-    g.font = `800 34px ${FONT}`
+    g.font = `800 30px ${FONT}`
     g.textBaseline = 'middle'
-    g.fillText('LÀNG MAKER', 360, 76, W - 370)
+    g.fillText('LÀNG MAKER', 330, 77, W - 340)
     g.fillStyle = '#141414'
     g.font = `900 58px ${FONT}`
     g.textBaseline = 'alphabetic'
@@ -193,20 +198,27 @@ function bannerTexture(): THREE.CanvasTexture {
   })
 }
 
-/** Bảng logo lớn sau sân: ThingEdu · Maker Việt · Làng Maker. */
+/**
+ * Bảng logo lớn sau sân: ThingEdu · Maker Việt, Làng Maker là dòng phụ nhỏ dưới Maker Việt. Biểu tượng Làng Maker
+ * trùng biểu tượng Maker Việt nên chỉ in nhỏ (anh Tuấn 11/12: bảng cũ thừa một biểu tượng to, Làng Maker phải nhỏ hơn).
+ */
+export const BRAND_BOARD = { W: 1200, H: 425, makerViet: { x: 620, y: 30, w: 300, h: 230 }, langMaker: { x: 680, y: 262, w: 40, h: 40 } }
 function brandBoardTexture(): THREE.CanvasTexture {
-  const W = 1200
-  const H = 425
+  const { W, H } = BRAND_BOARD
   return canvasTexture(W, H, [LOGO.thingedu, LOGO.makerViet, LOGO.langMaker], (g, [te, mv, lm]) => {
     g.fillStyle = '#ffffff'
     g.fillRect(0, 0, W, H)
-    contain(g, te, 40, 70, 420, 200)
-    contain(g, mv, 500, 40, 260, 250)
-    contain(g, lm, 820, 50, 200, 200)
-    g.fillStyle = '#1b1b1b'
-    g.font = `800 44px ${FONT}`
+    contain(g, te, 60, 75, 480, 200)
+    const m = BRAND_BOARD.makerViet
+    contain(g, mv, m.x, m.y, m.w, m.h)
+    const l = BRAND_BOARD.langMaker
+    contain(g, lm, l.x, l.y, l.w, l.h)
+    g.fillStyle = '#2b8a3e'
+    g.font = `800 30px ${FONT}`
+    g.textBaseline = 'middle'
+    g.fillText('LÀNG MAKER', l.x + l.w + 10, l.y + l.h / 2 + 2)
+    g.textBaseline = 'alphabetic'
     g.textAlign = 'center'
-    g.fillText('LÀNG MAKER', 920, 300)
     g.fillStyle = '#1f4fa8'
     g.fillRect(0, H - 90, W, 90)
     g.fillStyle = '#ffffff'
@@ -215,24 +227,56 @@ function brandBoardTexture(): THREE.CanvasTexture {
   })
 }
 
-/** TV: trang chiếu chào mừng của Lab. */
+/** TV: Faddy Dế chào — "Làng chế tác Game cùng AI" (anh Tuấn 11/12). */
+export const TV_TEXT = 'LÀNG CHẾ TÁC GAME CÙNG AI'
 function tvTexture(): THREE.CanvasTexture {
-  return canvasTexture(640, 373, [LOGO.thingedu, LOGO.makerViet], (g, [te, mv]) => {
-    const grad = g.createLinearGradient(0, 0, 640, 373)
+  return canvasTexture(640, 366, [LAB_FADDY], (g, [fd]) => {
+    const grad = g.createLinearGradient(0, 0, 640, 366)
     grad.addColorStop(0, '#13265a')
     grad.addColorStop(1, '#3a1f6b')
     g.fillStyle = grad
-    g.fillRect(0, 0, 640, 373)
-    g.fillStyle = '#ffffff'
-    g.fillRect(150, 40, 340, 110)
-    contain(g, te, 165, 55, 200, 80)
-    contain(g, mv, 380, 48, 100, 94)
-    g.textAlign = 'center'
-    g.font = `900 64px ${FONT}`
-    g.fillText('MAKER LAB', 320, 240)
-    g.font = `700 28px ${FONT}`
+    g.fillRect(0, 0, 640, 366)
+    // Faddy đứng trên vòng sáng bên trái.
+    g.fillStyle = 'rgba(255,255,255,0.92)'
+    g.beginPath()
+    g.ellipse(170, 190, 150, 140, 0, 0, Math.PI * 2)
+    g.fill()
+    contain(g, fd, 40, 70, 260, 236)
     g.fillStyle = '#ffd34d'
-    g.fillText('ThingBot FanRoc Challenge', 320, 300)
+    g.font = `900 40px ${FONT}`
+    g.textAlign = 'left'
+    g.fillText('FADDY DẾ', 340, 110, 280)
+    g.fillStyle = '#ffffff'
+    g.font = `900 38px ${FONT}`
+    ;['LÀNG CHẾ TÁC', 'GAME', 'CÙNG AI'].forEach((t, k) => g.fillText(t, 340, 175 + k * 48, 280))
+    g.font = `700 20px ${FONT}`
+    g.fillStyle = '#9fd4ff'
+    g.fillText('Làng Maker · ThingEdu', 340, 330, 280)
+  })
+}
+
+/** Màn hình đàn hoa quả: phím đàn + nốt nhạc. */
+function pianoTexture(): THREE.CanvasTexture {
+  return canvasTexture(512, 320, [], (g) => {
+    g.fillStyle = '#10203a'
+    g.fillRect(0, 0, 512, 320)
+    g.fillStyle = '#ffffff'
+    g.font = `900 40px ${FONT}`
+    g.textAlign = 'center'
+    g.fillText('ĐÀN HOA QUẢ', 256, 70)
+    const keys = ['Đô', 'Rê', 'Mi', 'Fa', 'Son', 'La']
+    const colors = ['#f2d33a', '#f08a1c', '#c8262b', '#f08a1c', '#6cc04a', '#c8262b']
+    keys.forEach((t, n) => {
+      g.fillStyle = '#ffffff'
+      g.fillRect(36 + n * 74, 110, 66, 170)
+      g.fillStyle = colors[n]
+      g.beginPath()
+      g.arc(69 + n * 74, 250, 18, 0, Math.PI * 2)
+      g.fill()
+      g.fillStyle = '#1b1b1b'
+      g.font = `800 22px ${FONT}`
+      g.fillText(t, 69 + n * 74, 150)
+    })
   })
 }
 
@@ -343,6 +387,16 @@ interface Kit {
   orangeLid: THREE.Material
   green: THREE.Material
   toolbox: THREE.Material
+  piano: THREE.Material
+  pcb: THREE.Material
+  banana: THREE.Material
+  orange: THREE.Material
+  apple: THREE.Material
+  lime: THREE.Material
+  wireRed: THREE.Material
+  wireBlack: THREE.Material
+  chroma: THREE.Material
+  softbox: THREE.Material
   screens: Map<AppKey, THREE.Material>
 }
 
@@ -377,11 +431,13 @@ function desk(p: THREE.Object3D, k: Kit, w: number, d: number, x: number, z: num
     leg2.rotation.x = -0.62
   }
 }
-/** Ghế nhựa đen chân gỗ (dãy máy tính), lưng ghế về +z. */
+/** Ghế nhựa đen bốn chân sắt (dãy máy tính), lưng ghế về +z; hai chân sau kéo lên đỡ lưng ghế. */
 function chair(p: THREE.Object3D, k: Kit, x: number, z: number): void {
   box(p, k.black, 0.42, 0.04, 0.42, x, 0.45, z)
-  box(p, k.black, 0.42, 0.36, 0.03, x, 0.66, z + 0.2).rotation.x = -0.12
-  cyl(p, k.wood, 0.02, 0.45, x, 0.225, z, 6)
+  box(p, k.black, 0.42, 0.34, 0.03, x, 0.68, z + 0.2)
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) cyl(p, k.grey, 0.014, sz > 0 ? 0.85 : 0.43, x + sx * 0.18, sz > 0 ? 0.425 : 0.215, z + sz * 0.18, 8)
+  for (const sx of [-1, 1]) box(p, k.grey, 0.012, 0.012, 0.36, x + sx * 0.18, 0.12, z) // thanh giằng
 }
 /** Ghế đẩu gỗ chân sắt đen. */
 function stool(p: THREE.Object3D, k: Kit, x: number, z: number, h = 0.62): void {
@@ -470,6 +526,68 @@ function buildItem(it: LabItem, k: Kit): THREE.Group {
         g.add(cup)
       }
       break
+    case 'fruitPiano': {
+      // Đàn hoa quả: mỗi quả nối một dây kẹp cá sấu về mạch (kiểu Makey Makey) cắm NEO One, màn hình chiếu phím đàn.
+      desk(g, k, 1.6, 0.7, 0, 0)
+      computer(g, k, -0.45, -0.2, k.piano)
+      box(g, k.pcb, 0.14, 0.012, 0.09, 0.05, DESK_Y + 0.006, -0.18)
+      const fruits: [THREE.Material, number, number][] = [
+        [k.banana, 0.07, 0], [k.orange, 0.045, 0], [k.apple, 0.045, 0], [k.orange, 0.045, 0], [k.lime, 0.035, 0], [k.apple, 0.045, 0],
+      ]
+      fruits.forEach(([m, r], n) => {
+        const fx = -0.2 + n * 0.17
+        const fz = 0.12
+        if (m === k.banana) {
+          const b = cyl(g, m, 0.022, 0.2, fx, DESK_Y + 0.025, fz, 10)
+          b.rotation.z = Math.PI / 2
+          b.rotation.y = 0.4
+        } else {
+          const f = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), m)
+          f.position.set(fx, DESK_Y + r, fz)
+          g.add(f)
+        }
+        // dây từ quả về mạch
+        const len = Math.hypot(fx - 0.05, fz + 0.18)
+        const w = box(g, n % 2 ? k.wireRed : k.wireBlack, 0.006, 0.006, len, (fx + 0.05) / 2, DESK_Y + 0.004, (fz - 0.18) / 2)
+        w.rotation.y = Math.atan2(fx - 0.05, fz + 0.18)
+      })
+      for (const x of [-0.45, 0.05, 0.55]) stool(g, k, x, 0.55)
+      break
+    }
+    case 'filmStation': {
+      // Trạm làm phim stop-motion: phông xanh cong chân sát tường, bàn dựng cảnh đất nặn, chân máy quay + máy, hai đèn hộp.
+      box(g, k.chroma, 2.0, 2.2, 0.02, 0, 1.1, -0.22)
+      const sweep = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 2.0, 16, 1, true, 0, Math.PI / 2), k.chroma)
+      sweep.rotation.z = Math.PI / 2
+      sweep.rotation.x = Math.PI
+      sweep.position.set(0, 0.25, 0.03)
+      g.add(sweep)
+      box(g, k.chroma, 2.0, 0.01, 0.6, 0, 0.005, 0.55)
+      // bàn dựng cảnh + nhân vật đất nặn
+      box(g, k.white, 0.9, 0.6, 0.55, 0, 0.3, 0.45)
+      for (const [x, m] of [[-0.2, k.orange], [0.05, k.lime], [0.25, k.apple]] as [number, THREE.Material][]) {
+        cyl(g, m, 0.035, 0.09, x, 0.645, 0.5, 10)
+        const h = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), m)
+        h.position.set(x, 0.72, 0.5)
+        g.add(h)
+      }
+      // chân máy quay ba chân + máy
+      for (let n = 0; n < 3; n++) {
+        const a = (n * 2 * Math.PI) / 3
+        const leg = cyl(g, k.black, 0.01, 1.3, Math.sin(a) * 0.16, 0.62, 1.25 + Math.cos(a) * 0.16, 6)
+        leg.rotation.set(Math.cos(a) * 0.14, 0, -Math.sin(a) * 0.14)
+      }
+      box(g, k.black, 0.16, 0.1, 0.1, 0, 1.3, 1.22)
+      cyl(g, k.grey, 0.035, 0.08, 0, 1.3, 1.14, 12).rotation.x = Math.PI / 2
+      // hai đèn hộp chéo hai bên
+      for (const sx of [-1, 1]) {
+        cyl(g, k.black, 0.012, 1.6, sx * 0.85, 0.8, 1.0, 6)
+        const sb = box(g, k.softbox, 0.4, 0.4, 0.05, sx * 0.85, 1.65, 1.0)
+        sb.rotation.y = sx * 0.6
+        sb.rotation.x = -0.25
+      }
+      break
+    }
     case 'shelf': {
       box(g, k.wood, 1.4, 1.6, 0.03, 0, 0.8, -0.185)
       for (const x of [-0.69, -0.23, 0.23, 0.69]) box(g, k.wood, 0.03, 1.6, 0.4, x, 0.8, 0)
@@ -551,6 +669,16 @@ export function buildLab(): THREE.Group {
     orangeLid: mat(0xff8a1f, { transparent: true, opacity: 0.75, roughness: 0.15 }),
     green: mat(0x3fbf5a, { roughness: 0.5 }),
     toolbox: mat(0x2b5a8a, { roughness: 0.5 }),
+    piano: new THREE.MeshBasicMaterial({ map: pianoTexture() }),
+    pcb: mat(0xb3262b, { roughness: 0.5 }),
+    banana: mat(0xf2d33a, { roughness: 0.6 }),
+    orange: mat(0xf08a1c, { roughness: 0.6 }),
+    apple: mat(0xc8262b, { roughness: 0.45 }),
+    lime: mat(0x6cc04a, { roughness: 0.5 }),
+    wireRed: mat(0xd42a2a),
+    wireBlack: mat(0x202020),
+    chroma: mat(0x1fb34a, { roughness: 0.95 }),
+    softbox: new THREE.MeshBasicMaterial({ color: 0xfff7e0 }),
     screens: new Map((Object.keys(LAB_APPS) as AppKey[]).map((a) => [a, new THREE.MeshBasicMaterial({ map: screenTexture(LAB_APPS[a]) })])),
   }
   for (const it of LAB_ITEMS) lab.add(buildItem(it, kit))

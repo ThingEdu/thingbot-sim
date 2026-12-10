@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
-import { LAB_APPS, LAB_ITEMS, LAB_KEEP_OUT, LAB_ROOM, LAB_WALL_ART, labFootprint } from './lab.ts'
+import { BRAND_BOARD, LAB_APPS, LAB_FADDY, LAB_ITEMS, LAB_KEEP_OUT, LAB_ROOM, LAB_WALL_ART, TV_TEXT, labFootprint } from './lab.ts'
 import { FIELD, WALL_T } from '../layout.ts'
 
 const overlap = (a: { x0: number; x1: number; z0: number; z1: number }, b: typeof a) =>
@@ -22,8 +22,8 @@ test('đồ trong Lab nằm trọn trong phòng, không lấn sân / rào / Khu 
     for (let j = i + 1; j < feet.length; j++) assert.ok(!overlap(feet[i].f, feet[j].f), `${feet[i].it.kind} #${i} chồng ${feet[j].it.kind} #${j}`)
 })
 
-test('bàn máy tính sát tường: lưng bàn cách tường không quá 3 cm', () => {
-  for (const it of LAB_ITEMS.filter((i) => i.kind === 'station' || i.kind === 'workbench')) {
+test('bàn máy tính, đàn hoa quả, phông xanh trạm làm phim sát tường: cách tường không quá 3 cm', () => {
+  for (const it of LAB_ITEMS.filter((i) => ['station', 'workbench', 'fruitPiano', 'filmStation'].includes(i.kind))) {
     const f = labFootprint(it)
     const gap = Math.min(f.x0 - LAB_ROOM.x0, LAB_ROOM.x1 - f.x1, f.z0 - LAB_ROOM.z0, LAB_ROOM.z1 - f.z1)
     assert.ok(gap >= 0 && gap <= 0.03, `${it.kind} (${it.x}, ${it.z}) cách tường ${gap.toFixed(3)} m`)
@@ -53,4 +53,20 @@ test('NGUON.md ghi nguồn ảnh app của Làng trong Lab', () => {
   const doc = readFileSync(resolve(import.meta.dirname, '../../../NGUON.md'), 'utf8')
   assert.match(doc, /src\/fanroc\/assets\/lab\//)
   for (const repo of ['NeoAiSport', 'vinh-de-xanh', 'co-tuong-neo', 'NeoArcade']) assert.ok(doc.includes(repo), `NGUON.md thiếu ${repo}`)
+})
+
+test('anh Tuấn 11/12: có đàn hoa quả và trạm làm phim; TV chiếu Faddy Dế "Làng chế tác Game cùng AI"', () => {
+  assert.equal(LAB_ITEMS.filter((i) => i.kind === 'fruitPiano').length, 1)
+  assert.equal(LAB_ITEMS.filter((i) => i.kind === 'filmStation').length, 1)
+  assert.ok(existsSync(fileURLToPath(LAB_FADDY)), 'thiếu ảnh Faddy')
+  assert.equal(TV_TEXT, 'LÀNG CHẾ TÁC GAME CÙNG AI')
+  assert.ok(LAB_WALL_ART.some((a) => a.art === 'tv'))
+})
+
+test('bảng logo chính: biểu tượng Làng Maker nhỏ hơn hẳn Maker Việt (không còn hai biểu tượng to giống nhau)', () => {
+  const mv = BRAND_BOARD.makerViet
+  const lm = BRAND_BOARD.langMaker
+  assert.ok(lm.w * lm.h <= (mv.w * mv.h) / 10, 'Làng Maker phải nhỏ hơn Maker Việt ít nhất 10 lần diện tích')
+  assert.ok(lm.y >= mv.y + mv.h, 'Làng Maker là dòng phụ dưới Maker Việt')
+  assert.ok(lm.x + lm.w <= BRAND_BOARD.W && lm.y + lm.h <= BRAND_BOARD.H - 90, 'Làng Maker nằm trên dải xanh chân bảng')
 })
