@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
-import { BRAND_BOARD, LAB_APPS, LAB_ITEMS, LAB_KEEP_OUT, LAB_ROOM, LAB_WALL_ART, TV_TEXT, WORKBENCH_X, labFootprint } from './lab.ts'
+import { BRAND_BOARD, LAB_APPS, LAB_ITEMS, LAB_KEEP_OUT, LAB_ROOM, LAB_WALL_ART, TV_TEXT, WORKBENCH_X, PIANO_KEYS, labFootprint } from './lab.ts'
 import { FIELD, WALL_T } from '../layout.ts'
 
 const overlap = (a: { x0: number; x1: number; z0: number; z1: number }, b: typeof a) =>
@@ -74,4 +74,8 @@ test('anh Tuấn 12/12: bàn xưởng — máy laser, màn hình, máy in 3D kh�
   const spans = Object.values(WORKBENCH_X).map((m) => [m.x - m.w / 2, m.x + m.w / 2]).sort((a, b) => a[0] - b[0])
   assert.ok(spans[0][0] >= -0.8 && spans[spans.length - 1][1] <= 0.8, 'ra ngoài mép bàn')
   for (let n = 1; n < spans.length; n++) assert.ok(spans[n][0] >= spans[n - 1][1], `máy ${n - 1} và ${n} chồng nhau`)
+})
+
+test('anh Tuấn 12/12: màn hình đàn hoa quả là app NEO Piano với 12 phím gán bàn phím như trạm thật', () => {
+  assert.deepEqual(PIANO_KEYS, ['←', '↑', '→', '↓', 'SPACE', 'A', 'S', 'D', 'F', 'G', 'H', 'J'])
 })

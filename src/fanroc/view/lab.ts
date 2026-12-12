@@ -341,28 +341,65 @@ export function drawFaddy(g: CanvasRenderingContext2D, cx: number, cy: number, s
   g.restore()
 }
 
-/** Màn hình đàn hoa quả: phím đàn + nốt nhạc. */
+/** Màn hình đàn hoa quả: app NEO Piano (theo ảnh trạm thật) — 12 phím trắng gán phím bàn phím, phím đen xen giữa. */
+export const PIANO_KEYS = ['←', '↑', '→', '↓', 'SPACE', 'A', 'S', 'D', 'F', 'G', 'H', 'J']
 function pianoTexture(): THREE.CanvasTexture {
   return canvasTexture(512, 320, [], (g) => {
-    g.fillStyle = '#10203a'
+    g.fillStyle = '#eef0f3'
     g.fillRect(0, 0, 512, 320)
+    g.fillStyle = '#2a2d33'
+    g.fillRect(0, 0, 512, 44)
     g.fillStyle = '#ffffff'
-    g.font = `900 40px ${FONT}`
+    g.font = `800 24px ${FONT}`
+    g.textBaseline = 'middle'
+    g.textAlign = 'left'
+    g.fillText('NEO Piano', 16, 23)
+    g.font = `600 14px ${FONT}`
+    g.fillStyle = '#7ee08a'
+    g.textAlign = 'right'
+    g.fillText('● Audio ready', 496, 23)
+    const n = PIANO_KEYS.length
+    const x0 = 20
+    const kw = (512 - 2 * x0) / n
+    const y0 = 80
+    const kh = 190
+    g.fillStyle = '#ffffff'
+    g.fillRect(x0, y0, kw * n, kh)
+    g.strokeStyle = '#1b1b1b'
+    g.lineWidth = 2
     g.textAlign = 'center'
-    g.fillText('ĐÀN HOA QUẢ', 256, 70)
-    const keys = ['Đô', 'Rê', 'Mi', 'Fa', 'Son', 'La']
-    const colors = ['#f2d33a', '#f08a1c', '#c8262b', '#f08a1c', '#6cc04a', '#c8262b']
-    keys.forEach((t, n) => {
-      g.fillStyle = '#ffffff'
-      g.fillRect(36 + n * 74, 110, 66, 170)
-      g.fillStyle = colors[n]
-      g.beginPath()
-      g.arc(69 + n * 74, 250, 18, 0, Math.PI * 2)
-      g.fill()
-      g.fillStyle = '#1b1b1b'
-      g.font = `800 22px ${FONT}`
-      g.fillText(t, 69 + n * 74, 150)
+    g.fillStyle = '#1b1b1b'
+    PIANO_KEYS.forEach((t, i) => {
+      g.strokeRect(x0 + i * kw, y0, kw, kh)
+      g.font = `800 ${t.length > 1 ? 11 : 20}px ${FONT}`
+      g.fillText(t, x0 + i * kw + kw / 2, y0 + kh - 28)
     })
+    // Phím đen: mẫu 2–3 như đàn thật, bỏ qua sau phím thứ 3 và 7 của mỗi quãng tám.
+    for (let i = 0; i < n - 1; i++) {
+      if (i % 7 === 2 || i % 7 === 6) continue
+      g.fillRect(x0 + (i + 1) * kw - kw * 0.3, y0, kw * 0.6, kh * 0.6)
+    }
+  })
+}
+
+/** Nhãn nắp hộp kit "ROBOT BẮN BÓNG" của Maker Việt (theo ảnh hộp thật). */
+function kitLabelTexture(): THREE.CanvasTexture {
+  return canvasTexture(256, 160, [LOGO.makerViet], (g, [mv]) => {
+    g.fillStyle = '#f4fbff'
+    g.fillRect(0, 0, 256, 160)
+    contain(g, mv, 10, 12, 56, 56)
+    g.fillStyle = '#1f4fa8'
+    g.font = `900 22px ${FONT}`
+    g.textBaseline = 'middle'
+    g.textAlign = 'left'
+    g.fillText('ROBOT', 76, 30)
+    g.fillText('BẮN BÓNG', 76, 58, 170)
+    g.fillStyle = '#f08a1c'
+    g.fillRect(10, 86, 150, 10)
+    g.fillStyle = '#2bb0e8'
+    g.fillRect(10, 104, 110, 8)
+    g.fillStyle = '#1b2433'
+    for (const x of [196, 226]) g.fillRect(x - 13, 100, 26, 26)
   })
 }
 
@@ -493,6 +530,12 @@ interface Kit {
   orangeLid: THREE.Material
   green: THREE.Material
   toolbox: THREE.Material
+  kitBody: THREE.Material
+  kitLid: THREE.Material
+  kitPinkBody: THREE.Material
+  kitPinkLid: THREE.Material
+  kitLabel: THREE.Material
+  partYellow: THREE.Material
   piano: THREE.Material
   pcb: THREE.Material
   banana: THREE.Material
@@ -568,6 +611,26 @@ function computer(p: THREE.Object3D, k: Kit, x: number, z: number, screen: THREE
   if (neoAt) neoOne(p, k, x + neoAt[0], z + neoAt[1])
 }
 
+/** Hộp kit lắp ghép nhựa (thân xanh nhạt nắp xanh đậm, hoặc hồng), nhãn trên nắp; hộp 0,42 × 0,3 × 0,17 m. */
+function kitBox(p: THREE.Object3D, k: Kit, x: number, z: number, yaw: number, pink = false): void {
+  const g = new THREE.Group()
+  g.position.set(x, DESK_Y, z)
+  g.rotation.y = yaw
+  box(g, pink ? k.kitPinkBody : k.kitBody, 0.4, 0.14, 0.28, 0, 0.07, 0)
+  box(g, pink ? k.kitPinkLid : k.kitLid, 0.42, 0.03, 0.3, 0, 0.155, 0)
+  const lab = plate(g, k.kitLabel, 0.26, 0.16, 0, 0.1705, 0)
+  lab.rotation.x = -Math.PI / 2
+  p.add(g)
+}
+/** Vài thanh lắp ghép vàng/đen rải trên bàn. */
+function looseParts(p: THREE.Object3D, k: Kit, x: number, z: number): void {
+  const parts: [number, number, number, number][] = [[0, 0, 0.12, 0.3], [0.07, 0.05, 0.08, -0.6], [-0.06, 0.07, 0.1, 1.2], [0.03, -0.06, 0.06, 0.9], [-0.08, -0.03, 0.05, -0.2]]
+  parts.forEach(([dx, dz, len, r], n) => {
+    const b = box(p, n === 3 ? k.black : k.partYellow, len, 0.012, 0.016, x + dx, DESK_Y + 0.006 + (n % 2) * 0.012, z + dz)
+    b.rotation.y = r
+  })
+}
+
 /** Máy NEO One: hộp vuông trắng dẹt, chữ "NEO One" mặt trước, nửa mặt trên sọc chéo. */
 function neoOne(p: THREE.Object3D, k: Kit, x: number, z: number): void {
   box(p, k.white, 0.13, 0.032, 0.13, x, DESK_Y + 0.016, z)
@@ -611,10 +674,13 @@ function buildItem(it: LabItem, k: Kit): THREE.Group {
     }
     case 'makerTable':
       desk(g, k, 2.0, 1.0, 0, 0)
-      for (const [x, z, r] of [[-0.45, -0.05, 0.1], [0.35, 0.1, -0.15]]) {
-        const tb = box(g, k.toolbox, 0.5, 0.1, 0.35, x, DESK_Y + 0.05, z)
-        tb.rotation.y = r
-      }
+      // Hộp kit lắp ghép xếp hàng trên bàn + linh kiện đang lắp dở (theo ảnh phòng Làng Maker thật).
+      kitBox(g, k, -0.7, -0.25, 0)
+      kitBox(g, k, -0.22, -0.25, 0)
+      kitBox(g, k, 0.26, -0.25, 0, true)
+      kitBox(g, k, 0.74, -0.25, 0)
+      looseParts(g, k, -0.35, 0.2)
+      looseParts(g, k, 0.4, 0.22)
       for (const [x, z] of [[-0.6, -0.68], [0.6, -0.68], [-0.6, 0.68], [0.6, 0.68], [-1.15, 0], [1.15, 0]]) stool(g, k, x, z)
       break
     case 'bins':
@@ -631,6 +697,10 @@ function buildItem(it: LabItem, k: Kit): THREE.Group {
       top.rotation.y = Math.PI / 6
       for (let n = 0; n < 4; n++) cyl(g, k.black, 0.02, DESK_Y - 0.03, Math.cos(n * 1.571 + 0.785) * 0.4, (DESK_Y - 0.03) / 2, Math.sin(n * 1.571 + 0.785) * 0.4, 6)
       for (let n = 0; n < 5; n++) stool(g, k, Math.cos((n * 2 * Math.PI) / 5) * 0.72, Math.sin((n * 2 * Math.PI) / 5) * 0.72)
+      // Mỗi bàn nhóm một bộ hộp kit: 2 hộp + linh kiện rải ra lắp.
+      kitBox(g, k, -0.12, -0.18, 0.2, Math.abs(it.x + it.z) % 2 > 1)
+      kitBox(g, k, 0.1, 0.2, -0.15)
+      looseParts(g, k, 0.3, -0.12)
       break
     }
     case 'cabinet':
@@ -790,8 +860,14 @@ export function buildLab(): THREE.Group {
     orangeLid: mat(0xff8a1f, { transparent: true, opacity: 0.75, roughness: 0.15 }),
     green: mat(0x3fbf5a, { roughness: 0.5 }),
     toolbox: mat(0x2b5a8a, { roughness: 0.5 }),
+    kitBody: mat(0x9cc9b4, { roughness: 0.6 }),
+    kitLid: mat(0x2f6f66, { roughness: 0.5 }),
+    kitPinkBody: mat(0xf3c9cf, { roughness: 0.6 }),
+    kitPinkLid: mat(0xf0b3bd, { roughness: 0.5 }),
+    kitLabel: new THREE.MeshStandardMaterial({ map: kitLabelTexture(), roughness: 0.6 }),
+    partYellow: mat(0xf5c518, { roughness: 0.5 }),
     piano: new THREE.MeshBasicMaterial({ map: pianoTexture() }),
-    pcb: mat(0xb3262b, { roughness: 0.5 }),
+    pcb: mat(0x2f4fd0, { roughness: 0.5 }), // mạch xanh dương như trạm thật
     banana: mat(0xf2d33a, { roughness: 0.6 }),
     orange: mat(0xf08a1c, { roughness: 0.6 }),
     apple: mat(0xc8262b, { roughness: 0.45 }),
