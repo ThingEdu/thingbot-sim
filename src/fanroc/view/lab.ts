@@ -24,8 +24,6 @@ export const LAB_APPS = {
 }
 type AppKey = keyof typeof LAB_APPS
 const LOGO = { thingedu: brand('thingedu.png'), makerViet: brand('maker-viet.png'), langMaker: brand('lang-maker.png') }
-/** Faddy Dế — linh vật của Làng, theo bản vẽ tay của anh Tuấn (nguồn: NGUON.md). */
-export const LAB_FADDY = app('faddy.png')
 
 export type LabKind = 'station' | 'workbench' | 'makerTable' | 'bins' | 'hexTable' | 'cabinet' | 'shelf' | 'fruitPiano' | 'filmStation'
 /** Hộp chiếm sàn của từng loại đồ, toạ độ cục bộ (m): mặt trước là +z. */
@@ -230,21 +228,22 @@ function brandBoardTexture(): THREE.CanvasTexture {
 /** TV: Faddy Dế chào — "Làng chế tác Game cùng AI" (anh Tuấn 11/12). */
 export const TV_TEXT = 'LÀNG CHẾ TÁC GAME CÙNG AI'
 function tvTexture(): THREE.CanvasTexture {
-  return canvasTexture(640, 366, [LAB_FADDY], (g, [fd]) => {
+  return canvasTexture(640, 366, [], (g) => {
     const grad = g.createLinearGradient(0, 0, 640, 366)
     grad.addColorStop(0, '#13265a')
     grad.addColorStop(1, '#3a1f6b')
     g.fillStyle = grad
     g.fillRect(0, 0, 640, 366)
     // Faddy đứng trên vòng sáng bên trái.
-    g.fillStyle = 'rgba(255,255,255,0.92)'
+    g.fillStyle = 'rgba(255,255,255,0.95)'
     g.beginPath()
-    g.ellipse(170, 190, 150, 140, 0, 0, Math.PI * 2)
+    g.ellipse(170, 190, 155, 150, 0, 0, Math.PI * 2)
     g.fill()
-    contain(g, fd, 40, 70, 260, 236)
+    drawFaddy(g, 160, 205, 0.48)
     g.fillStyle = '#ffd34d'
     g.font = `900 40px ${FONT}`
     g.textAlign = 'left'
+    g.textBaseline = 'alphabetic'
     g.fillText('FADDY DẾ', 340, 110, 280)
     g.fillStyle = '#ffffff'
     g.font = `900 38px ${FONT}`
@@ -253,6 +252,93 @@ function tvTexture(): THREE.CanvasTexture {
     g.fillStyle = '#9fd4ff'
     g.fillText('Làng Maker · ThingEdu', 340, 330, 280)
   })
+}
+
+/**
+ * Faddy Dế vẽ nét theo bản vẽ tay của anh Tuấn (de-hoa-web `public/faddy.png`, xem NGUON.md):
+ * thân nửa bầu dục xanh dương, đầu tròn xanh lá, quai xanh lá, chân mảnh bàn chân đen, râu dài.
+ * Gốc toạ độ (cx, cy) là giữa mép trên thân; s = tỉ lệ (1 ≈ thân rộng 380 px).
+ */
+export function drawFaddy(g: CanvasRenderingContext2D, cx: number, cy: number, s: number): void {
+  g.save()
+  g.translate(cx, cy)
+  g.scale(s, s)
+  g.lineCap = 'round'
+  g.lineJoin = 'round'
+  const line = (w: number, pts: [number, number][]) => {
+    g.lineWidth = w
+    g.beginPath()
+    g.moveTo(pts[0][0], pts[0][1])
+    for (const [x, y] of pts.slice(1)) g.lineTo(x, y)
+    g.stroke()
+  }
+  const foot = (x: number, y: number, rx: number) => {
+    g.beginPath()
+    g.ellipse(x, y, rx, rx * 0.38, 0, 0, Math.PI * 2)
+    g.fill()
+  }
+  g.strokeStyle = '#141414'
+  g.fillStyle = '#141414'
+  // Chân sau dài (gập lên trên thân) + râu, vẽ trước để thân che gốc.
+  line(5, [[-120, 10], [-95, -120], [-150, 120]])
+  foot(-168, 126, 38)
+  g.lineWidth = 4
+  g.beginPath()
+  g.moveTo(110, -95)
+  g.quadraticCurveTo(170, -190, 270, -230)
+  g.moveTo(130, -75)
+  g.quadraticCurveTo(190, -150, 285, -150)
+  g.stroke()
+  // Thân: nửa bầu dục xanh dương, phần dưới sẫm hơn.
+  g.fillStyle = '#2443c4'
+  g.beginPath()
+  g.moveTo(-190, 0)
+  g.lineTo(190, 0)
+  g.ellipse(0, 0, 190, 160, 0, 0, Math.PI)
+  g.fill()
+  g.fillStyle = '#1a2f96'
+  g.beginPath()
+  g.ellipse(0, 55, 165, 100, 0, 0.1, Math.PI - 0.1)
+  g.fill()
+  g.fillStyle = '#ffffff'
+  g.beginPath()
+  g.arc(130, 45, 13, 0, Math.PI * 2)
+  g.fill()
+  // Chân dưới thân.
+  g.fillStyle = '#141414'
+  line(5, [[30, 150], [40, 200]])
+  foot(50, 206, 24)
+  line(5, [[100, 135], [125, 200]])
+  foot(137, 206, 24)
+  line(5, [[155, 95], [200, 175]])
+  foot(213, 179, 24)
+  // Quai xanh lá từ đầu xuống bụng.
+  g.fillStyle = '#9ed85a'
+  g.strokeStyle = '#141414'
+  g.lineWidth = 3
+  g.beginPath()
+  g.roundRect(48, 0, 26, 150, 12)
+  g.fill()
+  g.stroke()
+  // Đầu tròn xanh lá + mắt.
+  g.beginPath()
+  g.arc(70, -40, 78, 0, Math.PI * 2)
+  g.fill()
+  g.stroke()
+  g.fillStyle = '#7fbf3f'
+  g.beginPath()
+  g.arc(70, -40, 78, 0.2, Math.PI - 0.2)
+  g.fill()
+  g.fillStyle = '#ffffff'
+  g.beginPath()
+  g.arc(98, -55, 10, 0, Math.PI * 2)
+  g.fill()
+  g.stroke()
+  g.fillStyle = '#141414'
+  g.beginPath()
+  g.arc(101, -55, 4, 0, Math.PI * 2)
+  g.fill()
+  g.restore()
 }
 
 /** Màn hình đàn hoa quả: phím đàn + nốt nhạc. */
@@ -280,18 +366,37 @@ function pianoTexture(): THREE.CanvasTexture {
   })
 }
 
-/** Mặt trước NEO One: chữ + đèn xanh. */
+/** Mặt trước NEO One (máy trắng, chữ xám — theo ảnh sản phẩm thingedges.com). */
 function neoTexture(): THREE.CanvasTexture {
-  return canvasTexture(256, 80, [], (g) => {
-    g.fillStyle = '#16181c'
-    g.fillRect(0, 0, 256, 80)
-    g.fillStyle = '#ffffff'
-    g.font = `800 34px ${FONT}`
+  return canvasTexture(256, 64, [], (g) => {
+    g.fillStyle = '#f4f5f7'
+    g.fillRect(0, 0, 256, 64)
+    g.fillStyle = '#4a4f57'
+    g.font = `900 34px ${FONT}`
     g.textBaseline = 'middle'
-    g.fillText('NEO One', 20, 42)
-    g.fillStyle = '#41e07a'
+    g.fillText('NEO', 60, 34)
+    g.font = `500 34px ${FONT}`
+    g.fillText('One', 60 + g.measureText('NEO ').width + 14, 34)
+  })
+}
+/** Mặt trên NEO One: nửa trái sọc chéo. */
+function neoTopTexture(): THREE.CanvasTexture {
+  return canvasTexture(128, 128, [], (g) => {
+    g.fillStyle = '#ffffff'
+    g.fillRect(0, 0, 128, 128)
+    g.strokeStyle = '#dfe2e7'
+    g.lineWidth = 2
+    for (let d = -128; d < 128; d += 9) {
+      g.beginPath()
+      g.moveTo(d, 0)
+      g.lineTo(d + 128, 128)
+      g.stroke()
+    }
+    g.fillStyle = '#ffffff'
     g.beginPath()
-    g.arc(226, 40, 9, 0, Math.PI * 2)
+    g.moveTo(128, 0)
+    g.lineTo(0, 128)
+    g.lineTo(128, 128)
     g.fill()
   })
 }
@@ -382,6 +487,7 @@ interface Kit {
   glass: THREE.Material
   gold: THREE.Material
   neo: THREE.Material
+  neoTop: THREE.Material
   k12: THREE.Material
   laser: THREE.Material
   orangeLid: THREE.Material
@@ -439,26 +545,39 @@ function chair(p: THREE.Object3D, k: Kit, x: number, z: number): void {
     for (const sz of [-1, 1]) cyl(p, k.grey, 0.014, sz > 0 ? 0.85 : 0.43, x + sx * 0.18, sz > 0 ? 0.425 : 0.215, z + sz * 0.18, 8)
   for (const sx of [-1, 1]) box(p, k.grey, 0.012, 0.012, 0.36, x + sx * 0.18, 0.12, z) // thanh giằng
 }
-/** Ghế đẩu gỗ chân sắt đen. */
+/** Ghế đẩu gỗ bốn chân sắt đen (chân choãi đều quanh mặt ghế) + vòng gác chân. */
 function stool(p: THREE.Object3D, k: Kit, x: number, z: number, h = 0.62): void {
   cyl(p, k.wood, 0.16, 0.03, x, h, z, 20)
-  cyl(p, k.black, 0.018, h, x, h / 2, z, 6)
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.008, 4, 16), k.black)
+  for (let n = 0; n < 4; n++) {
+    const a = Math.PI / 4 + (n * Math.PI) / 2
+    const leg = cyl(p, k.black, 0.012, h, x + Math.cos(a) * 0.115, h / 2, z + Math.sin(a) * 0.115, 6)
+    // Choãi ra ngoài: đỉnh vào trong 0,09, chân ra 0,14.
+    leg.rotation.set(Math.sin(a) * 0.08, 0, -Math.cos(a) * 0.08)
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.008, 4, 20), k.black)
   ring.rotation.x = Math.PI / 2
   ring.position.set(x, 0.22, z)
   p.add(ring)
 }
 /** Màn hình + bàn phím + NEO One trên mặt bàn, màn quay về +z. */
-function computer(p: THREE.Object3D, k: Kit, x: number, z: number, screen: THREE.Material, neo = true): void {
+function computer(p: THREE.Object3D, k: Kit, x: number, z: number, screen: THREE.Material, neoAt: [number, number] | null = [0.36, 0.04]): void {
   box(p, k.black, 0.06, 0.12, 0.05, x, DESK_Y + 0.06, z - 0.02)
   box(p, k.black, 0.56, 0.35, 0.03, x, DESK_Y + 0.28, z)
   plate(p, screen, 0.53, 0.32, x, DESK_Y + 0.28, z + 0.0155)
   box(p, k.black, 0.42, 0.015, 0.13, x, DESK_Y + 0.008, z + 0.2)
-  if (neo) {
-    box(p, k.black, 0.12, 0.035, 0.12, x + 0.36, DESK_Y + 0.018, z + 0.04)
-    plate(p, k.neo, 0.11, 0.032, x + 0.36, DESK_Y + 0.018, z + 0.1005)
-  }
+  if (neoAt) neoOne(p, k, x + neoAt[0], z + neoAt[1])
 }
+
+/** Máy NEO One: hộp vuông trắng dẹt, chữ "NEO One" mặt trước, nửa mặt trên sọc chéo. */
+function neoOne(p: THREE.Object3D, k: Kit, x: number, z: number): void {
+  box(p, k.white, 0.13, 0.032, 0.13, x, DESK_Y + 0.016, z)
+  const top = plate(p, k.neoTop, 0.128, 0.128, x, DESK_Y + 0.0325, z)
+  top.rotation.x = -Math.PI / 2
+  plate(p, k.neo, 0.12, 0.03, x, DESK_Y + 0.016, z + 0.0655)
+}
+
+/** Bàn xưởng: tâm x và bề rộng (m) của ba máy dàn ngang trên mặt bàn 1,6 m — không được chồng nhau. */
+export const WORKBENCH_X = { laser: { x: -0.52, w: 0.5 }, monitor: { x: 0.02, w: 0.56 }, printer: { x: 0.6, w: 0.38 } }
 
 function buildItem(it: LabItem, k: Kit): THREE.Group {
   const g = new THREE.Group()
@@ -472,19 +591,20 @@ function buildItem(it: LabItem, k: Kit): THREE.Group {
     case 'workbench': {
       desk(g, k, 1.6, 0.7, 0, 0)
       // Máy khắc laser: thân xám, nắp mica cam.
-      box(g, k.grey, 0.6, 0.2, 0.45, -0.45, DESK_Y + 0.1, -0.05)
-      box(g, k.orangeLid, 0.58, 0.06, 0.43, -0.45, DESK_Y + 0.23, -0.05)
-      plate(g, k.laser, 0.22, 0.055, -0.52, DESK_Y + 0.13, 0.1755)
-      computer(g, k, 0.02, -0.18, screen)
+      // Ba món xếp không chồng nhau: laser x −0,77…−0,27 | màn hình −0,26…0,30 (NEO One trước, 0,28…0,41) | máy in 0,41…0,79.
+      const { laser: L, monitor: M, printer: P } = WORKBENCH_X
+      box(g, k.grey, L.w, 0.2, 0.45, L.x, DESK_Y + 0.1, -0.05)
+      box(g, k.orangeLid, L.w - 0.02, 0.06, 0.43, L.x, DESK_Y + 0.23, -0.05)
+      plate(g, k.laser, 0.22, 0.055, L.x, DESK_Y + 0.13, 0.1755)
+      computer(g, k, M.x, -0.18, screen, [0.32, 0.2])
       // Máy in 3D kiểu cần chữ L: đế trắng, bàn in, cột, thanh ngang, đầu in, cuộn nhựa xanh trên đỉnh cột.
-      box(g, k.white, 0.38, 0.07, 0.32, 0.55, DESK_Y + 0.035, 0)
-      box(g, k.grey, 0.27, 0.01, 0.27, 0.58, DESK_Y + 0.09, 0.01)
-      box(g, k.grey, 0.05, 0.44, 0.05, 0.38, DESK_Y + 0.29, -0.1)
-      box(g, k.grey, 0.36, 0.04, 0.04, 0.55, DESK_Y + 0.33, -0.1)
-      box(g, k.green, 0.06, 0.08, 0.06, 0.6, DESK_Y + 0.29, -0.07)
-      cyl(g, k.green, 0.09, 0.06, 0.38, DESK_Y + 0.6, -0.1, 24).rotation.z = Math.PI / 2
-      // Cây máy tính dưới bàn, 2 ghế đẩu.
-      box(g, k.black, 0.2, 0.42, 0.42, -0.15, 0.21, -0.1)
+      box(g, k.white, P.w, 0.07, 0.32, P.x, DESK_Y + 0.035, 0)
+      box(g, k.grey, 0.27, 0.01, 0.27, P.x + 0.03, DESK_Y + 0.09, 0.01)
+      box(g, k.grey, 0.05, 0.44, 0.05, P.x - 0.16, DESK_Y + 0.29, -0.1)
+      box(g, k.grey, 0.32, 0.04, 0.04, P.x, DESK_Y + 0.33, -0.1)
+      box(g, k.green, 0.06, 0.08, 0.06, P.x + 0.05, DESK_Y + 0.29, -0.07)
+      cyl(g, k.green, 0.09, 0.06, P.x - 0.16, DESK_Y + 0.6, -0.1, 24).rotation.z = Math.PI / 2
+      // 2 ghế đẩu (máy tính là NEO One trên bàn, không còn cây máy dưới gầm).
       stool(g, k, 0.25, 0.55)
       stool(g, k, 0.62, 0.55)
       break
@@ -664,6 +784,7 @@ export function buildLab(): THREE.Group {
     glass: mat(0xdfe8ef, { transparent: true, opacity: 0.32, roughness: 0.1, depthWrite: false }),
     gold: mat(0xe0b03a, { roughness: 0.3, metalness: 0.8 }),
     neo: new THREE.MeshBasicMaterial({ map: neoTexture() }),
+    neoTop: new THREE.MeshStandardMaterial({ map: neoTopTexture(), roughness: 0.6 }),
     k12: new THREE.MeshStandardMaterial({ map: k12Texture(), roughness: 0.7 }),
     laser: new THREE.MeshStandardMaterial({ map: laserTexture(), roughness: 0.5 }),
     orangeLid: mat(0xff8a1f, { transparent: true, opacity: 0.75, roughness: 0.15 }),

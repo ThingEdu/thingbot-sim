@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
-import { BRAND_BOARD, LAB_APPS, LAB_FADDY, LAB_ITEMS, LAB_KEEP_OUT, LAB_ROOM, LAB_WALL_ART, TV_TEXT, labFootprint } from './lab.ts'
+import { BRAND_BOARD, LAB_APPS, LAB_ITEMS, LAB_KEEP_OUT, LAB_ROOM, LAB_WALL_ART, TV_TEXT, WORKBENCH_X, labFootprint } from './lab.ts'
 import { FIELD, WALL_T } from '../layout.ts'
 
 const overlap = (a: { x0: number; x1: number; z0: number; z1: number }, b: typeof a) =>
@@ -58,7 +58,6 @@ test('NGUON.md ghi nguồn ảnh app của Làng trong Lab', () => {
 test('anh Tuấn 11/12: có đàn hoa quả và trạm làm phim; TV chiếu Faddy Dế "Làng chế tác Game cùng AI"', () => {
   assert.equal(LAB_ITEMS.filter((i) => i.kind === 'fruitPiano').length, 1)
   assert.equal(LAB_ITEMS.filter((i) => i.kind === 'filmStation').length, 1)
-  assert.ok(existsSync(fileURLToPath(LAB_FADDY)), 'thiếu ảnh Faddy')
   assert.equal(TV_TEXT, 'LÀNG CHẾ TÁC GAME CÙNG AI')
   assert.ok(LAB_WALL_ART.some((a) => a.art === 'tv'))
 })
@@ -69,4 +68,10 @@ test('bảng logo chính: biểu tượng Làng Maker nhỏ hơn hẳn Maker Vi�
   assert.ok(lm.w * lm.h <= (mv.w * mv.h) / 10, 'Làng Maker phải nhỏ hơn Maker Việt ít nhất 10 lần diện tích')
   assert.ok(lm.y >= mv.y + mv.h, 'Làng Maker là dòng phụ dưới Maker Việt')
   assert.ok(lm.x + lm.w <= BRAND_BOARD.W && lm.y + lm.h <= BRAND_BOARD.H - 90, 'Làng Maker nằm trên dải xanh chân bảng')
+})
+
+test('anh Tuấn 12/12: bàn xưởng — máy laser, màn hình, máy in 3D không đè lên nhau và nằm trọn mặt bàn 1,6 m', () => {
+  const spans = Object.values(WORKBENCH_X).map((m) => [m.x - m.w / 2, m.x + m.w / 2]).sort((a, b) => a[0] - b[0])
+  assert.ok(spans[0][0] >= -0.8 && spans[spans.length - 1][1] <= 0.8, 'ra ngoài mép bàn')
+  for (let n = 1; n < spans.length; n++) assert.ok(spans[n][0] >= spans[n - 1][1], `máy ${n - 1} và ${n} chồng nhau`)
 })
