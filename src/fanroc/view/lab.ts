@@ -23,7 +23,7 @@ export const LAB_APPS = {
   bayNeCot: app('app-bay-ne-cot.jpg'),
 }
 type AppKey = keyof typeof LAB_APPS
-const LOGO = { thingedu: brand('thingedu.png'), makerViet: brand('maker-viet.png'), langMaker: brand('lang-maker.png') }
+const LOGO = { thingedu: brand('thingedu.png'), makerViet: brand('maker-viet.png'), langMaker: brand('lang-maker.png'), fptSchools: brand('fpt-schools.png') }
 
 export type LabKind = 'station' | 'workbench' | 'makerTable' | 'bins' | 'hexTable' | 'cabinet' | 'shelf' | 'fruitPiano' | 'filmStation'
 /** Hộp chiếm sàn của từng loại đồ, toạ độ cục bộ (m): mặt trước là +z. */
@@ -197,18 +197,29 @@ function bannerTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Bảng logo lớn sau sân: ThingEdu · Maker Việt, Làng Maker là dòng phụ nhỏ dưới Maker Việt. Biểu tượng Làng Maker
+ * Bảng logo lớn sau sân: ThingEdu · Maker Việt · FPT Schools, Làng Maker là dòng phụ nhỏ dưới Maker Việt. Biểu tượng Làng Maker
  * trùng biểu tượng Maker Việt nên chỉ in nhỏ (anh Tuấn 11/12: bảng cũ thừa một biểu tượng to, Làng Maker phải nhỏ hơn).
  */
-export const BRAND_BOARD = { W: 1200, H: 425, makerViet: { x: 620, y: 30, w: 300, h: 230 }, langMaker: { x: 680, y: 262, w: 40, h: 40 } }
+export const BRAND_BOARD = {
+  W: 1200,
+  H: 425,
+  thingedu: { x: 40, y: 75, w: 400, h: 200 },
+  makerViet: { x: 480, y: 30, w: 300, h: 230 },
+  langMaker: { x: 540, y: 262, w: 40, h: 40 },
+  // FPT Schools bên phải Maker Việt, trên dải chữ FANROC (anh Tuấn 16/12).
+  fptSchools: { x: 820, y: 40, w: 350, h: 250 },
+}
 function brandBoardTexture(): THREE.CanvasTexture {
   const { W, H } = BRAND_BOARD
-  return canvasTexture(W, H, [LOGO.thingedu, LOGO.makerViet, LOGO.langMaker], (g, [te, mv, lm]) => {
+  return canvasTexture(W, H, [LOGO.thingedu, LOGO.makerViet, LOGO.langMaker, LOGO.fptSchools], (g, [te, mv, lm, fs]) => {
     g.fillStyle = '#ffffff'
     g.fillRect(0, 0, W, H)
-    contain(g, te, 60, 75, 480, 200)
+    const t = BRAND_BOARD.thingedu
+    contain(g, te, t.x, t.y, t.w, t.h)
     const m = BRAND_BOARD.makerViet
     contain(g, mv, m.x, m.y, m.w, m.h)
+    const f = BRAND_BOARD.fptSchools
+    contain(g, fs, f.x, f.y, f.w, f.h)
     const l = BRAND_BOARD.langMaker
     contain(g, lm, l.x, l.y, l.w, l.h)
     g.fillStyle = '#2b8a3e'

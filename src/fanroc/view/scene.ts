@@ -384,21 +384,24 @@ function box3(sx: number, sy: number, sz: number, m: THREE.Material, x: number, 
   return o
 }
 
-// ---------- Bảng logo Maker Việt / Làng Maker dán mặt trong rào (anh Tuấn 21/11), chỉ là hình, không có va chạm ----------
+// ---------- Bảng logo Maker Việt / FPT Schools (16/12) / Làng Maker dán mặt trong rào (anh Tuấn 21/11), chỉ là hình, không có va chạm ----------
 const SIGN = { w: 0.264, h: 0.22, gap: 0.0015 }
 const SIGN_LOGOS = {
   makerViet: new URL('../assets/brand/maker-viet.png', import.meta.url).href,
   langMaker: new URL('../assets/brand/lang-maker.png', import.meta.url).href,
+  fptSchools: new URL('../assets/brand/fpt-schools.png', import.meta.url).href,
 }
 /** Nơi dán: rào xa hai góc Khu Chữa Cháy (camera toàn sân nhìn thẳng), mỗi rào cạnh một bảng phía Khu Tiếp Tế. */
 const SIGNS: { logo: keyof typeof SIGN_LOGOS; x: number; z: number; yaw: number }[] = [
   { logo: 'makerViet', x: -0.9, z: -FIELD / 2 + SIGN.gap, yaw: 0 },
+  { logo: 'fptSchools', x: -0.6, z: -FIELD / 2 + SIGN.gap, yaw: 0 },
   { logo: 'langMaker', x: 0.9, z: -FIELD / 2 + SIGN.gap, yaw: 0 },
   { logo: 'makerViet', x: -FIELD / 2 + SIGN.gap, z: 0.4, yaw: Math.PI / 2 },
+  { logo: 'fptSchools', x: -FIELD / 2 + SIGN.gap, z: 0.7, yaw: Math.PI / 2 },
   { logo: 'langMaker', x: FIELD / 2 - SIGN.gap, z: 0.4, yaw: -Math.PI / 2 },
 ]
 
-/** Nền trắng; Maker Việt = ảnh logo (biểu tượng trên, chữ dưới); Làng Maker = biểu tượng + chữ LÀNG MAKER cùng bố cục. */
+/** Nền trắng; Maker Việt, FPT Schools = ảnh logo (biểu tượng trên, chữ dưới); Làng Maker = biểu tượng + chữ LÀNG MAKER cùng bố cục. */
 function signTexture(logo: keyof typeof SIGN_LOGOS): THREE.CanvasTexture {
   const W = 600
   const H = 500
@@ -413,7 +416,7 @@ function signTexture(logo: keyof typeof SIGN_LOGOS): THREE.CanvasTexture {
   t.anisotropy = 8
   const img = new Image()
   img.onload = () => {
-    if (logo === 'makerViet') {
+    if (logo !== 'langMaker') {
       const s = Math.min((W - 40) / img.width, (H - 40) / img.height)
       g.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 2, img.width * s, img.height * s)
     } else {
