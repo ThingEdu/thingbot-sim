@@ -1,0 +1,240 @@
+#!/usr/bin/env node
+// Cổng đăng nhập cho bản web TiFa (tifa.thing.io.vn, anh Tuấn 19/12/2026): chỉ tài khoản Thing Notebook loại MENTOR
+// (mỗi đội một tài khoản) hoặc admin mới vào được; tài khoản học sinh bị chặn. Đăng nhập giống Treviet (UrSim-rev
+// server/cuMentor.ts): gọi Notebook /api/auth/login rồi /api/auth/me một lần, KHÔNG giữ mật khẩu, tự cấp cookie
+// ký HMAC 14 ngày. Sau đó phục vụ bản tĩnh dist-game (thư mục ROOT). Không phụ thuộc gói ngoài (Node ≥ 22).
+//
+// Biến môi trường: ROOT (thư mục dist-game), PORT (8795), BIND (127.0.0.1), TIFA_SECRET (bắt buộc, ≥ 32 ký tự),
+//   NOTEBOOK_URL (https://notebook.thing.ai.vn), LOGIN_LOG (tệp jsonl ghi ai vào lúc nào; rỗng = không ghi).
+import http from 'node:http'
+import crypto from 'node:crypto'
+import { readFile, stat, appendFile } from 'node:fs/promises'
+import { extname, join, normalize, resolve, sep } from 'node:path'
+
+export const ALLOWED_KINDS = ['mentor', 'admin']
+const TTL_MS = 14 * 24 * 3600 * 1000
+const COOKIE = 'tifa_s'
+const LOGINS_PER_MINUTE = 10
+const NOTEBOOK_TIMEOUT_MS = 15_000
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
+  '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff',
+  '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.wav': 'audio/wav', '.mp4': 'video/mp4', '.webm': 'video/webm',
+  '.glb': 'model/gltf-binary', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8',
+}
+
+export function makeGate({ root, secret, notebookUrl = 'https://notebook.thing.ai.vn', loginLog = '', fetchImpl = fetch, now = () => Date.now() }) {
+  if (!secret || secret.length < 32) throw new Error('TIFA_SECRET phải dài ít nhất 32 ký tự')
+  const ROOT = resolve(root)
+  const nb = notebookUrl.replace(/\/$/, '')
+  const sign = (p) => crypto.createHmac('sha256', secret).update(p).digest('base64url')
+  const tries = new Map()
+
+  function token(user) {
+    const p = Buffer.from(JSON.stringify({ k: user.kind, u: user.username, e: now() + TTL_MS })).toString('base64url')
+    return `${p}.${sign(p)}`
+  }
+  function verify(t) {
+    const [p, s] = (t ?? '').split('.')
+    if (!p || !s) return null
+    const want = Buffer.from(sign(p))
+    const got = Buffer.from(s)
+    if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null
+    try {
+      const { k, u, e } = JSON.parse(Buffer.from(p, 'base64url').toString())
+      return ALLOWED_KINDS.includes(k) && typeof u === 'string' && typeof e === 'number' && e > now() ? { kind: k, username: u } : null
+    } catch {
+      return null
+    }
+  }
+  const cookieOf = (req) => {
+    const m = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(req.headers.cookie ?? '')
+    return m ? m[1] : null
+  }
+  const ipOf = (req) => String(req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress ?? '')
+  function allow(ip) {
+    const t = now()
+    const list = (tries.get(ip) ?? []).filter((x) => t - x < 60_000)
+    if (list.length >= LOGINS_PER_MINUTE) return false
+    list.push(t)
+    tries.set(ip, list)
+    return true
+  }
+  const json = (res, code, body, headers = {}) => {
+    res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers })
+    res.end(JSON.stringify(body))
+  }
+
+  /** Hỏi Notebook: trả { user } (đúng tài khoản, kind bất kỳ) hoặc { code, error }. */
+  async function notebookLogin(username, password) {
+    const adult = username.includes('@')
+    const r = await fetchImpl(`${nb}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(adult ? { mode: 'adult', email: username, username, password } : { mode: 'student', login: username, username, password }),
+      signal: AbortSignal.timeout(NOTEBOOK_TIMEOUT_MS),
+    })
+    if (r.status === 400 || r.status === 401) return { code: 401, error: adult ? 'Sai email hoặc mật khẩu Thing Notebook.' : 'Sai tên đăng nhập hoặc mật khẩu Thing Notebook. Mentor đăng nhập bằng email.' }
+    if (r.status === 403 || r.status === 429) {
+      const said = await r.json().catch(() => ({}))
+      return { code: r.status, error: said.error || 'Thing Notebook không cho đăng nhập lúc này.' }
+    }
+    if (!r.ok) return { code: 503, error: 'Thing Notebook đang bảo trì, thử lại sau ít phút nhé.' }
+    const cookies = r.headers.getSetCookie().map((c) => /^(tn_session|tn_access|tn_refresh)=([^;]+)/.exec(c)).filter((m) => m && m[2] !== '')
+    if (!cookies.length) {
+      const said = await r.json().catch(() => ({}))
+      if (said.status === 'password_change_required') return { code: 403, error: 'Thing Notebook yêu cầu đổi mật khẩu: vào notebook.thing.ai.vn đăng nhập, đổi mật khẩu rồi quay lại.' }
+      return { code: 503, error: 'Thing Notebook trả lời lạ, thử lại sau nhé.' }
+    }
+    const me = await fetchImpl(`${nb}/api/auth/me`, { headers: { cookie: cookies.map((m) => `${m[1]}=${m[2]}`).join('; ') }, signal: AbortSignal.timeout(NOTEBOOK_TIMEOUT_MS) })
+    const who = await me.json()
+    if (typeof who?.kind !== 'string') return { code: 401, error: 'Sai tên đăng nhập hoặc mật khẩu Thing Notebook.' }
+    return { user: { kind: who.kind, username: String(who.username || username).toLowerCase() } }
+  }
+
+  async function login(req, res) {
+    if (req.method !== 'POST') return json(res, 405, { error: 'method not allowed' })
+    if (!allow(ipOf(req))) return json(res, 429, { error: 'Thử quá nhiều lần, chờ một phút rồi thử lại.' })
+    let body
+    try {
+      body = JSON.parse(await readBody(req, 4096))
+    } catch {
+      return json(res, 400, { error: 'Nhập tài khoản và mật khẩu Thing Notebook.' })
+    }
+    const username = typeof body?.username === 'string' ? body.username.trim().toLowerCase() : ''
+    const password = typeof body?.password === 'string' ? body.password : ''
+    if (username.length < 2 || username.length > 254 || !password || password.length > 200) return json(res, 400, { error: 'Nhập tài khoản và mật khẩu Thing Notebook.' })
+    let got
+    try {
+      got = await notebookLogin(username, password)
+    } catch {
+      return json(res, 503, { error: 'Không kết nối được Thing Notebook, thử lại sau nhé.' })
+    }
+    if (!got.user) return json(res, got.code, { error: got.error })
+    if (!ALLOWED_KINDS.includes(got.user.kind)) {
+      return json(res, 403, { error: 'TiFa web chỉ dành cho tài khoản mentor của đội (mỗi đội một tài khoản). Tài khoản học sinh chưa vào được — nhờ mentor của đội đăng nhập.' })
+    }
+    if (loginLog) appendFile(loginLog, JSON.stringify({ t: new Date(now()).toISOString(), u: got.user.username, k: got.user.kind, ip: ipOf(req) }) + '\n').catch(() => {})
+    const secure = req.headers['x-forwarded-proto'] === 'https' || !!req.headers['cf-connecting-ip'] ? '; Secure' : ''
+    json(res, 200, { ok: true, ...got.user }, { 'set-cookie': `${COOKIE}=${token(got.user)}; Path=/; Max-Age=${TTL_MS / 1000}; HttpOnly; SameSite=Lax${secure}` })
+  }
+
+  async function serveStatic(req, res, path) {
+    const rel = normalize(decodeURIComponent(path)).replace(/^([/\\])+/, '')
+    let file = resolve(ROOT, rel || 'index.html')
+    if (file !== ROOT && !file.startsWith(ROOT + sep)) return text(res, 403, 'Không được phép')
+    try {
+      if ((await stat(file)).isDirectory()) file = join(file, 'index.html')
+      const data = await readFile(file)
+      const ext = extname(file).toLowerCase()
+      res.writeHead(200, {
+        'content-type': MIME[ext] ?? 'application/octet-stream',
+        // Tệp trong assets/ mang mã băm ⇒ lưu lâu; trang html luôn hỏi lại (để đổi bản là thấy ngay).
+        'cache-control': rel.startsWith('assets/') ? 'private, max-age=604800, immutable' : 'no-cache',
+      })
+      res.end(req.method === 'HEAD' ? undefined : data)
+    } catch {
+      text(res, 404, 'Không tìm thấy')
+    }
+  }
+
+  return {
+    token,
+    verify,
+    async handle(req, res) {
+      const url = new URL(req.url ?? '/', 'http://x')
+      const p = url.pathname
+      if (p === '/health') return text(res, 200, 'ok')
+      if (p === '/api/dang-nhap') return login(req, res)
+      if (p === '/dang-xuat') {
+        res.writeHead(302, { location: '/dang-nhap', 'set-cookie': `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax` })
+        return res.end()
+      }
+      if (p === '/api/toi') {
+        const u = verify(cookieOf(req))
+        return json(res, u ? 200 : 401, u ?? { error: 'chưa đăng nhập' })
+      }
+      if (p === '/dang-nhap') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+        return res.end(LOGIN_PAGE)
+      }
+      if (req.method !== 'GET' && req.method !== 'HEAD') return text(res, 405, 'method not allowed')
+      if (!verify(cookieOf(req))) {
+        const isPage = p === '/' || p.endsWith('.html')
+        if (!isPage) return text(res, 401, 'Cần đăng nhập')
+        res.writeHead(302, { location: `/dang-nhap?tiep=${encodeURIComponent(p + url.search)}`, 'cache-control': 'no-store' })
+        return res.end()
+      }
+      return serveStatic(req, res, p)
+    },
+  }
+}
+
+function text(res, code, s) {
+  res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' })
+  res.end(s)
+}
+
+function readBody(req, max) {
+  return new Promise((ok, fail) => {
+    let n = 0
+    const parts = []
+    req.on('data', (c) => {
+      n += c.length
+      if (n > max) {
+        fail(new Error('too big'))
+        req.destroy()
+      } else parts.push(c)
+    })
+    req.on('end', () => ok(Buffer.concat(parts).toString()))
+    req.on('error', fail)
+  })
+}
+
+const LOGIN_PAGE = `<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Đăng nhập · TiFa — ThingBot FanRoc Challenge</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(circle at 30% 20%,#1d3a7a,#0b1530 70%);color:#fff}
+.card{width:min(420px,92vw);background:#fff;color:#1b2333;border-radius:18px;padding:28px 28px 22px;box-shadow:0 20px 60px #0008}
+h1{margin:0 0 4px;font-size:24px;font-weight:900;letter-spacing:.5px}h1 b{color:#ff7a1a}
+p.sub{margin:0 0 18px;color:#5a6478;font-size:14px;line-height:1.45}
+label{display:block;font-size:13px;font-weight:700;margin:12px 0 6px;color:#38425a}
+input{width:100%;padding:11px 12px;border:1.5px solid #cfd5e2;border-radius:10px;font-size:16px}input:focus{outline:none;border-color:#2f6fe0}
+button{margin-top:18px;width:100%;padding:12px;border:0;border-radius:10px;background:#ff7a1a;color:#fff;font-size:16px;font-weight:800;cursor:pointer}button:disabled{opacity:.6}
+.err{min-height:20px;margin-top:12px;color:#c62828;font-size:14px;line-height:1.4}
+.foot{margin-top:14px;font-size:12px;color:#7a8396;text-align:center}.foot a{color:#2f6fe0}
+</style></head><body>
+<form class="card" id="f">
+<h1>THINGBOT <b>FANROC</b> CHALLENGE</h1>
+<p class="sub">Đăng nhập bằng <b>tài khoản mentor của đội</b> trên Thing Notebook (mỗi đội một tài khoản). Mentor đăng nhập bằng email.</p>
+<label for="u">Email / tên đăng nhập Thing Notebook</label><input id="u" autocomplete="username" required>
+<label for="p">Mật khẩu</label><input id="p" type="password" autocomplete="current-password" required>
+<button id="b">Vào TiFa</button>
+<div class="err" id="e" role="alert"></div>
+<div class="foot">Chưa có tài khoản đội? Liên hệ Ban tổ chức FanRoc · <a href="https://notebook.thing.ai.vn" target="_blank" rel="noopener">notebook.thing.ai.vn</a></div>
+</form>
+<script>
+const f=document.getElementById('f'),b=document.getElementById('b'),e=document.getElementById('e')
+f.addEventListener('submit',async(ev)=>{ev.preventDefault();b.disabled=true;e.textContent='';b.textContent='Đang kiểm tra…'
+try{const r=await fetch('/api/dang-nhap',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:document.getElementById('u').value,password:document.getElementById('p').value})})
+const d=await r.json().catch(()=>({}))
+if(r.ok){const t=new URLSearchParams(location.search).get('tiep');location.replace(t&&t.startsWith('/')&&!t.startsWith('//')?t:'/');return}
+e.textContent=d.error||'Không đăng nhập được, thử lại nhé.'}catch{e.textContent='Mất kết nối, thử lại nhé.'}
+b.disabled=false;b.textContent='Vào TiFa'})
+</script></body></html>`
+
+// Chạy trực tiếp: node server.mjs
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const gate = makeGate({
+    root: process.env.ROOT ?? '.',
+    secret: process.env.TIFA_SECRET ?? '',
+    notebookUrl: process.env.NOTEBOOK_URL || undefined,
+    loginLog: process.env.LOGIN_LOG ?? '',
+  })
+  const port = Number(process.env.PORT ?? 8795)
+  const bind = process.env.BIND ?? '127.0.0.1'
+  http.createServer((req, res) => gate.handle(req, res).catch(() => { if (!res.headersSent) text(res, 500, 'Lỗi máy chủ') })).listen(port, bind, () => console.log(`tifa-gate ${bind}:${port} → ${resolve(process.env.ROOT ?? '.')}`))
+}
