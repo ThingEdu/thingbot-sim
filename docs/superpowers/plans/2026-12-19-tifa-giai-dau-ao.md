@@ -17,10 +17,12 @@
 - **Chỉ tài khoản Host của bảng** được đẩy lịch và kết quả của bảng đó (admin cũng KHÔNG được sửa điểm).
 - **Chỉ kết quả trọng tài đã xác nhận** mới được gửi. Gửi lại cùng trận = thi lại: kết quả mới thay cũ, `lanThi` tăng, giữ lịch sử.
 - Không đổi luật chơi / cách chấm: điểm đội lấy từ `m.result()` + `penaltyPoints` như `finishTourMatch` (`src/fanroc/main.ts:1287`); xếp hạng bằng `rankCore` (`src/fanroc/tournament.ts`).
-- Lịch: `makeSchedule` (`src/fanroc/btc/schedule.ts`) với `fields: 1`; bảng cần **8–120 đội**, mỗi đội **3–10 trận** (giới hạn sẵn có của hàm).
+- Lịch: `makeSchedule` (`src/fanroc/btc/schedule.ts`) với `fields: 1`; mỗi đội **3–10 trận**. Quy mô (anh Tuấn chốt 19/12): **mỗi bảng 8–30 đội**, **một giải = một khu vực ≤ 100 đội** (chuẩn 50–100; dưới 50 chỉ nhắc ở khung tạo giải, không chặn).
 - Chữ hiển thị tiếng Việt; tên sân do Ban tổ chức đặt (vd "Sân Tạ Quang Bửu").
 - Địa chỉ máy chủ trong app: `https://tifa.thing.io.vn`; CSP Tauri `connect-src` phải có địa chỉ này.
-- Trang xem giải **công khai không cần đăng nhập** (quyết định của em: phụ huynh, trường xem trực tiếp) — vì vậy **không lộ email/tài khoản** (host, mentor, người tạo) ra API công khai. `/assets/*` mở công khai (mã game vốn AGPL công khai trên GitHub); trang game `/`, `*.html` khác vẫn cần đăng nhập.
+- **Xem giải cũng phải đăng nhập Thing Notebook** (anh Tuấn chốt 19/12): không có đường công khai nào; `/giai/*`, `/assets/*`, mọi `/api/giai*` đi sau cổng như trang game. Người xem vẫn không thấy email Host/mentor/người tạo (`congKhai` = bản cho người xem).
+- **Chống quá tải SSE:** một phiên một kết nối (kết nối mới đóng kết nối cũ cùng `sid`), tối đa 500 kết nối toàn máy chủ (quá ⇒ 503, trang hỏi lại sau 30 s).
+- **Máy trạm** (máy đội) = TiFa desktop, chỉ nối LAN vào máy Host, không đăng nhập; **chỉ máy Host** đăng nhập (Bearer) và nói chuyện với máy chủ.
 
 ## Review Focus
 
@@ -28,7 +30,8 @@
 2. **Host đẩy kết quả cho trận không thuộc bảng mình / đội lạ / số điểm vô lý** (âm, NaN, hệ số ngoài 100–300) → 4xx, không ghi → test Task 1.
 3. **Hai cửa sổ xem cùng lúc + Host ghi liên tục** — trang xem phải nhận cập nhật (SSE) và không vỡ khi kết nối SSE rớt (tự nối lại) → test Task 3 (SSE nhận sự kiện sau ghi).
 4. **Đổi lịch sau khi đã có kết quả** (thêm đội muộn) — trận đã có kết quả không được đổi/xoá → test Task 1.
-5. **Lộ email Host trên trang công khai** → test Task 3 (`GET /api/giai/:id` không chứa '@').
+5. **Lộ email Host cho người xem** → test Task 3 (`GET /api/giai/:id` của mentor thường không chứa '@').
+6. **Quá tải trang xem** (nhiều tab, nhiều máy) → test Task 3 (cùng phiên mở 2 SSE ⇒ cái đầu bị đóng; vượt trần ⇒ 503).
 
 ---
 
@@ -38,7 +41,7 @@
 |-----|-------------|
 | `scripts/tifa-web/giai.mjs` (mới) | Mô hình giải thuần: tạo, đặt lịch, ghi kết quả, bản công khai, lỗi có mã HTTP |
 | `scripts/tifa-web/kho.mjs` (mới) | Đọc/ghi giải ra tệp JSON nguyên tử + sao lưu + nhật ký |
-| `scripts/tifa-web/server.mjs` (sửa) | Bearer token, CORS app, API giải, SSE, đường công khai `/giai/:id`, `/assets/*` |
+| `scripts/tifa-web/server.mjs` (sửa) | Bearer token, CORS app, API giải (sau đăng nhập), SSE có trần, phục vụ `/giai/:id` |
 | `src/fanroc/rng.ts` (mới) | `mulberry32` tách khỏi `world.ts` để trang xem không kéo Rapier |
 | `src/fanroc/giai/types.ts` (mới) | Kiểu TS của giải (khớp `giai.mjs`) |
 | `src/fanroc/giai/xep-hang.ts` (mới) | Kết quả bảng → `Played[]` → `rankCore` |
@@ -69,7 +72,7 @@
   - Mọi hàm thuần: trả bản sao mới, không sửa đầu vào.
 
 - [ ] **Step 1: Viết test thất bại** — các test (tên + khẳng định chính):
-  - `taoGiai: 2 bảng, đội đánh số chung, host chữ thường` — `g.bang[1].doi[0].id === 'd9'` khi bảng 1 có 8 đội; `host` `'Ban@X.vn'` → `'ban@x.vn'`; tên giải rỗng → `LoiGiai` http 400; bảng không có host → 400.
+  - `taoGiai: 2 bảng, đội đánh số chung, host chữ thường` — `g.bang[1].doi[0].id === 'd9'` khi bảng 1 có 8 đội; `host` `'Ban@X.vn'` → `'ban@x.vn'`; tên giải rỗng → `LoiGiai` http 400; bảng không có host → 400; bảng 7 đội hoặc 31 đội → 400; giải tổng 101 đội → 400; 30 đội/bảng, tổng 100 → được.
   - `datLich: chỉ host của bảng` — user khác → `LoiGiai` 403; host → lưu `tranDau`.
   - `datLich: đội phải thuộc bảng, 4 đội khác nhau` — đội `d99` → 400; trùng đội trong trận → 400.
   - `datLich: không đổi/xoá trận đã có kết quả` — có kết quả `t1`, lịch mới thiếu `t1` hoặc đổi đội của `t1` → 409.
@@ -82,7 +85,7 @@
 - [ ] **Step 2: Chạy, thấy thất bại**
   Run: `node --test scripts/tifa-web/giai.test.mjs` — Expected: FAIL (module không có).
 
-- [ ] **Step 3: Viết `giai.mjs`** theo Interfaces. Giới hạn: tên ≤ 120 ký tự, ≤ 16 bảng, ≤ 120 đội/bảng, ≤ 400 trận/bảng; `trangThai` chuyển `'dang-thi'` ở kết quả đầu tiên.
+- [ ] **Step 3: Viết `giai.mjs`** theo Interfaces. Giới hạn: tên ≤ 120 ký tự, ≤ 12 bảng, **8–30 đội/bảng**, **≤ 100 đội/giải**, ≤ 400 trận/bảng; `trangThai` chuyển `'dang-thi'` ở kết quả đầu tiên.
 
 - [ ] **Step 4: Chạy, thấy qua** — `node --test scripts/tifa-web/giai.test.mjs` — Expected: PASS hết.
 
@@ -108,7 +111,7 @@
 - [ ] **Step 4:** chạy lại — PASS.
 - [ ] **Step 5: Commit** — `tifa-web: kho tệp giải đấu (ghi nguyên tử, sao lưu 20 bản, nhật ký)`
 
-### Task 3: API giải + Bearer + SSE + đường công khai (`server.mjs`)
+### Task 3: API giải + Bearer + SSE có trần (`server.mjs`)
 
 **Files:**
 - Modify: `scripts/tifa-web/server.mjs`
@@ -120,25 +123,25 @@
   - `POST /api/dang-nhap` → thân thêm `token` (cùng giá trị cookie).
   - Xác thực: cookie `tifa_s` **hoặc** `Authorization: Bearer <token>`; cùng `check()` (một tài khoản một máy giữ nguyên).
   - CORS chỉ cho `Origin` ∈ {`tauri://localhost`, `http://tauri.localhost`, `https://tauri.localhost`}: trả `access-control-allow-origin` đúng origin, `allow-headers: authorization, content-type`, `allow-methods: GET, POST, PUT, OPTIONS`; `OPTIONS` → 204.
-  - Công khai: `GET /api/giai` (danh sách), `GET /api/giai/:id` (`congKhai`), `GET /api/giai/:id/su-kien` (SSE: gửi `event: doi` `data: {"capNhat":<luc>}` mỗi lần ghi giải đó; `: ping` 25 s/lần), `GET /giai/:id` → nội dung `ROOT/giai.html`, `GET /assets/*` không cần đăng nhập.
-  - Cần đăng nhập: `GET /api/giai/:id/cua-toi` → `{ giai: congKhai(g), bangHost: string[] }` (id các bảng mà user là host). `POST /api/giai` (**admin**) → tạo, trả `{ id }`. `PUT /api/giai/:id/bang/:bangId/lich` (thân `{ tranDau }`). `PUT /api/giai/:id/bang/:bangId/ket-qua/:tranId` (thân `KetQua` đầu vào của Task 1).
+  - **Tất cả cần đăng nhập** (cookie hoặc Bearer): `GET /api/giai` (danh sách), `GET /api/giai/:id` (`congKhai`), `GET /api/giai/:id/su-kien` (SSE: gửi `event: doi` `data: {"capNhat":<luc>}` mỗi lần ghi giải đó; `: ping` 25 s/lần; một kết nối mỗi `sid`, trần `SSE_MAX` mặc định 500 ⇒ 503 `{ error, thuLaiSau: 30 }`), `GET /giai/:id` → nội dung `ROOT/giai.html` (chưa đăng nhập ⇒ 302 `/dang-nhap?tiep=/giai/<id>` như trang game).
+  - `GET /api/giai/:id/cua-toi` → `{ giai: congKhai(g), bangHost: string[] }` (id các bảng mà user là host). `POST /api/giai` (**admin**) → tạo, trả `{ id }`. `PUT /api/giai/:id/bang/:bangId/lich` (thân `{ tranDau }`). `PUT /api/giai/:id/bang/:bangId/ket-qua/:tranId` (thân `KetQua` đầu vào của Task 1).
   - Lỗi: `LoiGiai` → mã http của nó + `{ error }`; thân > 256 KB → 413.
   - `makeGate` nhận thêm `giaiDir` (biến môi trường `GIAI_DIR`; rỗng = tắt API giải, trả 404).
 
 - [ ] **Step 1: Test thất bại** (`api-giai.test.mjs`, Notebook giả như `server.test.mjs` thêm tài khoản `host1@lang.vn` mentor, `boss@lang.vn` admin):
   - `admin tạo giải; mentor tạo → 403; chưa đăng nhập → 401`.
   - `host đặt lịch + gửi kết quả bằng Bearer (không cookie)`; `host bảng khác → 403`.
-  - `GET /api/giai/:id công khai không đăng nhập, không chứa "@"`.
-  - `/giai/:id trả giai.html không cần đăng nhập; / vẫn 302`; `/assets/a.js 200 không đăng nhập`.
+  - `chưa đăng nhập: GET /api/giai, /api/giai/:id, /su-kien → 401; /giai/:id → 302 /dang-nhap?tiep=%2Fgiai%2F<id>`.
+  - `mentor thường GET /api/giai/:id → 200, không chứa "@"`.
+  - `SSE: cùng phiên mở kết nối thứ 2 ⇒ kết nối 1 bị đóng; SSE_MAX=2, phiên thứ 3 ⇒ 503`.
   - `CORS: OPTIONS từ tauri://localhost → 204 kèm allow-origin; origin lạ → không có allow-origin`.
   - `SSE: mở /su-kien, host gửi kết quả ⇒ nhận "event: doi" trong 2 s`.
   - `Bearer cũ bị đẩy ra khi tài khoản đăng nhập máy khác → 401`.
-  - Sửa test cũ `chưa đăng nhập: … tệp khác bị 401` thành dùng tệp không trong `assets/` (vd `/trong-tai.html` → 302).
 - [ ] **Step 2:** `node --test scripts/tifa-web/` — các test mới FAIL.
 - [ ] **Step 3:** Sửa `server.mjs`: tách hàm `auth(req)` (cookie hoặc Bearer); bộ định tuyến `/api/giai…`; `Map<id, Set<res>>` cho SSE, phát sau mỗi `kho.ghi`; đọc biến `GIAI_DIR`.
 - [ ] **Step 4:** `node --test scripts/tifa-web/` — PASS tất cả (cũ + mới).
-- [ ] **Step 5: Phá thử** — bỏ `congKhai` ở `GET /api/giai/:id` ⇒ test "không chứa @" đỏ; trả lại.
-- [ ] **Step 6: Commit** — `tifa-web: API giải đấu ảo (Host đẩy lịch/kết quả bằng Bearer), xem công khai + SSE`
+- [ ] **Step 5: Phá thử** — bỏ `congKhai` ở `GET /api/giai/:id` ⇒ test "không chứa @" đỏ; bỏ kiểm tra đăng nhập ở `/api/giai/:id` ⇒ test 401 đỏ; trả lại.
+- [ ] **Step 6: Commit** — `tifa-web: API giải đấu ảo (Host đẩy lịch/kết quả bằng Bearer), xem sau đăng nhập + SSE có trần`
 
 ### Task 4: Trang xem trực tiếp + tạo giải cho admin (`giai.html`)
 
@@ -147,7 +150,7 @@
 - Modify: `src/fanroc/world.ts` (`export { mulberry32 } from './rng.ts'`, bỏ định nghĩa cũ), `src/fanroc/tournament.ts` + `src/fanroc/btc/schedule.ts` (import `mulberry32` từ `./rng.ts` / `../rng.ts`), `vite.game.config.ts` (thêm `giai: resolve(__dirname, 'giai.html')`)
 
 **Interfaces:**
-- Consumes: API công khai Task 3; `rankCore`, `Played`, `Standing` (`src/fanroc/tournament.ts`).
+- Consumes: API Task 3 (trang chạy sau cổng, cookie gửi kèm); `rankCore`, `Played`, `Standing` (`src/fanroc/tournament.ts`).
 - Produces:
   - `types.ts`: `GiaiCongKhai`, `BangCongKhai`, `TranDau`, `KetQuaDau` khớp `congKhai()` của Task 1.
   - `xep-hang.ts`: `playedCuaBang(b: BangCongKhai): (Played | null)[]` (theo thứ tự `tranDau`, null = chưa có kết quả); `xepHangBang(b: BangCongKhai, seed = 1): Standing[]` = `rankCore(seed, b.doi.map(d => d.id), playedCuaBang(b), còn trận chưa có kết quả)`.
@@ -159,7 +162,7 @@
 - [ ] **Step 5:** Viết `giai.html` + `page.ts`:
   - `/giai/` (không id): danh sách giải.
   - `/giai/<id>`: tên giải, vùng, ngày; tab mỗi bảng (tên sân); trong bảng: Xếp hạng (Hạng · Đội · Trường · Tổng · Hệ số · Cao nhất · Phạt; "tạm tính" khi provisional), Lịch theo lượt (Đỏ 2 đội vs Xanh 2 đội, điểm từng đội, "thi lại lần n" khi `lanThi > 1`, "chưa thi"); tự làm mới khi SSE báo, nối lại SSE sau 3 s nếu rớt; dòng "cập nhật hh:mm:ss".
-  - Khung **Tạo giải** chỉ hiện khi `GET /api/toi` trả `kind: 'admin'`: tên, vùng, ngày; thêm bảng: tên sân, tài khoản Host, ô nhập đội mỗi dòng `Tên đội; Trường; Tỉnh` → `POST /api/giai` → chuyển tới `/giai/<id>`.
+  - Khung **Tạo giải** chỉ hiện khi `GET /api/toi` trả `kind: 'admin'`: tên, vùng, ngày; thêm bảng: tên sân, tài khoản Host, ô nhập đội mỗi dòng `Tên đội; Trường; Tỉnh` ; đếm đội từng bảng (đỏ khi ngoài 8–30) và tổng giải (đỏ khi > 100, nhắc vàng khi < 50) → `POST /api/giai` → chuyển tới `/giai/<id>`.
   - Logo: dải `brandStrip` (ThingEdu · Maker Việt) + FPT Schools.
 - [ ] **Step 6:** `npm run build:game` — có `dist-game/giai.html`; `npx tsc --noEmit -p .` sạch.
 - [ ] **Step 7: Commit** — `fanroc: trang xem giải đấu ảo trực tiếp + tạo giải cho admin`
@@ -202,7 +205,7 @@
 **Files:**
 - Create: `scripts/tifa-web/e2e-giai.mjs`
 
-- [ ] **Step 1:** Kịch bản: dựng Notebook giả (cổng ngẫu nhiên, tài khoản `boss@lang.vn` admin, `host1@lang.vn` mentor), `server.mjs` (`ROOT=dist-game`, `GIAI_DIR` tạm, `NOTEBOOK_URL` = giả), hub `fanroc-lan-hub` (như `scripts/fanroc-e2e.mjs:2133`); Playwright: admin tạo giải 1 bảng 8 đội Host `host1` → trang Host (bản web, `?lanhub=`) đăng nhập, xếp lịch, thi trận 1 với trang khách `?lanhub=` (tua giờ bằng `__fanroc.lan.setTime`), **Thi lại** một lần, rồi **Xác nhận** → trang `/giai/<id>` (không đăng nhập) thấy điểm trận 1 "thi lại lần 2" trong 3 s, không có '@'.
+- [ ] **Step 1:** Kịch bản: dựng Notebook giả (cổng ngẫu nhiên, tài khoản `boss@lang.vn` admin, `host1@lang.vn` mentor), `server.mjs` (`ROOT=dist-game`, `GIAI_DIR` tạm, `NOTEBOOK_URL` = giả), hub `fanroc-lan-hub` (như `scripts/fanroc-e2e.mjs:2133`); Playwright: admin tạo giải 1 bảng 8 đội Host `host1` → trang Host (bản web, `?lanhub=`) đăng nhập, xếp lịch, thi trận 1 với trang khách `?lanhub=` (tua giờ bằng `__fanroc.lan.setTime`), **Thi lại** một lần, rồi **Xác nhận** → trang `/giai/<id>` (đăng nhập tài khoản mentor đội `doi1@lang.vn`, máy thứ ba) thấy điểm trận 1 "thi lại lần 2" trong 3 s, không có '@'.
 - [ ] **Step 2:** `npm run build:game && node scripts/tifa-web/e2e-giai.mjs` — Expected: in `e2e-giai: ĐẠT`.
-- [ ] **Step 3:** Đưa lên 202: rsync `dist-game/` → `~/tifa-web/<bản>/`, `ln -sfn`; chép `server.mjs giai.mjs kho.mjs`; thêm `GIAI_DIR=/home/ubuntu/tifa-web/giai` vào `gate.env`; `systemctl --user restart tifa-web`; `curl https://tifa.thing.io.vn/api/giai` → `[]` 200; `/giai/` 200 không đăng nhập; `/` 302.
+- [ ] **Step 3:** Đưa lên 202: rsync `dist-game/` → `~/tifa-web/<bản>/`, `ln -sfn`; chép `server.mjs giai.mjs kho.mjs`; thêm `GIAI_DIR=/home/ubuntu/tifa-web/giai` vào `gate.env`; `systemctl --user restart tifa-web`; `curl https://tifa.thing.io.vn/api/giai` chưa đăng nhập → 401 (đăng nhập thử bằng tài khoản admin thật → `[]` 200); `/giai/` → 302; `/` 302.
 - [ ] **Step 4: Commit + push** — `tifa-web: thử đầu cuối giải đấu ảo`; `git push origin feat/fanroc`.

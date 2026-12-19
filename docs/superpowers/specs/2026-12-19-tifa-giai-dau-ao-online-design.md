@@ -30,6 +30,9 @@ Còn thiếu: kết quả các cụm sân gom về một chỗ, xem trực tiế
 - Giải chính thức làm cùng **BTC FPT Schools từng vùng** (setup giải + ngày thi thử từng khu vực).
 - Thi thật: chỉ **đếm thời gian và cập nhật điểm** để **live trên hệ thống theo từng bảng đấu**.
 - Tài khoản: Thing Notebook, **tài khoản mentor = một đội**, một tài khoản chỉ dùng **một máy cùng lúc** (đã làm, commit 37d38b4).
+- (19/12, sửa lần 2) **Xem giải cũng phải đăng nhập Thing Notebook** — không có trang công khai, miễn là không làm quá tải trang web.
+- (19/12) **Máy Host là máy liên lạc với máy chủ TiFa**; **máy trạm** của các đội cài **TiFa bản desktop** và chỉ nối LAN vào máy Host.
+- (19/12) Một **khu vực** đồng nhất **50–100 đội**; mỗi **bảng 8–30 đội** là tối đa.
 
 ## 4. Kiến trúc
 
@@ -53,23 +56,24 @@ Còn thiếu: kết quả các cụm sân gom về một chỗ, xem trực tiế
 ### 4.1 Máy chủ (mở rộng `scripts/tifa-web/server.mjs`)
 
 Dữ liệu một giải (`Giai`):
+- một giải = một khu vực: tổng **≤ 100 đội** (khu vực chuẩn 50–100; dưới 50 chỉ nhắc, không chặn, để còn ngày thi thử);
 - `id`, `ten`, `vung` (vd "Hà Nội"), `trangThai` (`chuan-bi` | `dang-thi` | `xong`), `tao` (admin), `ngay`;
-- `bang[]`: `{ id, ten: "Sân Tạ Quang Bửu", host: <tài khoản Thing Notebook>, doi: Doi[], tranDau: Tran[], ketQua: Record<tranId, KetQua>, capNhat }`;
+- `bang[]` (mỗi bảng **8–30 đội**): `{ id, ten: "Sân Tạ Quang Bửu", host: <tài khoản Thing Notebook>, doi: Doi[], tranDau: Tran[], ketQua: Record<tranId, KetQua>, capNhat }`;
 - `Doi`: `{ id, ten, truong, tinh, mentor?: <tài khoản> }`;
 - `Tran`: `{ id, luot, do: [doiId, doiId], xanh: [doiId, doiId] }` — 2v2 như luật FanRoc;
 - `KetQua`: `{ diem: {do, xanh} theo từng đội (điểm, phạt, hệ số nhân %), xacNhanBoi: <trọng tài/Host>, luc, lanThi: n, ghiChu }`.
 
 API (JSON, đăng nhập bằng cookie cổng hoặc `Authorization: Bearer <token>` cho app cài máy):
 - `POST /api/dang-nhap` (đã có) — thêm trả `token` trong thân để app Tauri dùng Bearer.
-- `GET  /api/giai` — danh sách giải (ai đăng nhập cũng xem).
-- `GET  /api/giai/:id` — toàn bộ giải (không lộ gì nhạy cảm).
+- `GET  /api/giai` — danh sách giải (**phải đăng nhập**, mentor/admin).
+- `GET  /api/giai/:id` — toàn bộ giải (phải đăng nhập; vẫn không trả email Host/mentor cho người xem).
 - `POST /api/giai` — **admin** tạo/sửa giải, bảng, đội, Host (bản đầu: dán JSON hoặc tải Excel danh sách đội đã có định dạng `btc/excel.ts`).
 - `PUT  /api/giai/:id/bang/:bangId/lich` — **chỉ Host của bảng**: đẩy lịch (lần đầu hoặc khi thêm đội muộn; không đổi trận đã có kết quả).
 - `PUT  /api/giai/:id/bang/:bangId/ket-qua/:tranId` — **chỉ Host của bảng**: kết quả ĐÃ trọng tài xác nhận. Gửi lại cùng trận = **thi lại** (giữ lịch sử `lanThi`, kết quả mới thay kết quả cũ).
-- `GET  /api/giai/:id/su-kien` — Server-Sent Events: báo có thay đổi để trang xem tự làm mới (live).
-- Trang `/giai/:id` — lịch, kết quả, **bảng xếp hạng từng bảng** theo luật mục E (`rankCore` của `src/fanroc/tournament.ts`, dùng chung mã), tự cập nhật.
+- `GET  /api/giai/:id/su-kien` — Server-Sent Events: báo có thay đổi để trang xem tự làm mới (live). Phải đăng nhập; **chống quá tải**: một phiên một kết nối, tối đa 500 kết nối cả máy chủ (quá thì 503, trang tự hỏi lại sau 30 s); tin chỉ báo "có đổi", trang tự tải lại giải.
+- Trang `/giai/:id` (sau cổng đăng nhập như trang game) — lịch, kết quả, **bảng xếp hạng từng bảng** theo luật mục E (`rankCore` của `src/fanroc/tournament.ts`, dùng chung mã), tự cập nhật.
 
-Quyền: admin = tài khoản Thing Notebook loại admin; Host = tài khoản ghi trong `bang.host`; mentor đội chỉ xem. Ghi tệp nguyên tử + sao lưu, mọi lần ghi lưu nhật ký (ai, lúc nào, trận nào, lần thi thứ mấy).
+Quyền: admin = tài khoản Thing Notebook loại admin; Host = tài khoản ghi trong `bang.host`; mentor đội chỉ xem. Học sinh và người chưa đăng nhập không xem được. Lưu ý: luật một tài khoản một máy tính cả app Host (Bearer) — Host mở trang xem trên máy khác bằng cùng tài khoản sẽ đẩy app Host ra; Host xem ngay trên màn app. Ghi tệp nguyên tử + sao lưu, mọi lần ghi lưu nhật ký (ai, lúc nào, trận nào, lần thi thứ mấy).
 
 CORS: chỉ cho nguồn của app Tauri (`tauri://localhost`, `http://tauri.localhost`) gọi API bằng Bearer.
 
@@ -77,10 +81,12 @@ CORS: chỉ cho nguồn của app Tauri (`tauri://localhost`, `http://tauri.loca
 
 Màn mới **"Giải đấu ảo — máy Host"** (lối vào: màn Giải đấu, cạnh "Tổ chức giải thật"):
 1. Đăng nhập Thing Notebook (tài khoản Host) → chọn giải → chọn bảng (chỉ hiện bảng mình làm Host).
-2. Chưa có lịch: sinh lịch bằng `btc/schedule.ts makeSchedule` (1 sân, `perTeam` lượt) → đẩy lên.
+2. Chưa có lịch: sinh lịch bằng `btc/schedule.ts makeSchedule` (1 sân, `perTeam` lượt; bảng 8–30 đội nằm trong giới hạn 8–120 của hàm) → đẩy lên.
 3. Mỗi trận theo lượt: mở phòng LAN, hai máy đội vào (Đỏ, Xanh); trận chạy trên máy Host như thi LAN hiện có.
 4. Hết trận: màn **Trọng tài xác nhận** hiện điểm từng đội + hệ số nhân + lỗi; hai nút: **Xác nhận & đẩy lên** / **Thi lại trận này** (máy sự cố). Chỉ khi xác nhận mới gửi `PUT …/ket-qua`.
 5. Mất mạng: kết quả đã xác nhận xếp hàng chờ trong máy (localStorage) và tự gửi lại; màn hiện "chưa đồng bộ n trận".
+
+**Máy trạm:** TiFa bản desktop, chỉ nối LAN vào máy Host, **không cần đăng nhập** (không nói chuyện với máy chủ). Chỉ máy Host đăng nhập và đẩy kết quả.
 
 **Quyết định của em (anh sửa nếu khác ý):**
 - **Đợt đầu dùng đúng thi LAN hai máy đang có:** máy Host là liên minh Đỏ (2 đội, 2 tay cầm), máy khách là liên minh Xanh (2 đội, 2 tay cầm) — chạy được ngay, không đụng giao thức. Mở rộng **4 máy đội riêng + máy Host chỉ chiếu sân** (hub nhận 4 khách, mỗi khách một ghế) là đợt sau nếu cụm sân cần.
