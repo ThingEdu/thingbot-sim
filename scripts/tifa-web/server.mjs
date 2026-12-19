@@ -10,18 +10,27 @@
 //
 // Biến môi trường: ROOT (thư mục dist-game), PORT (8795), BIND (127.0.0.1), TIFA_SECRET (bắt buộc, ≥ 32 ký tự),
 //   NOTEBOOK_URL (https://notebook.thing.ai.vn), LOGIN_LOG (tệp jsonl ghi ai vào lúc nào; rỗng = không ghi),
-//   SESSIONS (tệp json phiên hiện hành; rỗng = chỉ trong bộ nhớ).
+//   SESSIONS (tệp json phiên hiện hành; rỗng = chỉ trong bộ nhớ),
+//   GIAI_DIR (thư mục dữ liệu giải đấu ảo; rỗng = tắt API giải), SSE_MAX (trần kết nối xem trực tiếp, 500).
+//
+// GIẢI ĐẤU ẢO (19/12): xem giải phải đăng nhập (mentor/admin); app TiFa máy Host dùng `Authorization: Bearer`
+// (token trả về khi đăng nhập), CORS chỉ cho nguồn app Tauri. Chỉ Host của bảng ghi lịch/kết quả (giai.mjs).
 import http from 'node:http'
 import crypto from 'node:crypto'
 import { readFile, stat, appendFile, writeFile, rename } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { extname, join, normalize, resolve, sep } from 'node:path'
+import { LoiGiai, taoGiai, datLich, ghiKetQua, congKhai } from './giai.mjs'
+import { makeKho } from './kho.mjs'
 
 export const ALLOWED_KINDS = ['mentor', 'admin']
 const TTL_MS = 14 * 24 * 3600 * 1000
 const COOKIE = 'tifa_s'
 const LOGINS_PER_MINUTE = 10
 const NOTEBOOK_TIMEOUT_MS = 15_000
+const API_BODY_MAX = 256 * 1024
+const SSE_PING_MS = 25_000
+const APP_ORIGINS = new Set(['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'])
 
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css',
@@ -31,7 +40,7 @@ const MIME = {
   '.glb': 'model/gltf-binary', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8',
 }
 
-export function makeGate({ root, secret, notebookUrl = 'https://notebook.thing.ai.vn', loginLog = '', sessionsFile = '', fetchImpl = fetch, now = () => Date.now() }) {
+export function makeGate({ root, secret, notebookUrl = 'https://notebook.thing.ai.vn', loginLog = '', sessionsFile = '', giaiDir = '', sseMax = 500, fetchImpl = fetch, now = () => Date.now() }) {
   if (!secret || secret.length < 32) throw new Error('TIFA_SECRET phải dài ít nhất 32 ký tự')
   const ROOT = resolve(root)
   const nb = notebookUrl.replace(/\/$/, '')
@@ -68,7 +77,7 @@ export function makeGate({ root, secret, notebookUrl = 'https://notebook.thing.a
     const u = verifySig(t)
     if (!u) return { user: null, why: 'chua' }
     if (current.get(u.username) !== u.sid) return { user: null, why: 'khac-may' }
-    return { user: { kind: u.kind, username: u.username }, why: '' }
+    return { user: { kind: u.kind, username: u.username }, sid: u.sid, why: '' }
   }
   const verify = (t) => check(t).user
   function verifySig(t) {
@@ -88,6 +97,12 @@ export function makeGate({ root, secret, notebookUrl = 'https://notebook.thing.a
     const m = new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`).exec(req.headers.cookie ?? '')
     return m ? m[1] : null
   }
+  const bearerOf = (req) => {
+    const m = /^Bearer\s+(\S+)$/i.exec(String(req.headers.authorization ?? ''))
+    return m ? m[1] : null
+  }
+  /** Xác thực bằng cookie (trình duyệt) hoặc Bearer (app TiFa máy Host). */
+  const auth = (req) => check(bearerOf(req) ?? cookieOf(req))
   const ipOf = (req) => String(req.headers['cf-connecting-ip'] ?? req.socket.remoteAddress ?? '')
   function allow(ip) {
     const t = now()
@@ -152,8 +167,9 @@ export function makeGate({ root, secret, notebookUrl = 'https://notebook.thing.a
       return json(res, 403, { error: 'TiFa web chỉ dành cho tài khoản mentor của đội (mỗi đội một tài khoản). Tài khoản học sinh chưa vào được — nhờ mentor của đội đăng nhập.' })
     }
     if (loginLog) appendFile(loginLog, JSON.stringify({ t: new Date(now()).toISOString(), u: got.user.username, k: got.user.kind, ip: ipOf(req) }) + '\n').catch(() => {})
+    const tok = startSession(got.user)
     const secure = req.headers['x-forwarded-proto'] === 'https' || !!req.headers['cf-connecting-ip'] ? '; Secure' : ''
-    json(res, 200, { ok: true, ...got.user }, { 'set-cookie': `${COOKIE}=${startSession(got.user)}; Path=/; Max-Age=${TTL_MS / 1000}; HttpOnly; SameSite=Lax${secure}` })
+    json(res, 200, { ok: true, ...got.user, token: tok }, { 'set-cookie': `${COOKIE}=${tok}; Path=/; Max-Age=${TTL_MS / 1000}; HttpOnly; SameSite=Lax${secure}` })
   }
 
   async function serveStatic(req, res, path) {
@@ -176,6 +192,110 @@ export function makeGate({ root, secret, notebookUrl = 'https://notebook.thing.a
     }
   }
 
+  // ── Giải đấu ảo ─────────────────────────────────────────────────────────────
+  const kho = giaiDir ? makeKho(giaiDir) : null
+  const xem = new Map() // id giải → Set<res> đang nghe SSE
+  const ssePhien = new Map() // sid → { res, dong } (một phiên một kết nối)
+  let sseSo = 0
+  const khoa = new Map() // id giải → chuỗi Promise: đọc-sửa-ghi tuần tự
+  function suaGiai(id, fn) {
+    const lan = (khoa.get(id) ?? Promise.resolve()).catch(() => {}).then(async () => {
+      const g = await kho.doc(id)
+      if (!g) throw new LoiGiai(404, 'Không có giải này.')
+      const { moi, nhatKy, tra } = fn(g)
+      await kho.ghi(moi, nhatKy)
+      phat(id, moi)
+      return tra
+    })
+    khoa.set(id, lan)
+    lan.finally(() => { if (khoa.get(id) === lan) khoa.delete(id) }).catch(() => {})
+    return lan
+  }
+  function phat(id, g) {
+    const capNhat = Math.max(...g.bang.map((b) => b.capNhat), g.taoLuc ?? 0)
+    for (const r of xem.get(id) ?? []) r.write(`event: doi\ndata: ${JSON.stringify({ capNhat })}\n\n`)
+  }
+  function moSse(req, res, id, sid) {
+    const cu = ssePhien.get(sid)
+    if (cu) {
+      cu.dong() // trả chỗ ngay, không chờ sự kiện đóng
+      cu.res.end()
+    }
+    if (sseSo >= sseMax) return json(res, 503, { error: 'Trang xem đang đông, tự thử lại sau 30 giây.', thuLaiSau: 30 })
+    sseSo++
+    res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no', connection: 'keep-alive' })
+    res.write(': chao\n\n')
+    const set = xem.get(id) ?? new Set()
+    xem.set(id, set)
+    set.add(res)
+    const ping = setInterval(() => res.write(': ping\n\n'), SSE_PING_MS)
+    ping.unref?.()
+    let xong = false
+    const dong = () => {
+      if (xong) return
+      xong = true
+      clearInterval(ping)
+      sseSo--
+      set.delete(res)
+      if (!set.size) xem.delete(id)
+      if (ssePhien.get(sid)?.res === res) ssePhien.delete(sid)
+    }
+    ssePhien.set(sid, { res, dong })
+    res.on('close', dong)
+    res.on('finish', dong)
+  }
+  async function docThan(req) {
+    try {
+      return JSON.parse(await readBody(req, API_BODY_MAX))
+    } catch (e) {
+      throw new LoiGiai(e?.message === 'too big' ? 413 : 400, 'Dữ liệu gửi lên không hợp lệ.')
+    }
+  }
+  async function apiGiai(req, res, p, user, sid) {
+    if (!kho) return json(res, 404, { error: 'Chưa bật giải đấu trên máy chủ này.' })
+    const parts = p.split('/').slice(3) // ['', 'api', 'giai', ...]
+    const [id, a, bangId, b, tranId, ...du] = parts
+    const m = req.method
+    try {
+      if (!id) {
+        if (m === 'GET') return json(res, 200, await kho.danhSach())
+        if (m === 'POST') {
+          if (user.kind !== 'admin') throw new LoiGiai(403, 'Chỉ admin Ban tổ chức được tạo giải.')
+          const g = taoGiai(await docThan(req), user.username, now())
+          await kho.ghi(g, { boi: user.username, viec: 'tao' })
+          return json(res, 201, { id: g.id })
+        }
+      } else if (!a && m === 'GET') {
+        const g = await kho.doc(id)
+        if (!g) throw new LoiGiai(404, 'Không có giải này.')
+        return json(res, 200, congKhai(g))
+      } else if (a === 'cua-toi' && !bangId && m === 'GET') {
+        const g = await kho.doc(id)
+        if (!g) throw new LoiGiai(404, 'Không có giải này.')
+        return json(res, 200, { giai: congKhai(g), bangHost: g.bang.filter((x) => x.host === user.username).map((x) => x.id) })
+      } else if (a === 'su-kien' && !bangId && m === 'GET') {
+        if (!(await kho.doc(id))) throw new LoiGiai(404, 'Không có giải này.')
+        return moSse(req, res, id, sid)
+      } else if (a === 'bang' && bangId && b === 'lich' && !tranId && m === 'PUT') {
+        const than = await docThan(req)
+        await suaGiai(id, (g) => ({ moi: datLich(g, bangId, user, than?.tranDau, now()), nhatKy: { boi: user.username, viec: 'lich', bangId } }))
+        return json(res, 200, { ok: true })
+      } else if (a === 'bang' && bangId && b === 'ket-qua' && tranId && !du.length && m === 'PUT') {
+        const than = await docThan(req)
+        const lanThi = await suaGiai(id, (g) => {
+          const moi = ghiKetQua(g, bangId, tranId, user, than, now())
+          const r = moi.bang.find((x) => x.id === bangId).ketQua[tranId]
+          return { moi, nhatKy: { boi: user.username, viec: 'ket-qua', bangId, tranId, lanThi: r.lanThi, maGui: r.maGui }, tra: r.lanThi }
+        })
+        return json(res, 200, { ok: true, lanThi })
+      }
+      return json(res, 404, { error: 'Không có đường này.' })
+    } catch (e) {
+      if (e instanceof LoiGiai) return json(res, e.http, { error: e.message })
+      throw e
+    }
+  }
+
   return {
     token,
     verify,
@@ -184,6 +304,17 @@ export function makeGate({ root, secret, notebookUrl = 'https://notebook.thing.a
     async handle(req, res) {
       const url = new URL(req.url ?? '/', 'http://x')
       const p = url.pathname
+      const origin = String(req.headers.origin ?? '')
+      if (p.startsWith('/api/') && APP_ORIGINS.has(origin)) {
+        res.setHeader('access-control-allow-origin', origin)
+        res.setHeader('access-control-allow-headers', 'authorization, content-type')
+        res.setHeader('access-control-allow-methods', 'GET, POST, PUT, OPTIONS')
+        res.setHeader('vary', 'origin')
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204)
+          return res.end()
+        }
+      }
       if (p === '/health') return text(res, 200, 'ok')
       if (p === '/api/dang-nhap') return login(req, res)
       if (p === '/dang-xuat') {
@@ -196,23 +327,29 @@ export function makeGate({ root, secret, notebookUrl = 'https://notebook.thing.a
         return res.end()
       }
       if (p === '/api/toi') {
-        const { user, why } = check(cookieOf(req))
+        const { user, why } = auth(req)
         return json(res, user ? 200 : 401, user ?? { error: why === 'khac-may' ? 'Tài khoản đội đã đăng nhập ở máy khác.' : 'chưa đăng nhập', why })
       }
       if (p === '/dang-nhap') {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(LOGIN_PAGE)
       }
+      if (p === '/api/giai' || p.startsWith('/api/giai/')) {
+        const a = auth(req)
+        if (!a.user) return json(res, 401, { error: a.why === 'khac-may' ? 'Tài khoản đã đăng nhập ở máy khác.' : 'Cần đăng nhập Thing Notebook.', why: a.why })
+        return apiGiai(req, res, p, a.user, a.sid)
+      }
       if (req.method !== 'GET' && req.method !== 'HEAD') return text(res, 405, 'method not allowed')
       const seen = check(cookieOf(req))
+      const laTrangGiai = p === '/giai' || p.startsWith('/giai/')
       if (!seen.user) {
-        const isPage = p === '/' || p.endsWith('.html')
+        const isPage = p === '/' || p.endsWith('.html') || laTrangGiai
         if (!isPage) return text(res, 401, 'Cần đăng nhập')
         const why = seen.why === 'khac-may' ? '&ly-do=khac-may' : ''
         res.writeHead(302, { location: `/dang-nhap?tiep=${encodeURIComponent(p + url.search)}${why}`, 'cache-control': 'no-store' })
         return res.end()
       }
-      return serveStatic(req, res, p)
+      return serveStatic(req, res, laTrangGiai ? '/giai.html' : p)
     },
   }
 }
@@ -283,6 +420,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     notebookUrl: process.env.NOTEBOOK_URL || undefined,
     loginLog: process.env.LOGIN_LOG ?? '',
     sessionsFile: process.env.SESSIONS ?? '',
+    giaiDir: process.env.GIAI_DIR ?? '',
+    sseMax: Number(process.env.SSE_MAX || 500),
   })
   const port = Number(process.env.PORT ?? 8795)
   const bind = process.env.BIND ?? '127.0.0.1'

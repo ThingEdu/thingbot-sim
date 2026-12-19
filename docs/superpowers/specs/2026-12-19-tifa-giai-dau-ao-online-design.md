@@ -32,6 +32,7 @@ Còn thiếu: kết quả các cụm sân gom về một chỗ, xem trực tiế
 - Tài khoản: Thing Notebook, **tài khoản mentor = một đội**, một tài khoản chỉ dùng **một máy cùng lúc** (đã làm, commit 37d38b4).
 - (19/12, sửa lần 2) **Xem giải cũng phải đăng nhập Thing Notebook** — không có trang công khai, miễn là không làm quá tải trang web.
 - (19/12) **Máy Host là máy liên lạc với máy chủ TiFa**; **máy trạm** của các đội cài **TiFa bản desktop** và chỉ nối LAN vào máy Host.
+- (19/12) **TiFa desktop không cần đăng nhập.** Đăng nhập Thing Notebook chỉ để **vào giải đấu** (máy Host) hoặc **đấu online**; không đăng nhập thì vẫn tự đấu với AI hoặc với bạn trong mạng LAN.
 - (19/12) Một **khu vực** đồng nhất **50–100 đội**; mỗi **bảng 8–30 đội** là tối đa.
 
 ## 4. Kiến trúc
