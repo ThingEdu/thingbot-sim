@@ -137,9 +137,9 @@
   - `CORS: OPTIONS từ tauri://localhost → 204 kèm allow-origin; origin lạ → không có allow-origin`.
   - `SSE: mở /su-kien, host gửi kết quả ⇒ nhận "event: doi" trong 2 s`.
   - `Bearer cũ bị đẩy ra khi tài khoản đăng nhập máy khác → 401`.
-- [ ] **Step 2:** `node --test scripts/tifa-web/` — các test mới FAIL.
+- [ ] **Step 2:** `node --test "scripts/tifa-web/*.test.mjs"` — các test mới FAIL.
 - [ ] **Step 3:** Sửa `server.mjs`: tách hàm `auth(req)` (cookie hoặc Bearer); bộ định tuyến `/api/giai…`; `Map<id, Set<res>>` cho SSE, phát sau mỗi `kho.ghi`; đọc biến `GIAI_DIR`.
-- [ ] **Step 4:** `node --test scripts/tifa-web/` — PASS tất cả (cũ + mới).
+- [ ] **Step 4:** `node --test "scripts/tifa-web/*.test.mjs"` — PASS tất cả (cũ + mới).
 - [ ] **Step 5: Phá thử** — bỏ `congKhai` ở `GET /api/giai/:id` ⇒ test "không chứa @" đỏ; bỏ kiểm tra đăng nhập ở `/api/giai/:id` ⇒ test 401 đỏ; trả lại.
 - [ ] **Step 6: Commit** — `tifa-web: API giải đấu ảo (Host đẩy lịch/kết quả bằng Bearer), xem sau đăng nhập + SSE có trần`
 
