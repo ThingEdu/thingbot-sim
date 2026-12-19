@@ -4,11 +4,17 @@
 // server/cuMentor.ts): gọi Notebook /api/auth/login rồi /api/auth/me một lần, KHÔNG giữ mật khẩu, tự cấp cookie
 // ký HMAC 14 ngày. Sau đó phục vụ bản tĩnh dist-game (thư mục ROOT). Không phụ thuộc gói ngoài (Node ≥ 22).
 //
+// MỘT TÀI KHOẢN MỘT MÁY (anh Tuấn 19/12): mỗi lần đăng nhập cấp một mã phiên mới, máy đăng nhập sau thắng; máy cũ
+// bị đẩy ra ở lần gọi kế tiếp. Trang game đã tải sẵn thì đoạn canh gác chèn vào html hỏi /api/toi mỗi 20 s và phủ
+// thông báo lên màn chơi khi phiên không còn. Phiên hiện hành của mỗi tài khoản lưu ở SESSIONS (khởi động lại vẫn giữ).
+//
 // Biến môi trường: ROOT (thư mục dist-game), PORT (8795), BIND (127.0.0.1), TIFA_SECRET (bắt buộc, ≥ 32 ký tự),
-//   NOTEBOOK_URL (https://notebook.thing.ai.vn), LOGIN_LOG (tệp jsonl ghi ai vào lúc nào; rỗng = không ghi).
+//   NOTEBOOK_URL (https://notebook.thing.ai.vn), LOGIN_LOG (tệp jsonl ghi ai vào lúc nào; rỗng = không ghi),
+//   SESSIONS (tệp json phiên hiện hành; rỗng = chỉ trong bộ nhớ).
 import http from 'node:http'
 import crypto from 'node:crypto'
-import { readFile, stat, appendFile } from 'node:fs/promises'
+import { readFile, stat, appendFile, writeFile, rename } from 'node:fs/promises'
+import { readFileSync } from 'node:fs'
 import { extname, join, normalize, resolve, sep } from 'node:path'
 
 export const ALLOWED_KINDS = ['mentor', 'admin']
@@ -25,26 +31,55 @@ const MIME = {
   '.glb': 'model/gltf-binary', '.txt': 'text/plain; charset=utf-8', '.md': 'text/plain; charset=utf-8',
 }
 
-export function makeGate({ root, secret, notebookUrl = 'https://notebook.thing.ai.vn', loginLog = '', fetchImpl = fetch, now = () => Date.now() }) {
+export function makeGate({ root, secret, notebookUrl = 'https://notebook.thing.ai.vn', loginLog = '', sessionsFile = '', fetchImpl = fetch, now = () => Date.now() }) {
   if (!secret || secret.length < 32) throw new Error('TIFA_SECRET phải dài ít nhất 32 ký tự')
   const ROOT = resolve(root)
   const nb = notebookUrl.replace(/\/$/, '')
   const sign = (p) => crypto.createHmac('sha256', secret).update(p).digest('base64url')
   const tries = new Map()
+  /** Tài khoản → mã phiên đang được dùng (máy đăng nhập gần nhất). */
+  const current = new Map()
+  if (sessionsFile) {
+    try {
+      for (const [u, sid] of Object.entries(JSON.parse(readFileSync(sessionsFile, 'utf8')))) if (typeof sid === 'string') current.set(u, sid)
+    } catch {}
+  }
+  let saving = Promise.resolve()
+  const saveSessions = () => {
+    if (!sessionsFile) return saving
+    const data = JSON.stringify(Object.fromEntries(current))
+    saving = saving.then(() => writeFile(sessionsFile + '.tmp', data).then(() => rename(sessionsFile + '.tmp', sessionsFile))).catch(() => {})
+    return saving
+  }
 
-  function token(user) {
-    const p = Buffer.from(JSON.stringify({ k: user.kind, u: user.username, e: now() + TTL_MS })).toString('base64url')
+  /** Cấp phiên mới cho tài khoản: phiên cũ (máy khác) hết hiệu lực ngay. */
+  function startSession(user) {
+    const sid = crypto.randomBytes(12).toString('base64url')
+    current.set(user.username, sid)
+    saveSessions()
+    return token(user, sid)
+  }
+  function token(user, sid = current.get(user.username) ?? '') {
+    const p = Buffer.from(JSON.stringify({ k: user.kind, u: user.username, s: sid, e: now() + TTL_MS })).toString('base64url')
     return `${p}.${sign(p)}`
   }
-  function verify(t) {
+  /** Người dùng của cookie, hoặc null; `why` = 'khac-may' khi chữ ký đúng nhưng tài khoản đã vào ở máy khác. */
+  function check(t) {
+    const u = verifySig(t)
+    if (!u) return { user: null, why: 'chua' }
+    if (current.get(u.username) !== u.sid) return { user: null, why: 'khac-may' }
+    return { user: { kind: u.kind, username: u.username }, why: '' }
+  }
+  const verify = (t) => check(t).user
+  function verifySig(t) {
     const [p, s] = (t ?? '').split('.')
     if (!p || !s) return null
     const want = Buffer.from(sign(p))
     const got = Buffer.from(s)
     if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) return null
     try {
-      const { k, u, e } = JSON.parse(Buffer.from(p, 'base64url').toString())
-      return ALLOWED_KINDS.includes(k) && typeof u === 'string' && typeof e === 'number' && e > now() ? { kind: k, username: u } : null
+      const { k, u, s, e } = JSON.parse(Buffer.from(p, 'base64url').toString())
+      return ALLOWED_KINDS.includes(k) && typeof u === 'string' && typeof s === 'string' && s && typeof e === 'number' && e > now() ? { kind: k, username: u, sid: s } : null
     } catch {
       return null
     }
@@ -118,7 +153,7 @@ export function makeGate({ root, secret, notebookUrl = 'https://notebook.thing.a
     }
     if (loginLog) appendFile(loginLog, JSON.stringify({ t: new Date(now()).toISOString(), u: got.user.username, k: got.user.kind, ip: ipOf(req) }) + '\n').catch(() => {})
     const secure = req.headers['x-forwarded-proto'] === 'https' || !!req.headers['cf-connecting-ip'] ? '; Secure' : ''
-    json(res, 200, { ok: true, ...got.user }, { 'set-cookie': `${COOKIE}=${token(got.user)}; Path=/; Max-Age=${TTL_MS / 1000}; HttpOnly; SameSite=Lax${secure}` })
+    json(res, 200, { ok: true, ...got.user }, { 'set-cookie': `${COOKIE}=${startSession(got.user)}; Path=/; Max-Age=${TTL_MS / 1000}; HttpOnly; SameSite=Lax${secure}` })
   }
 
   async function serveStatic(req, res, path) {
@@ -127,8 +162,9 @@ export function makeGate({ root, secret, notebookUrl = 'https://notebook.thing.a
     if (file !== ROOT && !file.startsWith(ROOT + sep)) return text(res, 403, 'Không được phép')
     try {
       if ((await stat(file)).isDirectory()) file = join(file, 'index.html')
-      const data = await readFile(file)
       const ext = extname(file).toLowerCase()
+      let data = await readFile(file)
+      if (ext === '.html') data = Buffer.from(data.toString().replace(/<\/body>/i, `${GUARD}</body>`))
       res.writeHead(200, {
         'content-type': MIME[ext] ?? 'application/octet-stream',
         // Tệp trong assets/ mang mã băm ⇒ lưu lâu; trang html luôn hỏi lại (để đổi bản là thấy ngay).
@@ -143,28 +179,37 @@ export function makeGate({ root, secret, notebookUrl = 'https://notebook.thing.a
   return {
     token,
     verify,
+    startSession,
+    flush: () => saving,
     async handle(req, res) {
       const url = new URL(req.url ?? '/', 'http://x')
       const p = url.pathname
       if (p === '/health') return text(res, 200, 'ok')
       if (p === '/api/dang-nhap') return login(req, res)
       if (p === '/dang-xuat') {
+        const u = verify(cookieOf(req))
+        if (u) {
+          current.delete(u.username)
+          saveSessions()
+        }
         res.writeHead(302, { location: '/dang-nhap', 'set-cookie': `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax` })
         return res.end()
       }
       if (p === '/api/toi') {
-        const u = verify(cookieOf(req))
-        return json(res, u ? 200 : 401, u ?? { error: 'chưa đăng nhập' })
+        const { user, why } = check(cookieOf(req))
+        return json(res, user ? 200 : 401, user ?? { error: why === 'khac-may' ? 'Tài khoản đội đã đăng nhập ở máy khác.' : 'chưa đăng nhập', why })
       }
       if (p === '/dang-nhap') {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
         return res.end(LOGIN_PAGE)
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') return text(res, 405, 'method not allowed')
-      if (!verify(cookieOf(req))) {
+      const seen = check(cookieOf(req))
+      if (!seen.user) {
         const isPage = p === '/' || p.endsWith('.html')
         if (!isPage) return text(res, 401, 'Cần đăng nhập')
-        res.writeHead(302, { location: `/dang-nhap?tiep=${encodeURIComponent(p + url.search)}`, 'cache-control': 'no-store' })
+        const why = seen.why === 'khac-may' ? '&ly-do=khac-may' : ''
+        res.writeHead(302, { location: `/dang-nhap?tiep=${encodeURIComponent(p + url.search)}${why}`, 'cache-control': 'no-store' })
         return res.end()
       }
       return serveStatic(req, res, p)
@@ -193,6 +238,9 @@ function readBody(req, max) {
   })
 }
 
+/** Chèn vào mọi trang html: hỏi phiên mỗi 20 s (và khi quay lại tab); mất phiên thì phủ kín màn chơi. */
+const GUARD = `<script>(()=>{let off=false;const show=(m)=>{if(off)return;off=true;const d=document.createElement('div');d.id='tifa-gate-off';d.style.cssText='position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:#0b1530ee;color:#fff;font:600 18px system-ui,sans-serif;text-align:center;padding:24px';d.innerHTML='<div><div style="font-size:22px;font-weight:900;margin-bottom:10px">'+m+'</div><div style="opacity:.8;margin-bottom:18px">Mỗi tài khoản đội chỉ dùng trên một máy cùng lúc.</div><a href="/dang-nhap" style="background:#ff7a1a;color:#fff;padding:10px 22px;border-radius:10px;text-decoration:none">Đăng nhập lại</a></div>';document.body.append(d)};const ping=async()=>{if(off)return;try{const r=await fetch('/api/toi',{cache:'no-store'});if(r.status===401){const j=await r.json().catch(()=>({}));show(j.why==='khac-may'?'Tài khoản đội vừa đăng nhập ở máy khác':'Phiên đăng nhập đã hết')}}catch{}};setInterval(ping,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)ping()})})()</script>`
+
 const LOGIN_PAGE = `<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Đăng nhập · TiFa — ThingBot FanRoc Challenge</title>
@@ -214,6 +262,7 @@ button{margin-top:18px;width:100%;padding:12px;border:0;border-radius:10px;backg
 <label for="p">Mật khẩu</label><input id="p" type="password" autocomplete="current-password" required>
 <button id="b">Vào TiFa</button>
 <div class="err" id="e" role="alert"></div>
+<script>if(new URLSearchParams(location.search).get('ly-do')==='khac-may')document.getElementById('e').textContent='Tài khoản đội đã đăng nhập ở máy khác. Đăng nhập lại ở đây thì máy kia sẽ bị thoát.'</script>
 <div class="foot">Chưa có tài khoản đội? Liên hệ Ban tổ chức FanRoc · <a href="https://notebook.thing.ai.vn" target="_blank" rel="noopener">notebook.thing.ai.vn</a></div>
 </form>
 <script>
@@ -233,6 +282,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     secret: process.env.TIFA_SECRET ?? '',
     notebookUrl: process.env.NOTEBOOK_URL || undefined,
     loginLog: process.env.LOGIN_LOG ?? '',
+    sessionsFile: process.env.SESSIONS ?? '',
   })
   const port = Number(process.env.PORT ?? 8795)
   const bind = process.env.BIND ?? '127.0.0.1'

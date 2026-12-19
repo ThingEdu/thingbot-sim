@@ -34,7 +34,7 @@ const fakeFetch = async (url, init = {}) => {
 async function start() {
   const dir = await mkdtemp(join(tmpdir(), 'tifa-gate-'))
   await mkdir(join(dir, 'site', 'assets'), { recursive: true })
-  await writeFile(join(dir, 'site', 'index.html'), '<title>ThingBot FanRoc Challenge</title>')
+  await writeFile(join(dir, 'site', 'index.html'), '<html><title>ThingBot FanRoc Challenge</title><body></body></html>')
   await writeFile(join(dir, 'site', 'assets', 'a.js'), 'console.log(1)')
   await writeFile(join(dir, 'bimat.txt'), 'không được lộ')
   const log = join(dir, 'logins.jsonl')
@@ -142,4 +142,54 @@ test('quá 10 lần đăng nhập một phút từ một máy thì báo chờ', 
   } finally {
     s.close()
   }
+})
+
+test('một tài khoản một máy: máy đăng nhập sau đẩy máy trước ra, máy trước được báo "máy khác"', async () => {
+  const s = await start()
+  try {
+    const a = cookieFrom(await login(s.base, 'doi1@lang.vn', 'dung'))
+    assert.equal((await fetch(`${s.base}/`, { headers: { cookie: a } })).status, 200)
+    const b = cookieFrom(await login(s.base, 'doi1@lang.vn', 'dung'))
+    assert.equal((await fetch(`${s.base}/`, { headers: { cookie: b } })).status, 200, 'máy mới vào được')
+    const old = await fetch(`${s.base}/`, { headers: { cookie: a }, redirect: 'manual' })
+    assert.equal(old.status, 302, 'máy cũ bị đẩy ra')
+    assert.match(old.headers.get('location'), /ly-do=khac-may/)
+    assert.equal((await fetch(`${s.base}/assets/a.js`, { headers: { cookie: a } })).status, 401)
+    const toi = await fetch(`${s.base}/api/toi`, { headers: { cookie: a } })
+    assert.equal(toi.status, 401)
+    assert.equal((await toi.json()).why, 'khac-may')
+    // Tài khoản khác không ảnh hưởng nhau.
+    const boss = cookieFrom(await login(s.base, 'boss@lang.vn', 'dung'))
+    assert.equal((await fetch(`${s.base}/`, { headers: { cookie: b } })).status, 200)
+    assert.equal((await fetch(`${s.base}/`, { headers: { cookie: boss } })).status, 200)
+  } finally {
+    s.close()
+  }
+})
+
+test('đăng xuất xoá phiên; trang html có đoạn canh gác hỏi /api/toi', async () => {
+  const s = await start()
+  try {
+    const a = cookieFrom(await login(s.base, 'doi1@lang.vn', 'dung'))
+    const html = await (await fetch(`${s.base}/`, { headers: { cookie: a } })).text()
+    assert.match(html, /\/api\/toi/)
+    assert.match(html, /<\/script><\/body>/)
+    await fetch(`${s.base}/dang-xuat`, { headers: { cookie: a }, redirect: 'manual' })
+    assert.equal((await fetch(`${s.base}/api/toi`, { headers: { cookie: a } })).status, 401)
+  } finally {
+    s.close()
+  }
+})
+
+test('khởi động lại máy chủ vẫn nhớ phiên hiện hành (máy đang dùng không bị thoát, máy cũ vẫn bị chặn)', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'tifa-sess-'))
+  const file = join(dir, 'sessions.json')
+  const g1 = makeGate({ root: dir, secret: SECRET, fetchImpl: fakeFetch, sessionsFile: file })
+  const user = { kind: 'mentor', username: 'doi1@lang.vn' }
+  const oldTok = g1.startSession(user)
+  const newTok = g1.startSession(user)
+  await g1.flush()
+  const g2 = makeGate({ root: dir, secret: SECRET, fetchImpl: fakeFetch, sessionsFile: file })
+  assert.deepEqual(g2.verify(newTok), user)
+  assert.equal(g2.verify(oldTok), null)
 })
