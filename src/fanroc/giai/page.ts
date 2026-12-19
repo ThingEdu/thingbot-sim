@@ -4,6 +4,7 @@
 import { brandStrip } from '../ui/brand.ts'
 import { xepHangBang } from './xep-hang.ts'
 import { QUY_MO, type BangCongKhai, type GiaiCongKhai, type GiaiTomTat, type TranDau } from './types.ts'
+import { dongDoi, ghepDoi, type DoiCo } from './sua.ts'
 
 const FPT = new URL('../assets/brand/fpt-schools.png', import.meta.url).href
 const app = document.getElementById('app')!
@@ -34,6 +35,8 @@ textarea{min-height:140px;font-family:ui-monospace,Menlo,monospace;font-size:13p
 .row{display:grid;grid-template-columns:1fr 1fr 160px;gap:10px}@media(max-width:700px){.row{grid-template-columns:1fr}}
 button.chinh{margin-top:12px;background:#ff7a1a;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-weight:800;cursor:pointer}
 button.phu{margin-top:10px;background:#16264f;color:#dbe4fb;border:1px solid #2a3d72;border-radius:10px;padding:8px 14px;cursor:pointer}
+.quan-tri{display:flex;gap:8px;margin:4px 0 8px}.quan-tri button{margin-top:0}button.nguy-nhe{color:#ffb0b0;border-color:#7a2a3a}
+button.nguy{background:#c22a3a}button:disabled{opacity:.45;cursor:not-allowed}.xoa{border-color:#7a2a3a}
 .dem{font-size:13px;margin-top:4px}.dem.do{color:#ff8f8f}.dem.vang{color:#ffd08a}.dem.ok{color:#9ff0c2}.err{color:#ff8f8f;margin-top:8px}
 `
 
@@ -76,7 +79,7 @@ async function trangDanhSach() {
     ? `<table><tr><th>Giải</th><th>Khu vực</th><th>Ngày</th><th>Trạng thái</th></tr>${ds.map((g) => `<tr><td><a href="/giai/${esc(g.id)}">${esc(g.ten)}</a></td><td>${esc(g.vung)}</td><td>${esc(g.ngay)}</td><td>${esc(TRANG_THAI[g.trangThai])}</td></tr>`).join('')}</table>`
     : `<div class="mo">Chưa có giải nào.</div>`)
   main.append(card)
-  if (toi.kind === 'admin') main.append(khungTaoGiai())
+  if (toi.kind === 'admin') main.append(khungGiai())
 }
 
 /** Dòng `Tên đội; Trường; Tỉnh` → đội. */
@@ -84,15 +87,27 @@ export function docDoi(text: string): { ten: string; truong: string; tinh: strin
   return text.split('\n').map((l) => l.split(/[;\t]/).map((x) => x.trim())).filter((x) => x[0]).map(([ten, truong = '', tinh = '']) => ({ ten, truong, tinh }))
 }
 
-function khungTaoGiai(): HTMLElement {
+/** Bản đầy đủ cho khung sửa (GET /api/giai/:id/sua, chỉ admin). */
+interface GiaiSua {
+  id: string
+  ten: string
+  vung: string
+  ngay: string
+  bang: { id: string; ten: string; host: string; doi: DoiCo[]; coLich: boolean; coKetQua: boolean }[]
+}
+
+/** Khung tạo giải; có `sua` thì là khung sửa giải đó (điền sẵn, giữ mã bảng / đội). */
+function khungGiai(sua?: { g: GiaiSua; xong: () => void; huy: () => void }): HTMLElement {
   const f = document.createElement('form')
   f.className = 'card'
-  f.innerHTML = `<h2>Tạo giải (admin Ban tổ chức)</h2>
-  <div class="sub">Một giải = một khu vực ${QUY_MO.doiGiaiChuan}–${QUY_MO.doiGiai} đội. Mỗi bảng = một cụm sân, một máy Host, ${QUY_MO.doiMin}–${QUY_MO.doiMax} đội.</div>
+  f.innerHTML = `<h2>${sua ? 'Sửa giải (admin Ban tổ chức)' : 'Tạo giải (admin Ban tổ chức)'}</h2>
+  <div class="sub">Một giải = một khu vực ${QUY_MO.doiGiaiChuan}–${QUY_MO.doiGiai} đội. Mỗi bảng = một cụm sân, một máy Host, ${QUY_MO.doiMin}–${QUY_MO.doiMax} đội.${sua ? ' Bảng đã xếp lịch: chỉ sửa tên / trường / tỉnh đội, giữ đủ số dòng. Bảng đã có kết quả không xoá được.' : ''}</div>
   <div class="row"><div><label>Tên giải</label><input name="ten" required maxlength="120" placeholder="FanRoc 2027 — Hà Nội"></div>
-  <div><label>Khu vực</label><input name="vung" placeholder="Hà Nội"></div><div><label>Ngày</label><input name="ngay" type="date"></div></div>
+  <div><label>Khu vực</label><input name="vung" placeholder="Hà Nội"></div><div><label>Ngày</label><input name="ngay" placeholder="2027-01-01"></div></div>
   <div class="bang"></div><button type="button" class="phu them">+ Thêm bảng (cụm sân)</button>
-  <div class="dem tong"></div><button class="chinh">Tạo giải</button><div class="err"></div>`
+  <div class="dem tong"></div><button class="chinh">${sua ? 'Lưu thay đổi' : 'Tạo giải'}</button>${sua ? ' <button type="button" class="phu huy">Huỷ</button>' : ''}<div class="err"></div>`
+  const ngay = f.querySelector<HTMLInputElement>('input[name="ngay"]')!
+  if (!sua) ngay.type = 'date'
   const wrap = f.querySelector<HTMLElement>('.bang')!
   const tong = f.querySelector<HTMLElement>('.tong')!
   const capNhatDem = () => {
@@ -107,33 +122,91 @@ function khungTaoGiai(): HTMLElement {
     tong.textContent = `Tổng ${n} đội` + (n > QUY_MO.doiGiai ? ` — một khu vực tối đa ${QUY_MO.doiGiai} đội` : n < QUY_MO.doiGiaiChuan ? ` — khu vực chuẩn ${QUY_MO.doiGiaiChuan}–${QUY_MO.doiGiai} đội (thi thử thì được)` : '')
     tong.className = `dem tong ${n > QUY_MO.doiGiai ? 'do' : n < QUY_MO.doiGiaiChuan ? 'vang' : 'ok'}`
   }
-  const themBang = () => {
+  /** Đội cũ theo mã bảng (để ghép dòng với mã đội khi lưu). */
+  const doiCu = new Map<string, DoiCo[]>()
+  const themBang = (cu?: GiaiSua['bang'][number]) => {
     const b = document.createElement('div')
     b.className = 'mot-bang card'
+    if (cu) b.dataset.id = cu.id
+    const ghi = cu?.coKetQua ? 'đã có kết quả' : cu?.coLich ? 'đã xếp lịch' : ''
     b.innerHTML = `<div class="row"><div><label>Tên cụm sân</label><input class="ten-san" required placeholder="Sân Tạ Quang Bửu"></div>
-      <div><label>Tài khoản Host (Thing Notebook)</label><input class="host" required placeholder="email mentor làm Host"></div><div></div></div>
-      <label>Đội — mỗi dòng: Tên đội; Trường; Tỉnh</label><textarea placeholder="Rồng Lửa; THCS Lê Lợi; Hà Nội"></textarea><div class="dem"></div>`
+      <div><label>Tài khoản Host (Thing Notebook)</label><input class="host" required placeholder="tên đăng nhập / email mentor làm Host"></div><div>${ghi ? `<label>&nbsp;</label><span class="tag y">${ghi}</span>` : ''}</div></div>
+      <label>Đội — mỗi dòng: Tên đội; Trường; Tỉnh</label><textarea placeholder="Rồng Lửa; THCS Lê Lợi; Hà Nội"></textarea><div class="dem"></div>
+      ${cu?.coKetQua ? '' : '<button type="button" class="phu bo-bang">Bỏ bảng này</button>'}`
+    if (cu) {
+      b.querySelector<HTMLInputElement>('.ten-san')!.value = cu.ten
+      b.querySelector<HTMLInputElement>('.host')!.value = cu.host
+      b.querySelector('textarea')!.value = dongDoi(cu.doi)
+      doiCu.set(cu.id, cu.doi)
+    }
     b.querySelector('textarea')!.addEventListener('input', capNhatDem)
+    b.querySelector('.bo-bang')?.addEventListener('click', () => {
+      if (wrap.querySelectorAll('.mot-bang').length <= 1) return
+      b.remove()
+      capNhatDem()
+    })
     wrap.append(b)
     capNhatDem()
   }
-  f.querySelector('.them')!.addEventListener('click', themBang)
-  themBang()
+  f.querySelector('.them')!.addEventListener('click', () => themBang())
+  f.querySelector('.huy')?.addEventListener('click', () => sua!.huy())
+  if (sua) {
+    const v = (n: string, x: string) => ((f.elements.namedItem(n) as HTMLInputElement).value = x)
+    v('ten', sua.g.ten)
+    v('vung', sua.g.vung)
+    v('ngay', sua.g.ngay)
+    for (const b of sua.g.bang) themBang(b)
+  } else themBang()
   f.addEventListener('submit', async (e) => {
     e.preventDefault()
     const err = f.querySelector<HTMLElement>('.err')!
     err.textContent = ''
     const v = (n: string) => (f.elements.namedItem(n) as HTMLInputElement).value
-    const bang = [...wrap.querySelectorAll<HTMLElement>('.mot-bang')].map((b) => ({
-      ten: b.querySelector<HTMLInputElement>('.ten-san')!.value,
-      host: b.querySelector<HTMLInputElement>('.host')!.value,
-      doi: docDoi(b.querySelector('textarea')!.value),
-    }))
+    const bang = [...wrap.querySelectorAll<HTMLElement>('.mot-bang')].map((b) => {
+      const dong = docDoi(b.querySelector('textarea')!.value)
+      const id = b.dataset.id
+      return {
+        ...(id ? { id } : {}),
+        ten: b.querySelector<HTMLInputElement>('.ten-san')!.value,
+        host: b.querySelector<HTMLInputElement>('.host')!.value,
+        doi: id ? ghepDoi(doiCu.get(id) ?? [], dong) : dong,
+      }
+    })
+    const than = JSON.stringify({ ten: v('ten'), vung: v('vung'), ngay: v('ngay'), bang })
     try {
-      const { id } = await layJson<{ id: string }>('/api/giai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ten: v('ten'), vung: v('vung'), ngay: v('ngay'), bang }) })
-      location.href = `/giai/${id}`
+      if (sua) {
+        await layJson('/api/giai/' + sua.g.id, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: than })
+        sua.xong()
+      } else {
+        const { id } = await layJson<{ id: string }>('/api/giai', { method: 'POST', headers: { 'content-type': 'application/json' }, body: than })
+        location.href = `/giai/${id}`
+      }
     } catch (x) {
       err.textContent = (x as Error).message
+    }
+  })
+  return f
+}
+
+/** Khung xoá: gõ lại đúng tên giải. */
+function khungXoa(ten: string, coKetQua: boolean, huy: () => void, xoa: (xacNhan: string) => Promise<void>): HTMLElement {
+  const f = document.createElement('form')
+  f.className = 'card xoa'
+  f.innerHTML = `<h2>Xoá giải</h2>
+  <div class="sub">${coKetQua ? '<b class="do">Giải đã có kết quả trận.</b> ' : ''}Xoá thì giải biến khỏi danh sách và trang xem; máy chủ vẫn giữ bản lưu, cần thì nhờ kỹ thuật lấy lại.</div>
+  <label>Gõ lại đúng tên giải để xác nhận: <b>${esc(ten)}</b></label><input name="xn" autocomplete="off">
+  <button class="chinh nguy">Xoá giải</button> <button type="button" class="phu huy">Huỷ</button><div class="err"></div>`
+  const nut = f.querySelector<HTMLButtonElement>('.nguy')!
+  const o = f.querySelector<HTMLInputElement>('input')!
+  nut.disabled = true
+  o.addEventListener('input', () => (nut.disabled = o.value.trim() !== ten))
+  f.querySelector('.huy')!.addEventListener('click', huy)
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    try {
+      await xoa(o.value)
+    } catch (x) {
+      f.querySelector<HTMLElement>('.err')!.textContent = (x as Error).message
     }
   })
   return f
@@ -165,6 +238,10 @@ function veBang(b: BangCongKhai): string {
 
 async function trangGiai(id: string) {
   const main = khung('Giải đấu')
+  const toi = await layJson<{ kind: string }>('/api/toi')
+  const admin = toi.kind === 'admin'
+  /** Đang mở khung sửa / xoá thì không vẽ lại nội dung khi có cập nhật trực tiếp. */
+  let dangSua = false
   let chon = ''
   let giai: GiaiCongKhai
   const dauTrang = document.createElement('div')
@@ -189,8 +266,42 @@ async function trangGiai(id: string) {
       tabs.append(bt)
     }
     dauTrang.append(tabs)
+    if (admin) {
+      const nut = document.createElement('div')
+      nut.className = 'quan-tri'
+      const sua = Object.assign(document.createElement('button'), { type: 'button', className: 'phu', textContent: 'Sửa giải' })
+      const xoa = Object.assign(document.createElement('button'), { type: 'button', className: 'phu nguy-nhe', textContent: 'Xoá giải' })
+      sua.dataset.key = 'sua-giai'
+      xoa.dataset.key = 'xoa-giai'
+      sua.onclick = () => void moSua()
+      xoa.onclick = () => moXoa()
+      nut.append(sua, xoa)
+      dauTrang.append(nut)
+    }
+    if (dangSua) return
     const b = giai.bang.find((x) => x.id === chon)
     noiDung.innerHTML = b ? veBang(b) : ''
+  }
+  const dong = () => {
+    dangSua = false
+    ve()
+  }
+  const moSua = async () => {
+    try {
+      const g = await layJson<GiaiSua>(`/api/giai/${id}/sua`)
+      dangSua = true
+      noiDung.replaceChildren(khungGiai({ g, huy: dong, xong: () => { dangSua = false; void tai() } }))
+    } catch (x) {
+      noiDung.innerHTML = `<div class="card err">${esc((x as Error).message)}</div>`
+    }
+  }
+  const moXoa = () => {
+    dangSua = true
+    const coKetQua = giai.bang.some((b) => Object.keys(b.ketQua).length > 0)
+    noiDung.replaceChildren(khungXoa(giai.ten, coKetQua, dong, async (xacNhan) => {
+      await layJson(`/api/giai/${id}`, { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ xacNhan }) })
+      location.href = '/giai/'
+    }))
   }
   const tai = async () => {
     giai = await layJson<GiaiCongKhai>(`/api/giai/${id}`)
@@ -200,9 +311,18 @@ async function trangGiai(id: string) {
 
   // SSE: tin chỉ báo "có đổi" ⇒ tải lại. Rớt thì nối lại sau 3 s; rớt liên tục (máy chủ đông, 503) thì 30 s.
   let loiLienTiep = 0
+  let daXoa = false
   const noi = () => {
+    if (daXoa) return
     const es = new EventSource(`/api/giai/${id}/su-kien`)
     es.onopen = () => { loiLienTiep = 0; live.className = 'live'; live.textContent = `● trực tiếp · cập nhật ${gio(Date.now())}` }
+    es.addEventListener('xoa', () => {
+      es.close()
+      daXoa = true
+      live.className = 'live off'
+      live.textContent = 'giải này vừa bị Ban tổ chức xoá'
+      noiDung.innerHTML = `<div class="card">Giải đã bị xoá. <a href="/giai/">Về danh sách giải</a></div>`
+    })
     es.addEventListener('doi', () => {
       tai().then(() => { live.className = 'live'; live.textContent = `● trực tiếp · cập nhật ${gio(Date.now())}` }).catch(() => {})
     })
