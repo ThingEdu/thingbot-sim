@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "TiFa",
-  "version": "0.9.6",
+  "version": "0.9.7",
   "identifier": "vn.thingedu.fanrocgame",
   "build": {
     "frontendDist": "../dist-game",
@@ -29,7 +29,7 @@
         "img-src": "'self' data: blob:",
         "media-src": "'self' data: blob:",
         "font-src": "'self' data:",
-        "connect-src": "'self' ipc: http://ipc.localhost ws://127.0.0.1:* ws://localhost:* https://tifa.thing.io.vn",
+        "connect-src": "'self' ipc: http://ipc.localhost ws://127.0.0.1:* ws://localhost:* https://tifa.thing.io.vn wss://tifa.thing.io.vn",
         "object-src": "'none'",
         "base-uri": "'self'",
         "form-action": "'none'"
