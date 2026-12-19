@@ -60,7 +60,7 @@ import { createLanScreen, lanSeats, localSeat, teamInfo, type LanView, type Role
 import { lanBackend, type LanRoom } from './net/backend.ts'
 import { createBtcScreen } from './ui/btc.ts'
 import { createGiaiHost, type GiaiHostView } from './ui/giai-host.ts'
-import { GiaiApi, LoiApi, mayChu } from './giai/api.ts'
+import { GiaiApi, LoiApi, maMay, mayChu, type NhanBang } from './giai/api.ts'
 import { HangCho } from './giai/hang-cho.ts'
 import { gheDoi, ketQuaTuTran, lichBang } from './giai/host.ts'
 import type { GiaiCongKhai, GiaiTomTat, TranDau } from './giai/types.ts'
@@ -1532,12 +1532,13 @@ async function start(): Promise<void> {
     ds: [] as GiaiTomTat[],
     giai: null as GiaiCongKhai | null,
     bangHost: [] as string[],
+    nhan: {} as NhanBang,
     bangId: null as string | null,
   }
   /** Trận giải đang mở qua LAN ở máy Host; null = thi LAN thường. */
   let giaiTran: { giaiId: string; bangId: string; tran: TranDau; ten: [string, string, string, string]; lanThi: number } | null = null
   const giaiView = (): GiaiHostView => {
-    if (gh.buoc === 'bang' && gh.giai) return { buoc: 'bang', giai: gh.giai, bangHost: gh.bangHost, bangId: gh.bangId, cho: hangCho.ds(), loi: gh.loi, busy: gh.busy, ten: gh.ten }
+    if (gh.buoc === 'bang' && gh.giai) return { buoc: 'bang', giai: gh.giai, bangHost: gh.bangHost, nhan: gh.nhan, bangId: gh.bangId, cho: hangCho.ds(), loi: gh.loi, busy: gh.busy, ten: gh.ten }
     if (gh.buoc === 'chon') return { buoc: 'chon', ds: gh.ds, loi: gh.loi, busy: gh.busy, ten: gh.ten }
     return { buoc: 'dang-nhap', loi: gh.loi, busy: gh.busy, mayChu: giaiApi.base }
   }
@@ -1573,7 +1574,11 @@ async function start(): Promise<void> {
     const r = await giaiApi.cuaToi(id)
     gh.giai = r.giai
     gh.bangHost = r.bangHost
-    if (!gh.bangId || !r.bangHost.includes(gh.bangId)) gh.bangId = r.bangHost[0] ?? null
+    gh.nhan = r.nhan ?? {}
+    // Bảng mặc định: bảng máy này đang giữ; không có thì bảng đầu chưa ai nhận; cuối cùng bảng đầu.
+    if (!gh.bangId || !r.bangHost.includes(gh.bangId)) {
+      gh.bangId = r.bangHost.find((b) => gh.nhan[b] === 'may-nay') ?? r.bangHost.find((b) => !gh.nhan[b]) ?? r.bangHost[0] ?? null
+    }
     gh.buoc = 'bang'
   }
   const dayHangCho = async () => {
@@ -1607,7 +1612,7 @@ async function start(): Promise<void> {
   const giaiHostScreen = createGiaiHost(overlay, {
     dangNhap: (u, p) =>
       void giaiViec(async () => {
-        const r = await giaiApi.dangNhap(u.trim(), p)
+        const r = await giaiApi.dangNhap(u.trim(), p, maMay(giaiKV))
         luuToken(r.token)
         gh.ten = r.username
         gh.buoc = 'chon'
@@ -1638,8 +1643,21 @@ async function start(): Promise<void> {
       }),
     chonBang: (id) => {
       gh.bangId = id
-      showGiai()
+      const g = gh.giai
+      // Bảng chưa máy nào nhận: chọn là nhận luôn (mỗi máy Host một bảng). Bảng máy khác giữ: màn hiện nút Nhận về máy này.
+      if (g && !gh.nhan[id]) void giaiViec(async () => {
+        await giaiApi.nhanBang(g.id, id)
+        await taiGiai(g.id)
+      })
+      else showGiai()
     },
+    nhanBang: () =>
+      void giaiViec(async () => {
+        const g = gh.giai
+        if (!g || !gh.bangId) return
+        await giaiApi.nhanBang(g.id, gh.bangId, true)
+        await taiGiai(g.id)
+      }),
     xepLich: (perTeam) =>
       void giaiViec(async () => {
         const g = gh.giai

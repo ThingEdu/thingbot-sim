@@ -3,12 +3,13 @@
 // mới đẩy kết quả lên máy chủ (mất mạng thì xếp hàng chờ). Máy trạm (máy đội) không cần màn này, không cần đăng nhập.
 import { trangThaiTran } from '../giai/host.ts'
 import type { ChoGui } from '../giai/hang-cho.ts'
+import type { NhanBang } from '../giai/api.ts'
 import type { BangCongKhai, GiaiCongKhai, GiaiTomTat, TranDau } from '../giai/types.ts'
 
 export type GiaiHostView =
   | { buoc: 'dang-nhap'; loi: string | null; busy: boolean; mayChu: string }
   | { buoc: 'chon'; ds: GiaiTomTat[]; loi: string | null; busy: boolean; ten: string }
-  | { buoc: 'bang'; giai: GiaiCongKhai; bangHost: string[]; bangId: string | null; cho: ChoGui[]; loi: string | null; busy: boolean; ten: string }
+  | { buoc: 'bang'; giai: GiaiCongKhai; bangHost: string[]; nhan: NhanBang; bangId: string | null; cho: ChoGui[]; loi: string | null; busy: boolean; ten: string }
 
 export interface GiaiHostActions {
   dangNhap(u: string, p: string): void
@@ -18,6 +19,8 @@ export interface GiaiHostActions {
   thiOnline(): void
   veDanhSach(): void
   chonBang(id: string): void
+  /** Nhận bảng đang chọn về máy này (bảng đang ở máy Host khác — đã hỏi lại). */
+  nhanBang(): void
   xepLich(perTeam: number): void
   thi(t: TranDau): void
   guiLai(): void
@@ -65,6 +68,8 @@ const btn = (text: string, onClick: () => void, cls?: string, key?: string): HTM
   if (key) b.dataset.key = key
   return b
 }
+/** Tên bảng trên màn Host: "Host Tạ Quang Bửu" (giải nhiều Host) / tên sân; vòng chung kết ghi rõ. */
+export const tenBang = (b: BangCongKhai) => `${b.loai === 'chung-ket' ? 'Chung kết · ' : ''}${b.tenHost ? `Host ${b.tenHost}` : b.ten}`
 const acts = (...b: HTMLElement[]) => {
   const a = el('div', 'pk-acts')
   a.append(...b)
@@ -94,6 +99,8 @@ export function createGiaiHost(root: HTMLElement, act: GiaiHostActions): GiaiHos
   box.append(inner)
   root.append(box)
   let xn: HTMLElement | null = null
+  /** Bảng đang hỏi lại "Nhận bảng về máy này" (bấm lần hai mới nhận). */
+  let hoiNhan: string | null = null
 
   const dangNhap = (v: Extract<GiaiHostView, { buoc: 'dang-nhap' }>): HTMLElement[] => {
     const f = el('form', 'gh-form')
@@ -155,6 +162,22 @@ export function createGiaiHost(root: HTMLElement, act: GiaiHostActions): GiaiHos
   const veBang = (v: Extract<GiaiHostView, { buoc: 'bang' }>, b: BangCongKhai): HTMLElement[] => {
     const ten = new Map(b.doi.map((d) => [d.id, d.ten]))
     const out: HTMLElement[] = []
+    if (v.nhan[b.id] === 'may-khac') {
+      // Bấm hai lần (như Giải phóng ghế ở màn BTC): lần đầu hỏi lại ngay trên nút.
+      const hoi = hoiNhan === b.id
+      const go = btn(hoi ? 'Bấm lần nữa: máy kia sẽ không gửi được kết quả bảng này' : 'Nhận bảng về máy này', () => {
+        if (hoi) {
+          hoiNhan = null
+          act.nhanBang()
+        } else {
+          hoiNhan = b.id
+          inner.replaceChildren(...bang(v))
+        }
+      }, 'main', 'nhan-bang')
+      go.disabled = v.busy
+      out.push(el('div', 'gh-cap', `${tenBang(b)} đang do một máy Host khác (cùng tài khoản Ban tổ chức) giữ. Mỗi bảng chỉ một máy Host gửi kết quả — chọn bảng khác, hoặc nhận về máy này nếu máy kia hỏng.`), acts(go))
+      return out
+    }
     if (!b.tranDau.length) {
       const per = el('input')
       per.type = 'number'
@@ -204,9 +227,13 @@ export function createGiaiHost(root: HTMLElement, act: GiaiHostActions): GiaiHos
     if (!mine.length) {
       out.push(el('div', 'gh-cap', 'Tài khoản này không làm Host bảng nào của giải. Nhờ Ban tổ chức ghi đúng email Host khi tạo giải.'))
     } else {
+      if (mine.length > 1 && !mine.some((b) => v.nhan[b.id] === 'may-nay')) {
+        out.push(el('div', 'gh-cap', 'Tài khoản Ban tổ chức làm Host nhiều bảng: mỗi máy Host chọn MỘT bảng của mình (máy chọn trước giữ bảng đó).'))
+      }
       const tabs = el('div', 'gh-tabs')
       for (const b of mine) {
-        const t = btn(`${b.ten} (${b.doi.length} đội)`, () => act.chonBang(b.id), undefined, `bang-${b.id}`)
+        const may = v.nhan[b.id] === 'may-nay' ? ' · máy này' : v.nhan[b.id] === 'may-khac' ? ' · máy khác giữ' : ''
+        const t = btn(`${tenBang(b)} (${b.doi.length} đội)${may}`, () => act.chonBang(b.id), undefined, `bang-${b.id}`)
         t.dataset.on = String(b.id === v.bangId)
         tabs.append(t)
       }

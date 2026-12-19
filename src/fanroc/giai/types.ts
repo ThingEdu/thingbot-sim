@@ -13,6 +13,12 @@ export interface BangCongKhai {
   tranDau: TranDau[]
   ketQua: Record<string, KetQuaDau>
   capNhat: number
+  /** Giải nhiều Host kiểu FIRST: tên nhà khoa học của máy Host bảng này. */
+  tenHost?: string
+  /** Vòng chung kết chung (sau vòng bảng). */
+  loai?: 'chung-ket'
+  /** Đã có máy Host nhận bảng. */
+  daNhan?: boolean
 }
 export interface GiaiCongKhai {
   id: string

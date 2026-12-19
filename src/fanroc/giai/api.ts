@@ -13,6 +13,21 @@ export function mayChu(loc: { host: string; origin: string; search: string } = g
 
 export type KetQuaGui = { maGui: string; doi: Record<string, { diem: number; phat: number }>; diemTran: number; heSo: number; ghiChu?: string }
 
+/** Mã máy (giữ trong máy): máy chủ cho một tài khoản Ban tổ chức mở nhiều máy Host, mỗi máy nhận một bảng. */
+export const MA_MAY_KEY = 'tifa.maMay'
+export function maMay(kv: Pick<Storage, 'getItem' | 'setItem'> | null = (() => { try { return globalThis.localStorage ?? null } catch { return null } })()): string {
+  try {
+    const cu = kv?.getItem(MA_MAY_KEY)
+    if (cu && /^[A-Za-z0-9_-]{4,40}$/.test(cu)) return cu
+  } catch { /* bị chặn */ }
+  const abc = 'abcdefghijklmnopqrstuvwxyz0123456789'
+  const moi = 'm' + Array.from(crypto.getRandomValues(new Uint8Array(15)), (b) => abc[b % abc.length]).join('')
+  try { kv?.setItem(MA_MAY_KEY, moi) } catch { /* bị chặn: mỗi lần mở app một mã */ }
+  return moi
+}
+/** Tình trạng nhận bảng của các bảng tài khoản này làm Host: máy này giữ, máy khác giữ; không có = chưa ai nhận. */
+export type NhanBang = Record<string, 'may-nay' | 'may-khac'>
+
 export class LoiApi extends Error {
   readonly status: number
   constructor(message: string, status: number) {
@@ -45,15 +60,19 @@ export class GiaiApi {
     return j as T
   }
 
-  async dangNhap(username: string, password: string): Promise<{ token: string; kind: string; username: string }> {
-    const r = await this.goi<{ token: string; kind: string; username: string }>('/api/dang-nhap', { method: 'POST', body: JSON.stringify({ username, password }) })
+  async dangNhap(username: string, password: string, may?: string): Promise<{ token: string; kind: string; username: string }> {
+    const r = await this.goi<{ token: string; kind: string; username: string }>('/api/dang-nhap', { method: 'POST', body: JSON.stringify({ username, password, ...(may ? { may } : {}) }) })
     this.token = r.token
     return r
   }
   /** Ai đang đăng nhập (Bearer, hoặc cookie khi bản web chạy ngay trên máy chủ). */
   toi(): Promise<{ kind: string; username: string }> { return this.goi('/api/toi') }
   danhSach(): Promise<GiaiTomTat[]> { return this.goi('/api/giai') }
-  cuaToi(id: string): Promise<{ giai: GiaiCongKhai; bangHost: string[] }> { return this.goi(`/api/giai/${encodeURIComponent(id)}/cua-toi`) }
+  cuaToi(id: string): Promise<{ giai: GiaiCongKhai; bangHost: string[]; nhan?: NhanBang }> { return this.goi(`/api/giai/${encodeURIComponent(id)}/cua-toi`) }
+  /** Máy này nhận bảng (giải nhiều Host chung tài khoản); `ep` = giành từ máy khác (người dùng đã xác nhận). */
+  async nhanBang(id: string, bangId: string, ep = false): Promise<void> {
+    await this.goi(`/api/giai/${encodeURIComponent(id)}/bang/${encodeURIComponent(bangId)}/nhan`, { method: 'POST', body: JSON.stringify({ ep }) })
+  }
   async datLich(id: string, bangId: string, tranDau: TranDau[]): Promise<void> {
     await this.goi(`/api/giai/${encodeURIComponent(id)}/bang/${encodeURIComponent(bangId)}/lich`, { method: 'PUT', body: JSON.stringify({ tranDau }) })
   }

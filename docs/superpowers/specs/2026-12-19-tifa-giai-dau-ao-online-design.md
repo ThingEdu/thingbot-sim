@@ -129,3 +129,17 @@ Học UrSim (`UrSim-rev/server/Lobby.ts`, `src/net/OnlineSession.ts`): máy ch�
 - Chỉ Host của bảng được cập nhật; trọng tài chốt (`live.commit`) mới tính là kết quả.
 - Một giải có thể trộn bảng ảo và bảng thật (trường `bang.cheDo: 'ao' | 'that'`).
 - Làm cùng BTC FPT Schools từng vùng; ngày thi thử từng khu vực.
+
+## 8. Giải nhiều Host kiểu FIRST (bổ sung 19/12/2026)
+
+**Lời anh Tuấn:** "máy trạm khi tổ chức giải, cũng tài khoản của 1 đơn vị tổ chức, login trên server và máy host từng điểm để cập nhật, cách chia bảng ngẫu nhiên giống cách FTC hay FIRST tổ chức, tùy số lượng đội BTC đăng ký trên server theo điểm gen ra từ 1 đến 4 host theo tên 4 nhà khoa học tại local, 4 host này sẽ cập nhật kết quả lên server chung 1 giải đấu." Rồi: "chọn vòng chung kết chung như FIRST, làm luôn đi".
+
+**Cách làm (chốt):**
+- **Một tài khoản, nhiều máy.** Tài khoản admin (Ban tổ chức) mở được tối đa 5 máy cùng lúc (trình duyệt + 4 máy Host); máy thứ 6 đẩy máy lâu nhất. Mỗi máy có *mã máy* ngẫu nhiên giữ trong máy (`localStorage` `tifa.maMay`), gửi lúc đăng nhập, nằm trong token (`m`). Mentor vẫn một máy như cũ. Tệp phiên kiểu cũ vẫn đọc được.
+- **Tự chia bảng.** Khung Tạo giải có chế độ "Máy chủ bốc thăm chia bảng": dán mọi đội, chọn số Host 1–4 (gợi ý `ceil(số đội / 25)`). Máy chủ xáo ngẫu nhiên (giữ `chiaSeed`, không công khai), chia đều (lệch ≤ 1), rải đội cùng trường sang các bảng khác nhau; mỗi bảng 8–30 đội. Bảng mang tên nhà khoa học theo thứ tự: **Tạ Quang Bửu, Trần Đại Nghĩa, Lê Văn Thiêm, Hoàng Tụy**; tài khoản Host của mọi bảng = tài khoản Ban tổ chức tạo giải.
+- **Máy Host nhận bảng.** Máy chọn bảng chưa ai nhận là nhận luôn (lần xếp lịch / gửi kết quả đầu cũng tự nhận). Bảng đã có máy khác giữ: máy khác cùng tài khoản không xếp lịch / gửi kết quả được (409); muốn chuyển (máy hỏng) thì bấm "Nhận bảng về máy này" hai lần. Trang công khai chỉ thấy `daNhan`, không thấy mã máy.
+- **Vòng chung kết chung.** Chỉ admin, chỉ khi mọi bảng đã có lịch và thi đủ. Khung đánh dấu sẵn `ceil(8 / số bảng)` đội đầu mỗi bảng (theo xếp hạng tính lại ở trình duyệt); BTC sửa lại được (đặc cách), 8–30 đội, chọn máy Host thi chung kết. Máy chủ thêm bảng `ck` (`loai: 'chung-ket'`), thi như một bảng thường: liên minh ngẫu nhiên, điểm tính lại từ 0. Mỗi giải một vòng chung kết; khung Sửa giải không đụng tới bảng `ck`.
+
+**Các quyết định em tự chốt (anh sửa được):** 25 đội mỗi Host; tối đa 5 máy cho admin; chung kết tối thiểu 8 đội (= số đội tối thiểu một bảng); chung kết không có loại trực tiếp / liên minh chọn đội như FIRST Playoffs — vẫn xếp lịch ngẫu nhiên vì sân chỉ có 2 liên minh × 2 đội và số đội 8–30.
+
+**Kiểm thử:** tifa-server 51 test (chia đều + rải trường, tự chia, khoá máy + giành bảng, điều kiện chung kết, admin nhiều máy, tệp phiên cũ; phá hỏng có chủ đích đều làm test đỏ); thingbot-sim `chung-ket.test.ts` + `scripts/e2e-nhieu-host.mjs` (40 đội → 2 Host, 2 máy chung tài khoản, khoá bảng theo máy, chung kết 8 đội).
