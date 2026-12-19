@@ -29,7 +29,7 @@
         "img-src": "'self' data: blob:",
         "media-src": "'self' data: blob:",
         "font-src": "'self' data:",
-        "connect-src": "'self' ipc: http://ipc.localhost ws://127.0.0.1:* ws://localhost:*",
+        "connect-src": "'self' ipc: http://ipc.localhost ws://127.0.0.1:* ws://localhost:* https://tifa.thing.io.vn",
         "object-src": "'none'",
         "base-uri": "'self'",
         "form-action": "'none'"
