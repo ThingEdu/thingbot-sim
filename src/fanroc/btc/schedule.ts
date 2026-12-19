@@ -1,6 +1,6 @@
 // Sinh lịch sơ loại kiểu FTC (thuần, tất định theo seed): liên minh ngẫu nhiên 2 đỏ + 2 xanh,
 // mỗi đội đấu perTeam trận (một số đội đấu thêm 1 trận cho tròn), hạn chế lặp bạn/đối thủ, có lượt nghỉ.
-import { mulberry32 } from '../world.ts'
+import { mulberry32 } from '../rng.ts'
 import type { EMatch, Seat } from './event.ts'
 
 export type SchedOpts = { teamIds: string[]; perTeam: number; fields: number; seed: number; roundId: string; fixed?: EMatch[] /* trận đã đấu, giữ nguyên, tính vào số trận */ }
