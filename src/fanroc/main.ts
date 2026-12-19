@@ -666,7 +666,8 @@ async function start(): Promise<void> {
         pickPlayer = 0
         pickMsg = null
         pick.show()
-      } else void go(t)
+      } else if (t === 'online') void go('giaiHost')
+      else void go(t)
     },
     settings: () => popover.toggle(settingsCtx()),
   })

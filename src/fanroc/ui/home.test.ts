@@ -6,20 +6,21 @@ import { ROBOTS } from '../robots.ts'
 import { V_MAX } from '../robot.ts'
 import { defaultConfig } from '../programs.ts'
 
-test('TILES: 5 ô, Giải đấu đầu tiên (chọn sẵn), Thi qua mạng LAN cuối', () => {
-  assert.deepEqual([...TILES], ['tournament', 'match', 'missions', 'workshop', 'lan'])
+test('TILES: 6 ô, Giải đấu đầu tiên (chọn sẵn), Giải đấu ảo · Thi online cuối', () => {
+  assert.deepEqual([...TILES], ['tournament', 'match', 'missions', 'workshop', 'lan', 'online'])
 })
 
 test('tileMove: phím mũi tên đi theo lưới ô; ra ngoài lưới / phím khác thì đứng yên', () => {
   const rows: [Parameters<typeof tileMove>[0], string, string][] = [
-    ['tournament', 'ArrowRight', 'match'], ['tournament', 'ArrowLeft', 'tournament'], ['tournament', 'ArrowDown', 'rules'], ['tournament', 'ArrowUp', 'tournament'],
+    ['tournament', 'ArrowRight', 'match'], ['tournament', 'ArrowLeft', 'tournament'], ['tournament', 'ArrowDown', 'online'], ['tournament', 'ArrowUp', 'tournament'],
     ['match', 'ArrowLeft', 'tournament'], ['match', 'ArrowRight', 'missions'], ['match', 'ArrowDown', 'workshop'], ['match', 'ArrowUp', 'match'],
     ['missions', 'ArrowLeft', 'match'], ['missions', 'ArrowDown', 'lan'], ['missions', 'ArrowRight', 'missions'], ['missions', 'ArrowUp', 'missions'],
-    ['workshop', 'ArrowUp', 'match'], ['workshop', 'ArrowLeft', 'tournament'], ['workshop', 'ArrowRight', 'lan'], ['workshop', 'ArrowDown', 'rules'],
-    ['lan', 'ArrowUp', 'missions'], ['lan', 'ArrowLeft', 'workshop'], ['lan', 'ArrowRight', 'lan'], ['lan', 'ArrowDown', 'rules'],
+    ['workshop', 'ArrowUp', 'match'], ['workshop', 'ArrowLeft', 'tournament'], ['workshop', 'ArrowRight', 'lan'], ['workshop', 'ArrowDown', 'online'],
+    ['lan', 'ArrowUp', 'missions'], ['lan', 'ArrowLeft', 'workshop'], ['lan', 'ArrowRight', 'lan'], ['lan', 'ArrowDown', 'online'],
+    ['online', 'ArrowUp', 'workshop'], ['online', 'ArrowDown', 'rules'], ['online', 'ArrowLeft', 'online'],
     // Hàng mục nhỏ dưới 4 ô: Luật chơi · Robot mẫu.
-    ['rules', 'ArrowRight', 'robots'], ['rules', 'ArrowUp', 'workshop'], ['rules', 'ArrowLeft', 'rules'], ['rules', 'ArrowDown', 'rules'],
-    ['robots', 'ArrowLeft', 'rules'], ['robots', 'ArrowUp', 'workshop'], ['robots', 'ArrowRight', 'robots'], ['robots', 'ArrowDown', 'robots'],
+    ['rules', 'ArrowRight', 'robots'], ['rules', 'ArrowUp', 'online'], ['rules', 'ArrowLeft', 'rules'], ['rules', 'ArrowDown', 'rules'],
+    ['robots', 'ArrowLeft', 'rules'], ['robots', 'ArrowUp', 'online'], ['robots', 'ArrowRight', 'robots'], ['robots', 'ArrowDown', 'robots'],
     ['match', 'Enter', 'match'], ['missions', 'KeyW', 'missions'],
   ]
   for (const [from, key, to] of rows) assert.equal(tileMove(from, key), to, `${from} + ${key}`)

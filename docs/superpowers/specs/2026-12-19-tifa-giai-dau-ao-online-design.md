@@ -34,6 +34,8 @@ Còn thiếu: kết quả các cụm sân gom về một chỗ, xem trực tiế
 - (19/12) **Máy Host là máy liên lạc với máy chủ TiFa**; **máy trạm** của các đội cài **TiFa bản desktop** và chỉ nối LAN vào máy Host.
 - (19/12) **TiFa desktop không cần đăng nhập.** Đăng nhập Thing Notebook chỉ để **vào giải đấu** (máy Host) hoặc **đấu online**; không đăng nhập thì vẫn tự đấu với AI hoặc với bạn trong mạng LAN.
 - (19/12) Một **khu vực** đồng nhất **50–100 đội**; mỗi **bảng 8–30 đội** là tối đa.
+- (19/12, lần 3) **Hai bản TiFa:** **TiFa Desktop** (kho công khai ThingEdu/thingbot-sim, không cần đăng nhập) và **TiFa Server** (tifa.thing.io.vn, tài khoản Thing Notebook). Mã máy chủ (`scripts/tifa-web`) chuyển sang kho **riêng tư ThingEdu/tifa-server** (tách lịch sử bằng git subtree split); thay đổi máy chủ từ nay làm ở kho đó.
+- (19/12, lần 3) Màn chính TiFa Desktop có ô **Giải đấu ảo · Thi online** (trước đó nút máy Host nằm sâu trong màn Giải đấu nên không thấy).
 
 ## 4. Kiến trúc
 
