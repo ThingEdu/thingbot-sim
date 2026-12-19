@@ -258,19 +258,41 @@ pub fn start_listener(list: RoomList, port: u16) -> BgTask {
     })
 }
 
-/// Các địa chỉ IPv4 LAN của máy này (hiện cho bạn máy khách nhập tay).
+/// Địa chỉ có nên hiện cho bạn máy khách gõ tay không: bỏ loopback, link-local và dải 100.64.0.0/10 (Tailscale / mạng
+/// nhà mạng — máy khách trong phòng thi không tới được, gõ nhầm thì không vào được phòng).
+pub fn lan_visible(ip: Ipv4Addr) -> bool {
+    let o = ip.octets();
+    !ip.is_loopback() && !ip.is_link_local() && !(o[0] == 100 && (64..128).contains(&o[1]))
+}
+
+/// Các địa chỉ IPv4 LAN của máy này (hiện cho bạn máy khách nhập tay): địa chỉ mạng riêng (192.168 / 10 / 172.16) trước.
 pub fn local_addrs() -> Vec<String> {
-    let mut v: Vec<String> = if_addrs::get_if_addrs()
+    let mut v: Vec<Ipv4Addr> = if_addrs::get_if_addrs()
         .unwrap_or_default()
         .into_iter()
         .filter_map(|i| match i.addr {
-            if_addrs::IfAddr::V4(a) if !a.ip.is_loopback() && !a.ip.is_link_local() => Some(a.ip.to_string()),
+            if_addrs::IfAddr::V4(a) if lan_visible(a.ip) => Some(a.ip),
             _ => None,
         })
         .collect();
-    v.sort();
+    v.sort_by_key(|ip| (!ip.is_private(), *ip));
     v.dedup();
-    v
+    v.into_iter().map(|ip| ip.to_string()).collect()
+}
+
+/// Lời báo khi máy khách không nối được tới máy chủ phòng — mỗi nguyên nhân một lời, chỉ chỗ sửa.
+pub fn connect_error_text(remote: SocketAddr, e: Option<&std::io::Error>) -> String {
+    use std::io::ErrorKind as K;
+    let ip = remote.ip();
+    match e {
+        None => format!("Máy {ip} không trả lời sau 3 giây — máy đó có cùng mạng Wi-Fi không? Tường lửa máy đó có chặn TiFa không (Mac: Cài đặt › Mạng › Tường lửa; Windows: cho TiFa qua tường lửa, mạng Private)?"),
+        Some(e) if e.kind() == K::ConnectionRefused => format!("Máy {ip} chưa mở phòng — trên máy đó bấm Tạo phòng trước."),
+        // macOS trả "No route to host" (65) khi TiFa chưa được phép dùng Mạng cục bộ.
+        Some(e) if e.raw_os_error() == Some(65) || e.kind() == K::HostUnreachable || e.kind() == K::PermissionDenied => format!(
+            "Máy này không tới được {ip}. Trên Mac: Cài đặt hệ thống › Quyền riêng tư & Bảo mật › Mạng cục bộ (Local Network) › bật TiFa, rồi thử lại. Nếu đã bật: kiểm tra hai máy cùng mạng Wi-Fi."
+        ),
+        Some(e) => format!("Không nối được {remote}: {e}"),
+    }
 }
 
 /// Địa chỉ nhập tay: "192.168.1.5" hoặc "192.168.1.5:47290".
@@ -334,6 +356,12 @@ pub fn lan_rooms(state: tauri::State<'_, LanState>) -> Vec<Room> {
 #[tauri::command]
 pub async fn lan_connect(state: tauri::State<'_, LanState>, addr: String) -> Result<u16, String> {
     let remote = parse_addr(&addr).ok_or_else(|| format!("Địa chỉ không đúng: {addr}"))?;
+    // Thử nối trước để báo đúng nguyên nhân (ống nối chỉ đóng im lặng khi hỏng). Hub bỏ kết nối thử vì không bắt tay WebSocket.
+    match tokio::time::timeout(Duration::from_secs(3), TcpStream::connect(remote)).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(e)) => return Err(connect_error_text(remote, Some(&e))),
+        Err(_) => return Err(connect_error_text(remote, None)),
+    }
     let proxy = start_proxy(remote).await.map_err(|e| e.to_string())?;
     let port = proxy.port;
     *state.proxy.lock().unwrap() = Some(proxy);
@@ -442,6 +470,34 @@ mod tests {
         tx.send_to(&beacon_payload("A", 47290, 1), ("127.0.0.1", port)).await.unwrap();
         tokio::time::sleep(Duration::from_millis(200)).await;
         assert_eq!(list.list().len(), 1);
+    }
+
+    #[test]
+    fn lan_addrs_hide_tailscale_and_explain_errors() {
+        assert!(!lan_visible("100.123.79.7".parse().unwrap()), "Tailscale không hiện cho bạn gõ");
+        assert!(lan_visible("100.20.1.1".parse().unwrap()));
+        assert!(lan_visible("192.168.1.183".parse().unwrap()));
+        assert!(!lan_visible("169.254.3.3".parse().unwrap()));
+        let r: SocketAddr = "192.168.1.132:47290".parse().unwrap();
+        let refused = std::io::Error::from(std::io::ErrorKind::ConnectionRefused);
+        assert!(connect_error_text(r, Some(&refused)).contains("chưa mở phòng"));
+        let no_route = std::io::Error::from_raw_os_error(65);
+        assert!(connect_error_text(r, Some(&no_route)).contains("Mạng cục bộ"));
+        assert!(connect_error_text(r, None).contains("Tường lửa"));
+    }
+
+    #[tokio::test]
+    async fn probe_connection_does_not_take_guest_slot() {
+        // lan_connect nối thử TCP rồi bỏ: hub không được coi đó là khách.
+        let hub = start_hub("127.0.0.1:0".parse().unwrap()).await.unwrap();
+        let url = format!("ws://{}", hub.addr);
+        let (mut host, _) = connect_async(&url).await.unwrap();
+        drop(TcpStream::connect(hub.addr).await.unwrap());
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let (mut guest, _) = connect_async(&url).await.unwrap();
+        assert_eq!(next_data(&mut host).await, note("peer", "\"on\":true"));
+        guest.send(Message::text("{\"t\":\"x\"}")).await.unwrap();
+        assert_eq!(next_data(&mut host).await, Message::text("{\"t\":\"x\"}"), "khách thật vào được sau kết nối thử");
     }
 
     #[test]

@@ -39,7 +39,15 @@ export function splitRects(w: number, h: number): [ViewRect, ViewRect] {
 }
 /** Góc nhìn thật của một nửa màn chia đôi: Toàn sân (cả sân từ trên cao, chung cho mọi người) thành Ghế lái của liên minh robot đó. */
 export function splitView(v: CameraView): CameraView {
-  return v === 'field' || v === 'orbit' ? 'driver' : v
+  return v === 'field' || v === 'orbit' ? 'follow' : v
+}
+
+/**
+ * Chia đôi màn hình: camera Theo robot không xoay theo robot mà luôn nhìn từ phía Khu Điều Khiển ra sân (như UrSim:
+ * chỉ trượt theo robot) — hai bạn lái cạnh nhau không bị chóng mặt, trái / phải trên màn khớp trái / phải ngoài đời.
+ */
+export function fieldFollow(p: { x: number; z: number; yaw: number }): { x: number; z: number; yaw: number } {
+  return { x: p.x, z: p.z, yaw: 0 }
 }
 
 export interface FanrocScene {
@@ -911,6 +919,21 @@ export function createScene(el: HTMLElement): FanrocScene {
     }
   }
   /**
+   * Theo robot khi chia đôi: nhìn cố định từ phía Khu Điều Khiển (fieldFollow). Robot còn sát rào (lúc xuất phát) thì
+   * camera không lùi vào Khu Điều Khiển (bàn / rào che mất robot) mà dừng ở mép sân và lên cao bù phần không lùi được.
+   */
+  function splitFollowPose(p: { x: number; z: number; yaw: number }, zoom: number): { pos: THREE.Vector3; target: THREE.Vector3 } {
+    const f = followPose(fieldFollow(p), zoom)
+    const edge = DRIVER_Z.z0 - 0.02
+    if (f.pos.z > edge) {
+      const over = f.pos.z - edge
+      f.pos.y += over * 0.45
+      f.pos.z = edge
+      f.target.z += over * 0.25
+    }
+    return f
+  }
+  /**
    * Mắt người lái đứng sau Khu Điều Khiển của liên minh robot `robot`, cao và lùi xa để thấy trọn sân cả Khu Xuất Phát
    * (góc mặc định của trận, anh Tuấn 10/11: nhìn rộng); khung dọc (hay nửa màn chia đôi) thì lùi xa thêm như Toàn sân.
    */
@@ -938,7 +961,7 @@ export function createScene(el: HTMLElement): FanrocScene {
     if (!pair) return
     const r = robots[pair[1]]
     if (viewB === 'follow' && r) {
-      const f = followPose(r.pose, zoomB)
+      const f = splitFollowPose(r.pose, zoomB)
       const k = cameraB.position.distanceTo(f.pos) > 0.12 ? 1 : 0.15
       cameraB.position.lerp(f.pos, k)
       targetB.lerp(f.target, k)
@@ -959,7 +982,7 @@ export function createScene(el: HTMLElement): FanrocScene {
       return
     }
     if (view === 'follow' && robots[followIdx]) {
-      const { pos, target } = followPose(robots[followIdx].pose, followZoom)
+      const { pos, target } = pair ? splitFollowPose(robots[followIdx].pose, followZoom) : followPose(robots[followIdx].pose, followZoom)
       // Ở tốc độ xem cao robot đi xa mỗi khung: bám thẳng khi lệch nhiều, chỉ làm mượt khi lệch ít.
       const k = zoomEase > 0 ? (zoomEase--, 0.12) : camera.position.distanceTo(pos) > 0.12 ? 1 : 0.15
       camera.position.lerp(pos, k)

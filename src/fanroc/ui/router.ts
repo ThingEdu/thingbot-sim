@@ -17,7 +17,7 @@ export const SCREENS: readonly Screen[] = ['home', 'match', 'practice', 'worksho
  * Camera mặc định khi vào màn (spec §6.5; camera không lưu — §8.7): màn chính quay chậm quanh sân, trận / đấu tập
  * Ghế lái, Xưởng theo robot của em, nhiệm vụ toàn sân (thấy rõ vệt), giải đấu (ghi danh, Pit) toàn sân.
  */
-export function defaultCamera(s: Screen): CameraView {
+export function defaultCamera(s: Screen, players: 1 | 2 = 1): CameraView {
   switch (s) {
     case 'home':
     case 'rules':
@@ -28,7 +28,8 @@ export function defaultCamera(s: Screen): CameraView {
     case 'practice':
     case 'tmatch':
     case 'lanmatch':
-      return 'driver'
+      // Hai bạn (chia đôi màn hình): mỗi nửa bám robot của mình như UrSim (anh Tuấn 19/12).
+      return players === 2 ? 'follow' : 'driver'
     case 'workshop':
       return 'follow'
     default:

@@ -20,7 +20,7 @@ import { GameSession, type Driver, type SeatSpec } from './game.ts'
 import type { Skill } from './agent.ts'
 import { RobotLink, type LinkState } from './link.ts'
 import type { RobotConfig } from './robots.ts'
-import { PadSeats, PS2_NEUTRAL, type SeatStatus } from './gamepad.ts'
+import { PadSeats, PadSetup, padUsable, PS2_NEUTRAL, SETUP_ORDER, SETUP_TEXT, type SeatStatus } from './gamepad.ts'
 import { KeyPad, layoutFor, mergePad, typing } from './keys.ts'
 import { effectiveSpeed } from './pace.ts'
 import { configControls, createEditors, workerCount } from './editor.ts'
@@ -681,7 +681,7 @@ async function start(): Promise<void> {
       draft: (p, cfg) => drafts.has(p, cfg),
       draftMsg: pickMsg,
       warn: (p, cfg) => (runMine ? oldWarn(p, cfg) : null),
-      pads: seats.read().status.filter((s) => s === 'ok').length,
+      pads: seats.read().status.filter(padUsable).length,
     }),
     {
       saveDraft(p, cfg) {
@@ -1020,7 +1020,26 @@ async function start(): Promise<void> {
     layout2p: players() === 2,
     pads: (() => {
       const { status, ids } = seats.read()
-      return { lines: [padLine(status[0], ids[0], 1), padLine(status[1], ids[1], 2)], ready: status.filter((s) => s === 'ok').length }
+      const su = seats.setup
+      return {
+        lines: [padLine(status[0], ids[0], 1), padLine(status[1], ids[1], 2)],
+        ready: status.filter(padUsable).length,
+        seats: [0, 1].map((i) => ({ present: status[i] !== 'none' && status[i] !== 'lost', custom: status[i] === 'custom' })),
+        setup: su && su.wizard.current ? { n: su.seat + 1, step: su.wizard.index, count: SETUP_ORDER.length, text: SETUP_TEXT[su.wizard.current] } : null,
+        startSetup: (seat) => ((seats.setup = { seat, wizard: new PadSetup() }), reopen()),
+        skipStep: () => {
+          seats.setup?.wizard.skip()
+          finishPadSetup()
+          reopen()
+        },
+        cancelSetup: () => ((seats.setup = null), reopen()),
+        resetPad: (seat) => {
+          const id = seats.read().ids[seat]
+          if (id) seats.store.set(id, null)
+          reopen()
+        },
+        swapPads: () => (seats.swap(), reopen()),
+      }
     })(),
     layoutLocked: tourLocksLayout() ? TOUR_LAYOUT_LOCKED : undefined,
     setLayout2p: (v) => {
@@ -1170,7 +1189,7 @@ async function start(): Promise<void> {
     if (next === 'workshop' || isMatch()) editors.show(next === 'workshop' ? wsPlayer : 0)
     if (next === 'tmatch') editors.show(Math.max(0, PLAYERS.findIndex((p) => tourSeat(p) >= 0)))
     if (next === 'lanmatch') editors.show(0)
-    cam = defaultCamera(next)
+    cam = defaultCamera(next, players())
   }
   /** Sau khi phiên mới đã dựng: hiện màn phủ (màn chính / màn chờ). */
   const shown = (next: Screen) => {
@@ -1224,9 +1243,15 @@ async function start(): Promise<void> {
   /** Tên tay cầm gọn: bỏ phần "(Vendor: … Product: …)" / "(STANDARD GAMEPAD …)" của trình duyệt. */
   const padName = (id: string | null | undefined) => (id ?? '').replace(/\s*\(.*\)\s*$/, '').replace(/^[0-9a-f]+-[0-9a-f]+-/i, '').trim()
   const padLine = (st: SeatStatus | undefined, id: string | null | undefined, n: number) =>
-    st === 'ok' ? `Tay ${n}: đã nhận${padName(id) ? ` — ${padName(id)}` : ''}` : st === 'nonstandard' ? `Tay ${n}: chưa hỗ trợ — dùng bàn phím` : st === 'lost' ? `Tay ${n}: vừa rút ra` : `Tay ${n}: chưa cắm — dùng bàn phím`
+    st === 'ok' || st === 'custom' || st === 'guessed'
+      ? `Tay ${n}: đã nhận${padName(id) ? ` — ${padName(id)}` : ''}${st === 'custom' ? ' · nút đã cài' : st === 'guessed' ? ' · nút đang đoán' : ''}`
+      : st === 'nonstandard'
+        ? `Tay ${n}: chưa đoán được nút — bấm Cài nút`
+        : st === 'lost'
+          ? `Tay ${n}: vừa rút ra`
+          : `Tay ${n}: chưa thấy — cắm rồi thì bấm một nút trên tay (bàn phím vẫn lái được)`
   const padText = (st: SeatStatus | undefined, n: number) =>
-    st === 'ok' ? `Tay PS2 thứ ${n}: đã nhận` : st === 'nonstandard' ? `Tay thứ ${n} không chuẩn — dùng bàn phím` : `Chưa có tay PS2 thứ ${n} — dùng bàn phím`
+    padUsable(st) ? `Tay PS2 thứ ${n}: đã nhận` : st === 'nonstandard' ? `Tay thứ ${n} chưa đoán được nút — ⚙ › Cài nút` : `Chưa thấy tay thứ ${n} — cắm rồi bấm một nút trên tay (hoặc dùng bàn phím)`
   const pitView = (t: TournamentState): PitView => ({
     state: t,
     rows: standingRows(t, (e) => tourLabel(e.player ?? 0)),
@@ -1772,7 +1797,7 @@ async function start(): Promise<void> {
   /** Tay PS2 ảo của bạn p ở khung này: tay thật (khi có tín hiệu) thắng bàn phím. */
   const padOf = (p: Player, real: (Record<string, number> | null)[]) =>
     mergePad(real[p] ?? null, keypads[p]?.state((screen === 'mission' && mission ? mission.robot : cfgOf(p)).drive) ?? PS2_NEUTRAL)
-  const inputOf = (p: Player, status: SeatStatus[]): 'Bàn phím' | 'Tay PS2' => (status[p] === 'ok' && !keypads[p]?.active() ? 'Tay PS2' : 'Bàn phím')
+  const inputOf = (p: Player, status: SeatStatus[]): 'Bàn phím' | 'Tay PS2' => (padUsable(status[p]) && !keypads[p]?.active() ? 'Tay PS2' : 'Bàn phím')
 
   /** Thanh chạy + thanh trạng thái + tô khối, theo thẻ đang mở. */
   let fps = 60
@@ -1883,7 +1908,28 @@ async function start(): Promise<void> {
   let lastPreview = 0
   let lastIdleDraw = 0
   let padSig = ''
+  /** Cài nút: đưa tư thế tay thật của ghế đang cài vào trình cài mỗi khung; xong thì lưu theo id tay. */
+  function padSetupTick(): void {
+    const su = seats.setup
+    if (!su) return
+    const raw = seats.raw(su.seat)
+    if (!raw) return
+    const before = su.wizard.index
+    su.wizard.update(raw)
+    if (finishPadSetup()) reopen()
+    else if (su.wizard.index !== before && popover.shown) reopen()
+  }
+  /** Cài xong (hay bỏ qua tới bước cuối): lưu bố cục theo id tay (bỏ qua hết thì không lưu gì). */
+  function finishPadSetup(): boolean {
+    const su = seats.setup
+    if (!su?.wizard.done) return false
+    const raw = seats.raw(su.seat)
+    if (raw && Object.keys(su.wizard.mapping).length) seats.store.set(raw.id, su.wizard.mapping)
+    seats.setup = null
+    return true
+  }
   const frame = (now: number) => {
+    padSetupTick()
     const { pads, status, ids } = seats.read()
     // Cắm / rút tay lúc ⚙ đang mở: vẽ lại để dòng "Tay cầm" luôn đúng.
     const sig = `${status.join()}|${ids.join()}`

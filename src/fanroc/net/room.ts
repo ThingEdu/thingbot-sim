@@ -19,6 +19,9 @@ export const REJOIN_MS = 10_000
 export const COUNTDOWN_MS = 3000
 /** Máy khách đo độ trễ mỗi chừng này ms. */
 export const PING_MS = 1000
+/** Máy khách đã nối mà máy chủ không chào (welcome / reject) sau chừng này ms ⇒ báo rồi về màn tìm phòng (19/12: trước đây chờ mãi). */
+export const WELCOME_MS = 6000
+export const NO_WELCOME = 'Đã nối tới máy chủ nhưng TiFa bên đó không trả lời. Trên máy chủ: mở TiFa (cùng phiên bản) › Thi qua mạng LAN › Tạo phòng, rồi vào lại.'
 
 export interface TeamInfo {
   /** Tên đội ô trái (bạn 1). */
@@ -330,10 +333,12 @@ export class GuestRoom extends Room {
   private lastPing = 0
   private reconnecting = false
   private nextTry = 0
+  private readonly bornAt: number
 
   constructor(t: Transport, info: TeamInfo, now: () => number = () => performance.now()) {
     super(t, 'waiting', now)
     this.info = info
+    this.bornAt = now()
     this.hello()
   }
 
@@ -373,6 +378,13 @@ export class GuestRoom extends Room {
 
   tick(): void {
     const t = this.now()
+    if (this.stage === 'waiting' && t - this.bornAt > WELCOME_MS) {
+      this.rejected = NO_WELCOME
+      this.stage = 'closed'
+      this.transport.close()
+      this.changed()
+      return
+    }
     if (this.stage === 'countdown' && t >= this.goAt) {
       this.stage = 'playing'
       this.changed()

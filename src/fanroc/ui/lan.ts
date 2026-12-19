@@ -202,6 +202,8 @@ export function createLanScreen(root: HTMLElement, act: LanActions): LanScreen {
         el('div', 'ln-ip', v.addrs.join(' · ') || '(không thấy card mạng)'),
       )
       ip.dataset.key = 'ma-phong'
+      if (!v.online && !v.guest)
+        ip.append(el('div', 'ln-cap', 'Máy bạn báo không tới được máy này? Tường lửa máy này phải cho TiFa nhận kết nối — Mac: Cài đặt hệ thống › Mạng › Tường lửa; Windows: lần đầu Tạo phòng bấm Cho phép (Allow) cho mạng Private.'))
       out.push(ip)
     }
     const two = el('div', 'ln-two')
