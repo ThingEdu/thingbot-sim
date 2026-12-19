@@ -59,6 +59,11 @@ import { brandStrip } from './ui/brand.ts'
 import { createLanScreen, lanSeats, localSeat, teamInfo, type LanView, type Role } from './ui/lan.ts'
 import { lanBackend, type LanRoom } from './net/backend.ts'
 import { createBtcScreen } from './ui/btc.ts'
+import { createGiaiHost, type GiaiHostView } from './ui/giai-host.ts'
+import { GiaiApi, LoiApi, mayChu } from './giai/api.ts'
+import { HangCho } from './giai/hang-cho.ts'
+import { gheDoi, ketQuaTuTran, lichBang } from './giai/host.ts'
+import type { GiaiCongKhai, GiaiTomTat, TranDau } from './giai/types.ts'
 import { GuestRoom, HostRoom, type TeamInfo } from './net/room.ts'
 import { wsTransport } from './net/transport.ts'
 import { apply as applySnapshot, capture, decode, encode } from './net/snapshot.ts'
@@ -270,6 +275,8 @@ async function start(): Promise<void> {
       const L = lan
       const host = L.room instanceof HostRoom ? L.room : null
       const s = lanSeats(L.host!, L.guest!)
+      // Trận giải đấu ảo ở máy Host: cả bốn ghế mang tên đội theo lịch bảng (máy trạm vẫn hiện tên của máy nó).
+      if (host && giaiTran) s.teams = [...giaiTran.ten]
       list = s.who.map((w, i) => {
         let driver: Driver
         if ('agent' in w) driver = { kind: 'agent', skill: w.agent }
@@ -750,6 +757,7 @@ async function start(): Promise<void> {
       showTour('register')
     },
     btc: () => void go('btc'),
+    giaiHost: () => void go('giaiHost'),
     home: () => void go('home'),
   })
   const tControls = PLAYERS.map((p) => configControls(() => cfgOf(p), (cfg) => editors.setConfig(p, cfg)))
@@ -1088,7 +1096,10 @@ async function start(): Promise<void> {
     tScreen.hide()
     lanScreen.hide()
     btcScreen.hide()
+    giaiHostScreen.hide()
+    giaiHostScreen.dongXacNhan()
     if (next !== 'lan' && next !== 'lanmatch' && lan) closeLan(null)
+    if (next !== 'lan' && next !== 'lanmatch' && next !== 'giaiHost') giaiTran = null
     missionList.hide()
     if (next !== 'mission') missionHud.hide()
     mrun = null
@@ -1165,6 +1176,7 @@ async function start(): Promise<void> {
     else if (next === 'tournament') showTour(tourCorrupt ? 'corrupt' : !tour ? 'register' : nextMatch(tour) === null ? 'podium' : 'pit')
     else if (next === 'lan') showLan()
     else if (next === 'btc') void btcScreen.show()
+    else if (next === 'giaiHost') void moGiai()
   }
   let going = Promise.resolve()
   /** Đổi màn; 'mission' cần `arg.id` (thiếu ⇒ nhiệm vụ vừa làm). Nhiệm vụ trận (12) mở màn Trận lẻ, robot máy mức Dễ. */
@@ -1347,12 +1359,14 @@ async function start(): Promise<void> {
   let lanRoomsAt = 0
   const lanInfo = (role: Role): TeamInfo => {
     const second = role === 'host' ? 2 : 3
+    // Trận giải đấu ảo ở máy Host: hai ghế Đỏ mang tên hai đội Đỏ của trận theo lịch bảng.
+    const g = role === 'host' ? giaiTran : null
     return teamInfo({
-      names,
+      names: g ? [g.ten[0], g.ten[2]] : names,
       players: players(),
       robots: [cfgOf(0), players() === 2 ? cfgOf(1) : lineupConfig(second)],
       skill: settings.skill,
-      machine: TEAMS[second],
+      machine: g ? g.ten[2] : TEAMS[second],
       app: tauriConf.version,
     })
   }
@@ -1459,6 +1473,177 @@ async function start(): Promise<void> {
   })
   // ---------- Ban tổ chức: giải thật, trọng tài chấm bằng điện thoại (spec 2026-11-18-fanroc-btc-trong-tai-design.md) ----------
   const btcScreen = createBtcScreen(overlay, { home: () => void go('home'), tournament: () => void go('tournament'), sound })
+
+  // ---------- Giải đấu ảo: máy Host của một cụm sân (spec 2026-12-19-tifa-giai-dau-ao-online-design.md) ----------
+  // Chỉ máy Host đăng nhập (Bearer) và nói chuyện với máy chủ; máy các đội vào phòng LAN như thi LAN thường.
+  const giaiKV = (() => {
+    try { return globalThis.localStorage ?? null } catch { return null }
+  })()
+  const TOKEN_KEY = 'fanroc.giai.token'
+  const giaiApi = new GiaiApi(mayChu(), (() => {
+    try { return giaiKV?.getItem(TOKEN_KEY) ?? null } catch { return null }
+  })())
+  const hangCho = new HangCho(giaiKV)
+  const gh = {
+    buoc: 'dang-nhap' as 'dang-nhap' | 'chon' | 'bang',
+    loi: null as string | null,
+    busy: false,
+    ten: '',
+    ds: [] as GiaiTomTat[],
+    giai: null as GiaiCongKhai | null,
+    bangHost: [] as string[],
+    bangId: null as string | null,
+  }
+  /** Trận giải đang mở qua LAN ở máy Host; null = thi LAN thường. */
+  let giaiTran: { giaiId: string; bangId: string; tran: TranDau; ten: [string, string, string, string]; lanThi: number } | null = null
+  const giaiView = (): GiaiHostView => {
+    if (gh.buoc === 'bang' && gh.giai) return { buoc: 'bang', giai: gh.giai, bangHost: gh.bangHost, bangId: gh.bangId, cho: hangCho.ds(), loi: gh.loi, busy: gh.busy, ten: gh.ten }
+    if (gh.buoc === 'chon') return { buoc: 'chon', ds: gh.ds, loi: gh.loi, busy: gh.busy, ten: gh.ten }
+    return { buoc: 'dang-nhap', loi: gh.loi, busy: gh.busy, mayChu: giaiApi.base }
+  }
+  const showGiai = () => {
+    if (screen === 'giaiHost') giaiHostScreen.show(giaiView())
+  }
+  const luuToken = (t: string | null) => {
+    giaiApi.token = t
+    try {
+      if (t) giaiKV?.setItem(TOKEN_KEY, t)
+      else giaiKV?.removeItem?.(TOKEN_KEY)
+    } catch { /* bị chặn */ }
+  }
+  /** Chạy một việc gọi máy chủ: bận, lỗi hiện trên màn; hết phiên (401) ⇒ về đăng nhập. */
+  const giaiViec = async (f: () => Promise<void>) => {
+    gh.busy = true
+    gh.loi = null
+    showGiai()
+    try {
+      await f()
+    } catch (e) {
+      if (e instanceof LoiApi && e.status === 401) {
+        luuToken(null)
+        gh.buoc = 'dang-nhap'
+      }
+      gh.loi = e instanceof Error ? e.message : String(e)
+    } finally {
+      gh.busy = false
+      showGiai()
+    }
+  }
+  const taiGiai = async (id: string) => {
+    const r = await giaiApi.cuaToi(id)
+    gh.giai = r.giai
+    gh.bangHost = r.bangHost
+    if (!gh.bangId || !r.bangHost.includes(gh.bangId)) gh.bangId = r.bangHost[0] ?? null
+    gh.buoc = 'bang'
+  }
+  const dayHangCho = async () => {
+    const r = await hangCho.day(giaiApi)
+    if (r.bo.length) gh.loi = `Máy chủ không nhận: ${r.bo.join('; ')}`
+    if (r.loi) {
+      if (r.loi && /đăng nhập|phiên|máy khác/i.test(r.loi)) gh.loi = `${r.loi} — đăng nhập lại rồi bấm Gửi lại.`
+      else gh.loi = `Chưa gửi được (${r.loi}). Kết quả vẫn được giữ trong máy.`
+    }
+  }
+  const moGiai = async () => {
+    if (!giaiApi.token) {
+      // Bản web chạy ngay trên máy chủ đã qua cổng đăng nhập: dùng luôn phiên đó (đăng nhập lại sẽ đẩy chính máy này ra).
+      const toi = giaiApi.base === location.origin ? await giaiApi.toi().catch(() => null) : null
+      if (!toi) {
+        gh.buoc = 'dang-nhap'
+        return showGiai()
+      }
+      gh.ten = toi.username
+    }
+    await giaiViec(async () => {
+      if (hangCho.ds().length) await dayHangCho()
+      if (gh.giai) await taiGiai(gh.giai.id)
+      else {
+        gh.ds = await giaiApi.danhSach()
+        gh.buoc = 'chon'
+      }
+    })
+  }
+  const giaiHostScreen = createGiaiHost(overlay, {
+    dangNhap: (u, p) =>
+      void giaiViec(async () => {
+        const r = await giaiApi.dangNhap(u.trim(), p)
+        luuToken(r.token)
+        gh.ten = r.username
+        gh.ds = await giaiApi.danhSach()
+        gh.buoc = 'chon'
+      }),
+    dangXuat: () => {
+      luuToken(null)
+      gh.buoc = 'dang-nhap'
+      gh.giai = null
+      gh.loi = null
+      showGiai()
+    },
+    chonGiai: (id) => void giaiViec(() => taiGiai(id)),
+    veDanhSach: () =>
+      void giaiViec(async () => {
+        gh.giai = null
+        gh.ds = await giaiApi.danhSach()
+        gh.buoc = 'chon'
+      }),
+    chonBang: (id) => {
+      gh.bangId = id
+      showGiai()
+    },
+    xepLich: (perTeam) =>
+      void giaiViec(async () => {
+        const g = gh.giai
+        const b = g?.bang.find((x) => x.id === gh.bangId)
+        if (!g || !b) return
+        await giaiApi.datLich(g.id, b.id, lichBang(b.doi.map((d) => d.id), perTeam, Date.now() & 0x7fffffff))
+        await taiGiai(g.id)
+      }),
+    thi: (t) => {
+      const g = gh.giai
+      const b = g?.bang.find((x) => x.id === gh.bangId)
+      if (!g || !b) return
+      const ten = gheDoi(t).map((id) => b.doi.find((d) => d.id === id)?.ten ?? id)
+      // ten theo ghế [Đỏ0, Xanh0, Đỏ1, Xanh1]
+      giaiTran = { giaiId: g.id, bangId: b.id, tran: t, ten: ten as [string, string, string, string], lanThi: (b.ketQua[t.id]?.lanThi ?? 0) + 1 }
+      void go('lan').then(() => lanCreate())
+    },
+    guiLai: () => void giaiViec(async () => {
+      await dayHangCho()
+      if (gh.giai) await taiGiai(gh.giai.id)
+    }),
+    taiLai: () => void moGiai(),
+    home: () => void go('home'),
+  })
+  /** Hết trận LAN của giải ở máy Host: trọng tài xác nhận (đẩy lên) hoặc cho thi lại. */
+  const giaiXacNhan = (m: GameSession['match']) => {
+    const g = giaiTran
+    if (!g) return
+    const r = m.result()
+    const ghe = r.teams.map((t, k) => ({ score: t.score, penalty: penaltyPoints(m.pens[k], r.score.total) }))
+    giaiHostScreen.xacNhan(
+      {
+        tranId: g.tran.id,
+        doi: ghe.map((x, k) => ({ ten: g.ten[k], ben: k % 2 === 0 ? 'do' : 'xanh', diem: x.score, phat: x.penalty })),
+        diemTran: r.score.total,
+        heSo: r.score.multPct,
+        lanThi: g.lanThi,
+      },
+      {
+        xacNhan: (ghiChu) => {
+          const maGui = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`
+          hangCho.them({ giaiId: g.giaiId, bangId: g.bangId, tranId: g.tran.id, kq: ketQuaTuTran(g.tran, ghe, r.score.total, r.score.multPct, ghiChu, maGui), luc: Date.now() })
+          giaiTran = null
+          giaiHostScreen.dongXacNhan()
+          closeLan(null)
+          void go('giaiHost')
+        },
+        thiLai: () => {
+          giaiHostScreen.dongXacNhan()
+          lanAgain()
+        },
+      },
+    )
+  }
   /** Chấm mạng / đếm ngược / lời báo rớt mạng góc trên sân trong trận hai máy. */
   const lanBadge = document.createElement('div')
   lanBadge.className = 'ln-badge'
@@ -1654,6 +1839,7 @@ async function start(): Promise<void> {
           finishTourMatch(m)
           board.result(view, { home: () => void go('home'), next: () => void go('tournament') })
         } else if (screen === 'treplay') board.result(view, { home: () => void go('home'), next: () => void go('tournament'), nextLabel: 'Về Pit' })
+        else if (screen === 'lanmatch' && giaiTran && lan?.role === 'host') giaiXacNhan(m)
         else if (screen === 'lanmatch') board.result(view, { home: () => void go('home'), next: () => lanAgain(), nextLabel: 'Về phòng chờ' })
         else
           board.result(view, {

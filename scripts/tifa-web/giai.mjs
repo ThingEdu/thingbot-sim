@@ -114,7 +114,8 @@ export function ghiKetQua(g, bangId, tranId, user, kq, now) {
     if (!soHopLe(x?.diem, GIOI_HAN.diem) || !soHopLe(x?.phat, GIOI_HAN.diem)) sai(`Điểm đội ${d} không hợp lệ.`)
     doi[d] = { diem: x.diem, phat: x.phat }
   }
-  if (!soHopLe(kq.diemTran, GIOI_HAN.diem)) sai('Điểm trận không hợp lệ.')
+  // Điểm trận có thể âm (bóng sai màu trừ điểm, scoring.ts); điểm từng đội thì không (đã chặn 0 khi tính).
+  if (!(typeof kq.diemTran === 'number' && Number.isFinite(kq.diemTran) && Math.abs(kq.diemTran) <= GIOI_HAN.diem)) sai('Điểm trận không hợp lệ.')
   if (!(typeof kq.heSo === 'number' && kq.heSo >= GIOI_HAN.heSoMin && kq.heSo <= GIOI_HAN.heSoMax)) {
     sai(`Hệ số nhân phải trong ${GIOI_HAN.heSoMin}–${GIOI_HAN.heSoMax} %.`)
   }

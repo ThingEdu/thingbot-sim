@@ -95,6 +95,8 @@ test('ghiKetQua: đúng 4 đội của trận, số hợp lệ', () => {
   loi(() => ghiKetQua(g, 'b1', 't9', HOST, kq('a'), NOW), 404)
   loi(() => ghiKetQua(g, 'b1', 't1', { username: 'boss' }, kq('a'), NOW), 403)
   loi(() => ghiKetQua(g, 'b1', 't1', { username: 'host2@lang.vn' }, kq('a'), NOW), 403)
+  loi(() => ghiKetQua(g, 'b1', 't1', HOST, bo({ diemTran: -5001 }), NOW), 400)
+  assert.equal(ghiKetQua(g, 'b1', 't1', HOST, bo({ diemTran: -3 }), NOW).bang[0].ketQua.t1.diemTran, -3) // điểm trận âm được
   const g2 = ghiKetQua(g, 'b1', 't1', HOST, kq('a'), NOW + 9)
   const r = g2.bang[0].ketQua.t1
   assert.equal(r.lanThi, 1)

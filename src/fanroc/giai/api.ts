@@ -50,6 +50,8 @@ export class GiaiApi {
     this.token = r.token
     return r
   }
+  /** Ai đang đăng nhập (Bearer, hoặc cookie khi bản web chạy ngay trên máy chủ). */
+  toi(): Promise<{ kind: string; username: string }> { return this.goi('/api/toi') }
   danhSach(): Promise<GiaiTomTat[]> { return this.goi('/api/giai') }
   cuaToi(id: string): Promise<{ giai: GiaiCongKhai; bangHost: string[] }> { return this.goi(`/api/giai/${encodeURIComponent(id)}/cua-toi`) }
   async datLich(id: string, bangId: string, tranDau: TranDau[]): Promise<void> {

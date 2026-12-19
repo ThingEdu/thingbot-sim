@@ -73,7 +73,8 @@ test('router: camera mặc định theo màn (trận / đấu tập / Xưởng T
   assert.equal(defaultCamera('lan'), 'field')
   assert.equal(defaultCamera('lanmatch'), 'driver')
   assert.equal(defaultCamera('btc'), 'field')
-  assert.equal(SCREENS.length, 14)
+  assert.equal(defaultCamera('giaiHost'), 'field')
+  assert.equal(SCREENS.length, 15)
 })
 
 test('router: trận hai máy qua LAN có bảng điểm, khối; không thanh chạy (không ⏸ ⏭ ×2); phòng chờ phủ sân', () => {
