@@ -931,11 +931,11 @@ async function gameTests() {
     return `${t0.join(' · ')} → em chọn Xe Phân Loại: ${t1.join(' · ')} · nhiệm vụ 12: ${t2.join(' · ')}`
   })
 
-  await test('N3 màn chính: 5 ô (thêm Thi qua mạng LAN), Giải đấu chọn sẵn, phím mũi tên đổi ô, Enter ⇒ Giải đấu (màn ghi danh)', async (page) => {
+  await test('N3 màn chính: 6 ô (thêm Giải đấu ảo · Thi online), Giải đấu chọn sẵn, phím mũi tên đổi ô, Enter ⇒ Giải đấu (màn ghi danh)', async (page) => {
     await open(page)
     await page.waitForTimeout(800) // camera quay chậm vào chỗ
     const tiles = await page.locator('.hm[data-screen="home"] .hm-tile').evaluateAll((es) => es.map((e) => e.dataset.tile))
-    expect(JSON.stringify(tiles) === '["tournament","match","missions","workshop","lan"]', `ô: ${tiles.join(', ')}`)
+    expect(JSON.stringify(tiles) === '["tournament","match","missions","workshop","lan","online"]', `ô: ${tiles.join(', ')}`)
     const sel = () => page.locator('.hm-tile[aria-current="true"]').getAttribute('data-tile')
     expect((await sel()) === 'tournament', `ô chọn sẵn: ${await sel()}`)
     const line = await page.locator('.hm-sub').innerText()
@@ -1266,10 +1266,13 @@ async function gameTests() {
     const links = await page.locator('.hm[data-screen="home"] .hm-link').evaluateAll((es) => es.map((e) => `${e.dataset.link}:${e.textContent}`))
     expect(links.length === 2 && /^rules:Luật chơi/.test(links[0]) && /^robots:Robot mẫu/.test(links[1]), `mục nhỏ: ${links.join(' | ')}`)
     const tiles = await page.locator('.hm[data-screen="home"] .hm-tile').count()
-    expect(tiles === 5, `màn chính có ${tiles} ô`)
+    expect(tiles === 6, `màn chính có ${tiles} ô`)
+    await page.keyboard.press('ArrowDown')
+    const mid = await page.locator('.hm-tile[aria-current="true"]').getAttribute('data-tile')
+    expect(mid === 'online', `↓ từ Giải đấu ⇒ ${mid}`)
     await page.keyboard.press('ArrowDown')
     const cur = await page.locator('.hm-link[aria-current="true"]').getAttribute('data-link')
-    expect(cur === 'rules', `↓ từ Giải đấu ⇒ ${cur}`)
+    expect(cur === 'rules', `↓↓ từ Giải đấu ⇒ ${cur}`)
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => window.__fanroc.screen === 'rules')
     const rules = page.locator('.hm[data-screen="rules"]')

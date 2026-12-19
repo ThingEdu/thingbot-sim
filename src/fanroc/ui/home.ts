@@ -236,7 +236,7 @@ const TILE_TEXT: Record<TileId, { title: string; text: (i: HomeInfo) => (string 
     text: () => ['Lập trình robot của em bằng khối'],
   },
   lan: { title: 'Thi qua mạng LAN', text: () => ['Hai máy, hai liên minh · cùng Wi-Fi'] },
-  online: { title: 'Giải đấu ảo · Thi online', text: () => ['Đăng nhập Thing Notebook · máy Host cụm sân đẩy kết quả lên tifa.thing.io.vn'] },
+  online: { title: 'Giải đấu ảo · Thi online', text: () => ['Đăng nhập Thing Notebook · đấu với đội ở xa qua Internet · máy Host của giải đấu ảo'] },
 }
 
 const LINK_TEXT: Record<HomeLink, { title: string; text: string; icon: 'book' | 'robot' }> = {

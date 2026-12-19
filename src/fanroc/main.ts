@@ -65,7 +65,8 @@ import { HangCho } from './giai/hang-cho.ts'
 import { gheDoi, ketQuaTuTran, lichBang } from './giai/host.ts'
 import type { GiaiCongKhai, GiaiTomTat, TranDau } from './giai/types.ts'
 import { GuestRoom, HostRoom, type TeamInfo } from './net/room.ts'
-import { wsTransport } from './net/transport.ts'
+import type { Transport } from './net/transport.ts'
+import { chuanMa, lanNetBackend, onlineBackend, type NetBackend } from './net/online.ts'
 import { apply as applySnapshot, capture, decode, encode } from './net/snapshot.ts'
 import tauriConf from '../../src-tauri/tauri.conf.json' with { type: 'json' }
 
@@ -1101,6 +1102,11 @@ async function start(): Promise<void> {
     giaiHostScreen.dongXacNhan()
     if (next !== 'lan' && next !== 'lanmatch' && lan) closeLan(null)
     if (next !== 'lan' && next !== 'lanmatch' && next !== 'giaiHost') giaiTran = null
+    if (next !== 'lan' && next !== 'lanmatch' && netOnline) {
+      netOnline = null
+      lanChoose.rooms = []
+      lanChoose.addr = ''
+    }
     missionList.hide()
     if (next !== 'mission') missionHud.hide()
     mrun = null
@@ -1340,13 +1346,18 @@ async function start(): Promise<void> {
   }
 
   // ---------- Thi qua mạng LAN (spec 2026-11-18-fanroc-lan-design.md) ----------
-  const lanNet = lanBackend()
+  const lanRaw = lanNetBackend(lanBackend())
+  /** Đang ở Thi online (trạm chuyển trên máy chủ) thay cho LAN; null = LAN. */
+  let netOnline: NetBackend | null = null
+  const lanNet = (): NetBackend => netOnline ?? lanRaw
   /** Phòng đang mở (máy chủ / máy khách); null = chưa vào phòng (màn chọn Tạo / Vào phòng). */
   type Lan = {
     role: Role
     room: HostRoom | GuestRoom
-    /** Địa chỉ WebSocket tới hub / ống nối trên máy này (máy khách nối lại bằng địa chỉ này). */
-    url: string
+    /** Đường nối đã tạo phòng (LAN hoặc online) — đóng phòng gọi đúng đường này. */
+    net: NetBackend
+    /** Mở lại đường truyền (máy khách nối lại bằng hàm này). */
+    open: () => Promise<Transport>
     addrs: string[]
     host: TeamInfo | null
     guest: TeamInfo | null
@@ -1372,7 +1383,7 @@ async function start(): Promise<void> {
     })
   }
   const lanView = (): LanView => {
-    if (!lan) return { kind: 'choose', desktop: lanNet.desktop, rooms: lanChoose.rooms, addr: lanChoose.addr, note: lanChoose.note, busy: lanChoose.busy }
+    if (!lan) return { kind: 'choose', desktop: lanNet().desktop, rooms: lanChoose.rooms, addr: lanChoose.addr, note: lanChoose.note, busy: lanChoose.busy, online: lanNet().online }
     const r = lan.room
     const host = r instanceof HostRoom
     return {
@@ -1385,6 +1396,7 @@ async function start(): Promise<void> {
       addrs: lan.addrs,
       note: r.note,
       rtt: host ? (r.guestOnline ? r.rtt : null) : r.stage === 'waiting' ? null : r.rtt,
+      online: lan.net.online,
     }
   }
   const showLan = () => {
@@ -1398,7 +1410,7 @@ async function start(): Promise<void> {
     lanChoose.busy = false
     if (!L) return
     if (L.room.stage !== 'closed') L.room.leave()
-    void (L.role === 'host' ? lanNet.stopHost() : lanNet.leave()).catch(() => {})
+    void (L.role === 'host' ? L.net.stopHost() : L.net.leave()).catch(() => {})
   }
   const lanFail = (e: unknown) => {
     lanChoose.busy = false
@@ -1410,10 +1422,11 @@ async function start(): Promise<void> {
     lanChoose.busy = true
     lanChoose.note = null
     showLan()
+    const net = lanNet()
     try {
-      const { url, addrs } = await lanNet.host(names[0])
-      const room = new HostRoom(await wsTransport(url), lanInfo('host'))
-      const L: Lan = { role: 'host', room, url, addrs, host: room.info, guest: null, frame: 0, evSent: 0, snap: null }
+      const { open, addrs } = await net.host(names[0])
+      const room = new HostRoom(await open(), lanInfo('host'))
+      const L: Lan = { role: 'host', room, net, open, addrs, host: room.info, guest: null, frame: 0, evSent: 0, snap: null }
       room.onStart = (_seed, guest) => {
         L.guest = guest
         void go('lanmatch')
@@ -1423,21 +1436,22 @@ async function start(): Promise<void> {
       lanChoose.busy = false
       showLan()
     } catch (e) {
-      void lanNet.stopHost().catch(() => {})
+      void net.stopHost().catch(() => {})
       lanFail(new Error(`Không tạo được phòng: ${e instanceof Error ? e.message : String(e)}`))
     }
   }
   const lanJoin = async (addr: string) => {
     if (lan || lanChoose.busy) return
-    if (lanNet.desktop && !addr.trim()) return
+    const net = lanNet()
+    if (net.desktop && !addr.trim()) return
     lanChoose.busy = true
     lanChoose.note = null
     lanChoose.addr = addr
     showLan()
     try {
-      const url = await lanNet.join(addr)
-      const room = new GuestRoom(await wsTransport(url), lanInfo('guest'))
-      const L: Lan = { role: 'guest', room, url, addrs: [], host: null, guest: room.info, frame: 0, evSent: 0, snap: null }
+      const open = await net.join(addr)
+      const room = new GuestRoom(await open(), lanInfo('guest'))
+      const L: Lan = { role: 'guest', room, net, open, addrs: [], host: null, guest: room.info, frame: 0, evSent: 0, snap: null }
       room.onStart = (seed, host, guest) => {
         L.host = host
         L.guest = guest
@@ -1446,14 +1460,14 @@ async function start(): Promise<void> {
         else void go('lanmatch')
       }
       room.onSnapshot = (b) => (L.snap = b)
-      room.onReconnect = () => void wsTransport(url).then((t) => room.rejoin(t), () => room.rejoinFailed())
+      room.onReconnect = () => void open().then((t) => room.rejoin(t), () => room.rejoinFailed())
       room.onChange = showLan
       lan = L
       lanChoose.busy = false
       showLan()
     } catch (e) {
-      void lanNet.leave().catch(() => {})
-      lanFail(new Error(`Không vào được phòng ở ${addr || 'máy này'}: ${e instanceof Error ? e.message : String(e)}`))
+      void net.leave().catch(() => {})
+      lanFail(new Error(`Không vào được phòng ${net.online ? chuanMa(addr) : `ở ${addr || 'máy này'}`}: ${e instanceof Error ? e.message : String(e)}`))
     }
   }
   /** Hết trận ⇒ Về phòng chờ (đấu lại cùng đối thủ: hai bên bấm Sẵn sàng lại). */
@@ -1559,8 +1573,9 @@ async function start(): Promise<void> {
       if (hangCho.ds().length) await dayHangCho()
       if (gh.giai) await taiGiai(gh.giai.id)
       else {
-        gh.ds = await giaiApi.danhSach()
+        // Đã đăng nhập ⇒ màn chọn (Thi online luôn có) dù danh sách giải chưa tải được.
         gh.buoc = 'chon'
+        gh.ds = await giaiApi.danhSach()
       }
     })
   }
@@ -1570,8 +1585,8 @@ async function start(): Promise<void> {
         const r = await giaiApi.dangNhap(u.trim(), p)
         luuToken(r.token)
         gh.ten = r.username
-        gh.ds = await giaiApi.danhSach()
         gh.buoc = 'chon'
+        gh.ds = await giaiApi.danhSach()
       }),
     dangXuat: () => {
       luuToken(null)
@@ -1581,6 +1596,15 @@ async function start(): Promise<void> {
       showGiai()
     },
     chonGiai: (id) => void giaiViec(() => taiGiai(id)),
+    thiOnline: () => {
+      giaiTran = null
+      netOnline = onlineBackend({ base: giaiApi.base, token: giaiApi.token })
+      lanChoose.rooms = []
+      lanChoose.addr = ''
+      lanChoose.note = null
+      lanRoomsAt = 0
+      void go('lan')
+    },
     veDanhSach: () =>
       void giaiViec(async () => {
         gh.giai = null
@@ -1658,9 +1682,11 @@ async function start(): Promise<void> {
   /** Mỗi khung: phòng tick; máy chủ chạy sân + gửi ảnh chụp; máy khách áp ảnh chụp + gửi cổng; phòng đóng ⇒ về màn chọn. */
   const lanFrame = (dt: number, now: number) => {
     if (!lan) {
-      if (screen === 'lan' && lanNet.desktop && now - lanRoomsAt >= 1000) {
+      const net = lanNet()
+      if (screen === 'lan' && net.desktop && now - lanRoomsAt >= (net.online ? 3000 : 1000)) {
         lanRoomsAt = now
-        void lanNet.rooms().then((r) => {
+        void net.rooms().then((r) => {
+          if (net !== lanNet()) return
           lanChoose.rooms = r
           showLan()
         }, () => {})
@@ -1704,7 +1730,7 @@ async function start(): Promise<void> {
     if (screen === 'lanmatch') {
       const cd = r.countdown()
       const rtt = r instanceof HostRoom ? (r.guestOnline ? r.rtt : null) : r.rtt
-      lanBadge.textContent = r.note ?? (cd > 0 ? `Bắt đầu sau ${Math.ceil(cd)}…` : r.stage === 'loading' ? 'Đang chờ máy bạn dựng sân…' : `Mạng LAN · ${rtt === null ? '—' : `${Math.round(rtt)} ms`}`)
+      lanBadge.textContent = r.note ?? (cd > 0 ? `Bắt đầu sau ${Math.ceil(cd)}…` : r.stage === 'loading' ? 'Đang chờ máy bạn dựng sân…' : `${L.net.online ? 'Online' : 'Mạng LAN'} · ${rtt === null ? '—' : `${Math.round(rtt)} ms`}`)
       lanBadge.dataset.warn = String(r.note !== null)
       lanBadge.style.color = r.note ? '#ffcf5a' : '#eef2fa'
     }

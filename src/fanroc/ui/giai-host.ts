@@ -14,6 +14,8 @@ export interface GiaiHostActions {
   dangNhap(u: string, p: string): void
   dangXuat(): void
   chonGiai(id: string): void
+  /** Thi online với đội ở xa (trạm chuyển trên máy chủ); không vào giải. */
+  thiOnline(): void
   veDanhSach(): void
   chonBang(id: string): void
   xepLich(perTeam: number): void
@@ -35,9 +37,9 @@ export interface XacNhanView {
 const CSS = `
 .gh-in{max-width:980px}.gh-cap{opacity:.8;font-size:14px;margin:4px 0 10px}.gh-err{color:#ffb0b0;margin:8px 0;font-weight:700}
 .gh-form{display:grid;gap:8px;max-width:420px}.gh-form input,.gh-row input,.gh-xn textarea{padding:9px 10px;border-radius:9px;border:1px solid #ffffff33;background:#0006;color:#fff;font:inherit}
-.gh-list{display:grid;gap:6px;margin:8px 0}.gh-list button{text-align:left}
-.gh-in :is(.gh-tbl,.gh-tabs,.gh-list,.gh-sync,.gh-form) button{display:inline-flex;gap:6px;align-items:center;font:800 14px var(--font);border-radius:10px;padding:7px 14px;cursor:pointer;border:1px solid #fff4;background:#0006;color:#eef2fa}
-.gh-in :is(.gh-tbl,.gh-sync,.gh-form) button.main{background:#1fa860;border-color:#1fa860;color:#fff}.gh-in button[disabled]{opacity:.45;cursor:not-allowed}
+.gh-list{display:grid;gap:6px;margin:8px 0}.gh-online{background:#0b7f8f33;border:1px solid #0b7f8f;border-radius:12px;padding:12px 14px;margin:10px 0;max-width:640px}.gh-online h3{margin:0 0 4px}.gh-list button{text-align:left}
+.gh-in :is(.gh-tbl,.gh-tabs,.gh-list,.gh-sync,.gh-form,.gh-online) button{display:inline-flex;gap:6px;align-items:center;font:800 14px var(--font);border-radius:10px;padding:7px 14px;cursor:pointer;border:1px solid #fff4;background:#0006;color:#eef2fa}
+.gh-in :is(.gh-tbl,.gh-sync,.gh-form,.gh-online) button.main{background:#1fa860;border-color:#1fa860;color:#fff}.gh-in button[disabled]{opacity:.45;cursor:not-allowed}
 .gh-list button{display:block;width:100%}.gh-list small{opacity:.7;font-weight:600}
 .gh-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.gh-tabs button[data-on="true"]{background:#ff7a1a;border-color:#ff7a1a;color:#fff}
 .gh-tbl{width:100%;border-collapse:collapse;font-size:14px}.gh-tbl td{padding:6px 6px;border-bottom:1px solid #ffffff1f}
@@ -115,11 +117,12 @@ export function createGiaiHost(root: HTMLElement, act: GiaiHostActions): GiaiHos
     f.append(u, p, go)
     return [
       el('h1', undefined, 'Giải đấu ảo · Thi online'),
+      el('div', 'gh-cap', 'Đăng nhập tài khoản Thing Notebook (mentor của đội) để thi online với đội ở xa hoặc làm máy Host của giải.'),
       el('div', 'gh-cap', 'Máy Host của cụm sân đăng nhập tài khoản Thing Notebook được Ban tổ chức giao làm Host bảng. Máy các đội (máy trạm) không cần đăng nhập, chỉ vào phòng LAN của máy Host.'),
       ...(v.loi ? [el('div', 'gh-err', v.loi)] : []),
       f,
       el('div', 'gh-cap', `Máy chủ: ${v.mayChu}`),
-      el('div', 'gh-cap', 'Thi online với đội ở xa (không chung Wi-Fi): đang làm, chưa có trong bản này. Không đăng nhập vẫn đấu với AI hoặc thi qua mạng LAN.'),
+      el('div', 'gh-cap', 'Không đăng nhập vẫn đấu với AI hoặc thi qua mạng LAN.'),
       acts(btn('Về màn chính', act.home, undefined, 'home')),
     ]
   }
@@ -132,10 +135,18 @@ export function createGiaiHost(root: HTMLElement, act: GiaiHostActions): GiaiHos
       b.append(`${g.ten}`, el('small', undefined, ` · ${g.vung}${g.ngay ? ' · ' + g.ngay : ''}`))
       list.append(b)
     }
+    const online = el('div', 'gh-online')
+    online.append(
+      el('h3', undefined, 'Thi online'),
+      el('div', 'gh-cap', 'Đấu với đội ở xa qua Internet: một máy tạo phòng, gửi mã 6 ký tự cho đội bạn. Không tính vào giải.'),
+      btn('Thi online', act.thiOnline, 'main', 'thi-online'),
+    )
     return [
-      el('h1', undefined, 'Chọn giải'),
+      el('h1', undefined, 'Giải đấu ảo · Thi online'),
       el('div', 'gh-cap', `Đăng nhập: ${v.ten}`),
       ...(v.loi ? [el('div', 'gh-err', v.loi)] : []),
+      online,
+      el('h3', undefined, 'Giải đấu ảo — máy Host chọn giải'),
       list,
       acts(btn('Tải lại', act.taiLai), btn('Đăng xuất', act.dangXuat), btn('Về màn chính', act.home, undefined, 'home')),
     ]

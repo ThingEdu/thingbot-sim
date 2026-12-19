@@ -103,6 +103,7 @@ Học UrSim (`UrSim-rev/server/Lobby.ts`, `src/net/OnlineSession.ts`): máy ch�
 - `net/backend.ts` thêm nhánh web: `wss://tifa.thing.io.vn/ws-online?phong=…`; `room.ts`, `snapshot.ts`, `transport.ts` giữ nguyên.
 - Mục "Đấu Online" ở màn chính (bản web và bản cài): tạo phòng / vào phòng theo danh sách hoặc mã.
 - Kết quả trận online **không** vào giải; có thể có bảng thành tích sau (chưa làm).
+- **Đã làm (19/12, bản 0.9.7):** trạm `online.mjs` ở kho riêng ThingEdu/tifa-server (WebSocket viết tay, lời chào đầu `{t:'mo'|'vao', token}` rồi chuyển nguyên, `GET /api/online/phong` có `proto`, một tài khoản một phòng, phiên bị đẩy thì đóng ở nhịp ping 25 s, trần 300 phòng / 1000 kết nối / khung 1 MiB). App: `net/online.ts` (`NetBackend` chung LAN/online), màn phòng chờ LAN dùng lại với chữ "Thi online" + mã phòng; vào từ ô "Giải đấu ảo · Thi online" › đăng nhập › Thi online. Phép thử `scripts/e2e-online.mjs` (máy chủ thật, hai trình duyệt, không hub LAN).
 - Rủi ro: độ trễ qua Cloudflare (ảnh chụp ~30–60/s); bản đầu đo thực tế rồi giảm tần số ảnh chụp nếu cần. Chưa làm WebRTC đi thẳng như UrSim.
 
 ## 5. Không làm / chưa làm

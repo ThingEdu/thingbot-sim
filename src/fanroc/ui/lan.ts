@@ -42,7 +42,7 @@ export function teamInfo(o: { names: readonly [string, string]; players: 1 | 2; 
 }
 
 export type LanView =
-  | { kind: 'choose'; desktop: boolean; rooms: LanRoom[]; addr: string; note: string | null; busy: boolean }
+  | { kind: 'choose'; desktop: boolean; rooms: LanRoom[]; addr: string; note: string | null; busy: boolean; online?: boolean }
   | {
       kind: 'lobby'
       role: Role
@@ -53,6 +53,7 @@ export type LanView =
       addrs: string[]
       note: string | null
       rtt: number | null
+      online?: boolean
     }
 
 export interface LanActions {
@@ -151,15 +152,15 @@ export function createLanScreen(root: HTMLElement, act: LanActions): LanScreen {
   const choose = (v: Extract<LanView, { kind: 'choose' }>): HTMLElement[] => {
     const make = el('div', 'ln-box')
     make.append(
-      el('h3', undefined, 'Tạo phòng — máy này là máy chủ (liên minh Đỏ)'),
-      el('div', 'ln-cap', 'Máy chủ chạy sân, đồng hồ và trọng tài. Máy bạn vào phòng sẽ là liên minh Xanh.'),
+      el('h3', undefined, v.online ? 'Tạo phòng — máy này là chủ phòng (liên minh Đỏ)' : 'Tạo phòng — máy này là máy chủ (liên minh Đỏ)'),
+      el('div', 'ln-cap', v.online ? 'Chủ phòng chạy sân, đồng hồ và trọng tài. Gửi mã phòng 6 ký tự cho đội bạn; máy vào phòng là liên minh Xanh.' : 'Máy chủ chạy sân, đồng hồ và trọng tài. Máy bạn vào phòng sẽ là liên minh Xanh.'),
       acts(btn('Tạo phòng', act.create, 'main', 'create')),
     )
     const join = el('div', 'ln-box')
-    join.append(el('h3', undefined, 'Vào phòng — máy này là máy khách (liên minh Xanh)'))
+    join.append(el('h3', undefined, v.online ? 'Vào phòng — máy này là liên minh Xanh' : 'Vào phòng — máy này là máy khách (liên minh Xanh)'))
     if (v.desktop) {
       const list = el('div', 'ln-rooms')
-      if (!v.rooms.length) list.append(el('div', 'ln-cap', 'Đang tìm phòng trong mạng… (Wi-Fi chặn tìm phòng thì nhập IP máy chủ ở dưới)'))
+      if (!v.rooms.length) list.append(el('div', 'ln-cap', v.online ? 'Chưa có phòng nào đang chờ — nhập mã phòng đội bạn gửi ở dưới.' : 'Đang tìm phòng trong mạng… (Wi-Fi chặn tìm phòng thì nhập IP máy chủ ở dưới)'))
       for (const r of v.rooms) {
         const b = btn('', () => act.join(r.addr), undefined, `room-${r.addr}`)
         b.append(r.name, el('small', undefined, r.proto === PROTO ? r.addr : `${r.addr} · khác phiên bản`))
@@ -171,9 +172,9 @@ export function createLanScreen(root: HTMLElement, act: LanActions): LanScreen {
     const row = el('div', 'ln-row')
     const input = el('input')
     input.type = 'text'
-    input.placeholder = v.desktop ? 'IP máy chủ, vd. 192.168.1.23' : 'Hub trên máy này (trình duyệt)'
+    input.placeholder = v.online ? 'Mã phòng, vd. QWE234' : v.desktop ? 'IP máy chủ, vd. 192.168.1.23' : 'Hub trên máy này (trình duyệt)'
     input.value = v.addr
-    input.setAttribute('aria-label', 'Địa chỉ IP máy chủ')
+    input.setAttribute('aria-label', v.online ? 'Mã phòng' : 'Địa chỉ IP máy chủ')
     input.oninput = () => act.setAddr(input.value)
     input.onkeydown = (e) => {
       if (e.key === 'Enter') act.join(input.value)
@@ -183,7 +184,9 @@ export function createLanScreen(root: HTMLElement, act: LanActions): LanScreen {
     input.addEventListener('input', () => (go.disabled = v.busy || (v.desktop && !input.value.trim())))
     row.append(input, go)
     join.append(row)
-    const out: HTMLElement[] = [el('h1', undefined, 'Thi qua mạng LAN'), el('div', 'ln-cap', 'Hai máy cùng một mạng Wi-Fi / LAN, cùng phiên bản TiFa. Mỗi máy một liên minh, một hoặc hai bạn (⚙ › Hai bạn chơi).')]
+    const out: HTMLElement[] = v.online
+      ? [el('h1', undefined, 'Thi online'), el('div', 'ln-cap', 'Hai máy ở bất cứ đâu có Internet, cùng phiên bản TiFa, mỗi máy đăng nhập một tài khoản Thing Notebook. Mỗi máy một liên minh, một hoặc hai bạn (⚙ › Hai bạn chơi). Kết quả thi online không tính vào giải.')]
+      : [el('h1', undefined, 'Thi qua mạng LAN'), el('div', 'ln-cap', 'Hai máy cùng một mạng Wi-Fi / LAN, cùng phiên bản TiFa. Mỗi máy một liên minh, một hoặc hai bạn (⚙ › Hai bạn chơi).')]
     if (v.note) out.push(el('div', 'ln-note', v.note))
     out.push(el('div', 'ln-two'), acts(btn('Về màn chính', act.home, undefined, 'home')))
     out[out.length - 2].append(make, join)
@@ -194,7 +197,11 @@ export function createLanScreen(root: HTMLElement, act: LanActions): LanScreen {
     const out: HTMLElement[] = [el('h1', undefined, v.role === 'host' ? 'Phòng của máy này' : 'Đã vào phòng')]
     if (v.role === 'host') {
       const ip = el('div', 'ln-box')
-      ip.append(el('h3', undefined, 'Máy bạn nhập địa chỉ này nếu không thấy phòng'), el('div', 'ln-ip', v.addrs.join(' · ') || '(không thấy card mạng)'))
+      ip.append(
+        el('h3', undefined, v.online ? 'Mã phòng — gửi cho đội bạn' : 'Máy bạn nhập địa chỉ này nếu không thấy phòng'),
+        el('div', 'ln-ip', v.addrs.join(' · ') || '(không thấy card mạng)'),
+      )
+      ip.dataset.key = 'ma-phong'
       out.push(ip)
     }
     const two = el('div', 'ln-two')
