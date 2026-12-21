@@ -29,7 +29,7 @@ import { NEUTRAL } from './ports.ts'
 import { MISSION_SEED, MISSIONS } from './missions/data.ts'
 import { grade, loopEmpty, restWaits } from './missions/grade.ts'
 import { MissionRun, type RunView } from './missions/run.ts'
-import type { Mission } from './missions/types.ts'
+import type { Mission, RunRecord } from './missions/types.ts'
 import { PHYSICS_DT } from './world.ts'
 import { createScene, defaultQuality, type CameraView, type Quality } from './view/scene.ts'
 import { createHud, deadZoneLines } from './view/hud.ts'
@@ -69,6 +69,14 @@ import type { Transport } from './net/transport.ts'
 import { chuanMa, lanNetBackend, onlineBackend, type NetBackend } from './net/online.ts'
 import { apply as applySnapshot, capture, decode, encode } from './net/snapshot.ts'
 import tauriConf from '../../src-tauri/tauri.conf.json' with { type: 'json' }
+import { createThi, dongHoText, maNgauNhien, renderThiSide, viewThi, type ThiView, type TrangThaiThi } from './ui/thi.ts'
+import { ThiApi } from './thi/api.ts'
+import { HangChoThi } from './thi/hang-cho.ts'
+import { DongHo } from './thi/gio.ts'
+import { PhienThi } from './thi/phien.ts'
+import { LuotLai } from './thi/lai-tay.ts'
+import { diemLan, dungLaiTay, dungNhiemVu } from './thi/dung.ts'
+import type { DeDaDung, LuotCongKhai, LuotLaiGui, TrangThaiDoi, VaoThi } from './thi/types.ts'
 
 const shell = createShell(document.querySelector<HTMLElement>('#app')!, { thingblockUrl: THINGBLOCK_URL })
 const stage = shell.stage
@@ -459,6 +467,8 @@ async function start(): Promise<void> {
         busy: () => machineBusy,
       },
       setTournamentSeed: (n: number | null) => void (tourSeed = n),
+      /** Thi nhiệm vụ (phép thử e2e Task 12): view, lượt lái đang chạy, hàng chờ. */
+      thi: () => ({ view: thiView(), lai: thiLai ? { k: thiLai.k, t: thiLai.t, xong: thiLai.luot.xong, diem: thiLai.luot.diem } : null, cho: thiHang.ds() }),
       get screen() {
         return screen
       },
@@ -638,10 +648,11 @@ async function start(): Promise<void> {
     step: () => void stepBlock(),
     stop: () => {
       if (screen === 'mission') pressMission() // Dừng giữa lần chạy nhiệm vụ = bấm Chấm (R57 b)
-      editors.stop(editors.active)
+      if (!thiLai) editors.stop(editors.active) // lượt lái thi: Dừng = "Xong lượt" (bấm hai lần), TeleOp chạy tiếp
     },
     // Trận giải đã ghi kết quả thì không đấu lại (về Pit); chưa xong thì đấu lại từ đầu.
-    reset: () => void (screen === 'tmatch' && tour && nextMatch(tour) !== tourIndex ? go('tournament') : restart()),
+    // Lượt lái thi chạy liên tục: không Về chỗ cũ giữa lượt.
+    reset: () => void (thiLai ? undefined : screen === 'tmatch' && tour && nextMatch(tour) !== tourIndex ? go('tournament') : restart()),
     download: () => editors.download(editors.active),
     camera() {
       const k = CAMERAS.indexOf(cam)
@@ -866,7 +877,7 @@ async function start(): Promise<void> {
   })
 
   // ---------- Nhiệm vụ con rùa (màn ②) ----------
-  const missionHud = createMissionHud(stage, { grade: () => pressMission(), list: () => void go('missions') })
+  const missionHud = createMissionHud(stage, { grade: () => pressMission(), list: () => (thiLai ? thiXong() : void go(thiCua(mission) ? 'thi' : 'missions')) })
   /** Robot ghế 0 và trận của phiên `g` nhìn từ lần chạy nhiệm vụ. */
   const viewOf = (g: GameSession): RunView => ({
     get pose() {
@@ -887,6 +898,7 @@ async function start(): Promise<void> {
   })
   let missionView: RunView | null = null
   const showSide = () => {
+    if (thiCua(mission)) return thiSide() // Thi nhiệm vụ: danh sách là các nhiệm vụ của đề
     if (mission) renderSideList(shell.side.missions, missionCards(store), mission.id, (id) => void go('mission', { id }))
   }
   /** Phiên nhiệm vụ mới vừa dựng (vào màn, ▶, Về chỗ cũ): chưa có lần chạy, vệt xoá, mục tiêu chưa tích. */
@@ -895,13 +907,14 @@ async function start(): Promise<void> {
     mrun = null
     scene.trail(null)
     missionView = viewOf(game)
-    game.onStep = missionStep
+    game.onStep = thiLai && mission === thiLai.mission ? thiLaiStep : missionStep // lượt lái thi: chấm theo việc
     missionHud.hideResult()
     missionHud.goals(pendingGoals(mission), null)
   }
   /** ▶ ở màn ②: robot về chỗ xuất phát, vệt xoá, rồi chạy chương trình đang có trên vùng khối. */
   const startMission = async () => {
     if (!mission) return
+    if (thiCua(mission) && !thiChoChay(mission)) return // thi: đang lái / hết giờ ⇒ không chạy; ghi lúc ▶
     await restart()
     if (screen !== 'mission' || !mission || !missionView) return
     const program = editors.program(0)
@@ -925,6 +938,7 @@ async function start(): Promise<void> {
   /** Bấm Chấm / Dừng giữa lần chạy: chấm ngay. */
   const pressMission = () => {
     if (screen !== 'mission' || !mission) return
+    if (thiLai && mission === thiLai.mission) return thiXong() // lượt lái: Chấm = "Xong lượt"
     if (mrun && !mrun.done && missionView) {
       mrun.press(missionView)
       finishMission()
@@ -933,6 +947,7 @@ async function start(): Promise<void> {
   const nextOf = (m: Mission) => MISSIONS[MISSIONS.indexOf(m) + 1] ?? null
   /** Lưu kết quả (sao tốt nhất không giảm), hiện màn sao. */
   const showGraded = (m: Mission, r: ReturnType<typeof grade>, program: object | null) => {
+    if (thiCua(m)) return thiKetQua(m, r) // thi: xếp vào hàng gửi, không lưu tiến độ học
     const prev = store.mission(m.id)
     const next = mergeProgress(prev, r, program)
     const saved = saveMissionVerified(store, m.id, next)
@@ -1108,6 +1123,7 @@ async function start(): Promise<void> {
   const enter = (next: Screen, arg?: GoArg) => {
     captureDraft() // rời Xưởng (kể cả đổi bạn): giữ bản đang sửa
     flushMissionProgram() // rời / đổi nhiệm vụ: lưu ngay bản đang làm cho đúng nhiệm vụ đó
+    thiRoi(next) // thi: lưu chương trình nhiệm vụ đề; rời lượt lái ⇒ lượt kết thúc
     wsMission = null
     popover.close()
     home.hide()
@@ -1119,6 +1135,7 @@ async function start(): Promise<void> {
     btcScreen.hide()
     giaiHostScreen.hide()
     giaiHostScreen.dongXacNhan()
+    thiScreen.hide()
     if (next !== 'lan' && next !== 'lanmatch' && lan) closeLan(null)
     if (next !== 'lan' && next !== 'lanmatch' && next !== 'giaiHost') giaiTran = null
     if (next !== 'lan' && next !== 'lanmatch' && netOnline) {
@@ -1166,9 +1183,11 @@ async function start(): Promise<void> {
     // Nhiệm vụ: hộp công cụ của nhiệm vụ; màn khác: hộp công cụ đầy đủ.
     editors.setToolbox(0, next === 'mission' && mission ? mission.toolbox : TOOLBOX)
     if (next === 'mission' && mission) {
-      const prog = store.mission(mission.id)
-      editors.load(0, prog.program ?? mission.starter ?? sample(mission.robot, 'teleop'))
-      wsMission = mission.id
+      // Thi: chương trình của em cho nhiệm vụ đề (lượt lái: thẻ 0 khóa bằng TeleOp mẫu), không lưu tiến độ học.
+      const laThi = thiCua(mission)
+      const prog = laThi ? thiNap(mission) : store.mission(mission.id)
+      if (!editors.locked(0)) editors.load(0, prog.program ?? mission.starter ?? sample(mission.robot, 'teleop'))
+      wsMission = laThi ? null : mission.id
       editors.show(0)
       wsBar.hide()
       shell.open('blocks')
@@ -1203,6 +1222,7 @@ async function start(): Promise<void> {
     else if (next === 'lan') showLan()
     else if (next === 'btc') void btcScreen.show()
     else if (next === 'giaiHost') void moGiai()
+    else if (next === 'thi') void moThi()
   }
   let going = Promise.resolve()
   /** Đổi màn; 'mission' cần `arg.id` (thiếu ⇒ nhiệm vụ vừa làm). Nhiệm vụ trận (12) mở màn Trận lẻ, robot máy mức Dễ. */
@@ -1214,7 +1234,7 @@ async function start(): Promise<void> {
         // Dựng lại Trận lẻ đang chơi nhiệm vụ trận (⚙ đổi liên minh…) thì vẫn là nhiệm vụ đó; vào Trận lẻ khác thì không.
         let mm = next === 'match' && screen === 'match' ? matchMission : null
         if (next === 'mission') {
-          const m = MISSIONS.find((x) => x.id === arg?.id) ?? mission ?? MISSIONS[0]
+          const m = thiTim(arg?.id) ?? MISSIONS.find((x) => x.id === arg?.id) ?? mission ?? MISSIONS[0]
           if (m.kind === 'match') ((to = 'match'), (mm = m))
           else mission = m
         }
@@ -1712,6 +1732,474 @@ async function start(): Promise<void> {
       },
     )
   }
+  // ---------- Thi nhiệm vụ ----------
+  // Máy trạm của đội (spec 2026-12-21-tifa-thi-nhiem-vu-online-design.md §5.4–5.8): mentor đăng nhập (chung phiên với
+  // Giải đấu ảo), chọn lượt thi + đội, nhận đội về máy này; nhịp 5 s giữ đồng hồ theo giờ máy chủ, tải đề khi Ban tổ chức
+  // bấm Bắt đầu, đẩy hàng chờ kết quả (một lần đẩy một lúc). Nhiệm vụ của đề mở ở màn 'mission' (danh sách bên là đề, không
+  // lưu tiến độ học); lượt lái khóa thẻ khối 0 bằng TeleOp mẫu, giữ chương trình của em để trả lại sau lượt.
+  const NHIP_MS = 5000
+  const thiApi = new ThiApi(giaiApi.base, giaiApi.token)
+  const thiHang = new HangChoThi(giaiKV)
+  let thi: {
+    api: ThiApi; luotId: string; doiId: string; luot: LuotCongKhai; de: DeDaDung | null; ds: Mission[]; dongHo: DongHo; phien: PhienThi | null; hang: HangChoThi
+  } | null = null
+  const th: TrangThaiThi = { buoc: 'dang-nhap', loi: null, busy: false, ds: [], doiCuaToi: {}, luot: null, doiId: null, de: null, the: 'lap-trinh', totMay: [], laiDaDung: 0, cho: 0 }
+  /** Dòng báo mạng / gửi (tách khỏi th.loi để nhịp tốt thì tự xoá). */
+  let thiMang: string | null = null
+  let thiGuiLoi: string | null = null
+  /** Sao tốt nhất mỗi nhiệm vụ của đề ở máy này (màn sao). */
+  let thiSao: Record<string, number> = {}
+  /** Lượt lái đang chạy (null: không lái). `t` = giây mô phỏng kể từ lúc robot bắt đầu chạy. */
+  let thiLai: {
+    k: number; mission: Mission; luot: LuotLai; truocKhoa: object | null; run: MissionRun | null; t: number; batDauMay: number; chupLuc: number; ket: boolean; hoiXong: number
+  } | null = null
+  /** Tay PS2 ảo của bạn 1 ở khung gần nhất (bản ghi thao tác lượt lái). */
+  let thiPad: Record<string, number> = PS2_NEUTRAL
+  /** Giờ máy chủ lúc bấm ▶ của lần chạy nhiệm vụ đang chạy (ruling: giay = lúc ▶ − batDau). */
+  let thiBamLuc = 0
+  let thiNhipTimer = 0
+  let thiNhipBan = false
+  let thiDang: Promise<void> | null = null
+  /** Nhiệm vụ của đề mà thẻ khối 0 đang giữ chương trình (lưu theo nhiệm vụ đó). */
+  let thiCtId: string | null = null
+  let thiCtTimer = 0
+  let thiVeLuc = 0
+  let thiVeHet = false
+  const thiBayGio = () => thi?.dongHo.bayGio() ?? Date.now()
+  const dongBoToken = () => void (thiApi.token = giaiApi.token)
+  /** Nhiệm vụ `m` là của đề thi đang mở (lập trình hoặc lượt lái)? */
+  const thiCua = (m: Mission | null): boolean => !!m && !!thi && (thi.ds.includes(m) || thiLai?.mission === m)
+  const thiTim = (id: string | undefined): Mission | null => (!thi || !id ? null : thiLai && id === thiLai.mission.id ? thiLai.mission : (thi.ds.find((m) => m.id === id) ?? null))
+  const thiView = (): ThiView =>
+    viewThi(
+      {
+        ...th,
+        loi: [th.loi, thiMang, thiGuiLoi].filter(Boolean).join(' · ') || null,
+        luot: thi?.luot ?? null, doiId: thi?.doiId ?? null, de: thi?.de ?? null, laiDaDung: thi?.phien?.daDung ?? 0, cho: thiHang.ds().length,
+      },
+      thiBayGio(),
+    )
+  const showThi = () => {
+    if (screen === 'thi') thiScreen.show(thiView())
+  }
+  /** Một việc gọi máy chủ: bận, lỗi lên màn; hết phiên (401) ⇒ về đăng nhập (đội đang mở vẫn giữ để vào lại). */
+  const thiViec = async (f: () => Promise<void>) => {
+    dongBoToken()
+    th.busy = true
+    th.loi = null
+    showThi()
+    try {
+      await f()
+    } catch (e) {
+      if (e instanceof LoiApi && e.status === 401) {
+        luuToken(null)
+        dongBoToken()
+        th.buoc = 'dang-nhap'
+      }
+      th.loi = e instanceof Error ? e.message : String(e)
+    } finally {
+      th.busy = false
+      showThi()
+    }
+  }
+  /** Đẩy hàng chờ kết quả: một lần đẩy một lúc (ruling Task 10); gọi lúc đang đẩy thì chờ chính lần đó. */
+  const thiDay = (): Promise<void> => {
+    if (thiDang) return thiDang
+    thiDang = (async () => {
+      if (!thiHang.ds().length) return void (thiGuiLoi = null)
+      dongBoToken()
+      const r = await thiHang.day(thiApi)
+      thiGuiLoi = r.loi ? `Chưa gửi được kết quả: ${r.loi}` : null
+      if (r.mayKhac && thi) th.buoc = 'may-khac'
+    })()
+      .catch(() => {})
+      .finally(() => {
+        thiDang = null
+      })
+    return thiDang
+  }
+  const thiCtKey = (id: string) => (thi ? `fanroc.v1.thi.ct.${thi.luotId}.${thi.doiId}.${id}` : '')
+  const thiCt = (id: string): object | null => {
+    try {
+      const s = thi ? giaiKV?.getItem(thiCtKey(id)) : null
+      return s ? (JSON.parse(s) as object) : null
+    } catch {
+      return null
+    }
+  }
+  /** Lưu chương trình của nhiệm vụ đề đang giữ trong thẻ khối 0 (không vào tiến độ học). */
+  const thiLuuCt = () => {
+    clearTimeout(thiCtTimer)
+    thiCtTimer = 0
+    if (!thiCtId || !thi || editors.locked(0)) return
+    try {
+      giaiKV?.setItem(thiCtKey(thiCtId), JSON.stringify(editors.program(0)))
+    } catch { /* đầy / bị chặn: chương trình vẫn còn trên vùng khối */ }
+  }
+  editors.onChange(() => {
+    if (!thiCtId || screen !== 'mission') return
+    clearTimeout(thiCtTimer)
+    thiCtTimer = window.setTimeout(thiLuuCt, 500)
+  })
+  /** Lượt dở từ lần mở app trước (app bị tắt giữa lượt): gửi các việc đã lưu, không chạy lại. */
+  const thiGuiDangDo = () => {
+    const t = thi
+    const d = t?.phien?.dangDo()
+    if (!t || !d || thiLai) return
+    const x: LuotLaiGui = { maLuot: maNgauNhien(), k: d.k, batDauGiay: d.batDauGiay, viec: d.xong.map((v) => ({ ...v })), banGhi: { dt: PHYSICS_DT, phim: [], anh: [] } }
+    thiHang.them({ luotId: t.luotId, doiId: t.doiId, loai: 'lai', x })
+    t.phien?.ketLai()
+    th.loi = `Lượt ${d.k} đã kết thúc vì ứng dụng bị tắt — đã gửi các việc đã xong trong lượt đó.`
+    th.the = 'lai-tay'
+  }
+  /** Dữ liệu vào phòng (nhận đội / tải lại): đồng hồ, lượt thi; có đề (đã Bắt đầu) thì dựng nhiệm vụ + phiên lái. */
+  const apVao = (v: VaoThi, gui: number, nhan: number) => {
+    const t = thi
+    if (!t) return
+    t.dongHo.dat(v.gioMayChu, gui, nhan)
+    t.luot = v.luot
+    if (v.de && v.luot.trangThai !== 'cho' && !t.de) {
+      t.ds = v.de.lapTrinh.map((nv) => dungNhiemVu(nv))
+      t.de = v.de
+      t.phien = new PhienThi(giaiKV, t.luotId, t.doiId, v.de.laiTay.soLuot)
+      thiGuiDangDo()
+    }
+  }
+  const thiNhan = async (ep: boolean) => {
+    const t = thi
+    if (!t) return
+    const gui = Date.now()
+    try {
+      const v = await thiApi.nhan(t.luotId, t.doiId, ep)
+      if (thi !== t) return
+      apVao(v, gui, Date.now())
+      th.buoc = 'phong'
+      batNhip()
+    } catch (e) {
+      if (e instanceof LoiApi && e.status === 409 && e.why === 'may-khac') return void (th.buoc = 'may-khac')
+      throw e
+    }
+  }
+  const thiTrangThai = (): { tt: TrangThaiDoi; k?: number } => {
+    const t = thi
+    if (thiLai) return { tt: 'dang-lai', k: thiLai.k }
+    if (!t || t.luot.trangThai === 'cho' || !t.de) return { tt: 'cho' }
+    if (t.luot.trangThai !== 'dangThi' || thiBayGio() >= (t.luot.ketThuc ?? Infinity)) return { tt: 'xong' }
+    if (screen === 'mission' && mrun && !mrun.done && thiCua(mission)) return { tt: 'dang-chay' }
+    return { tt: 'lap-trinh' }
+  }
+  /** Nhịp 5 s: báo trạng thái đội, đo lệch giờ; lượt đổi trạng thái (Bắt đầu…) ⇒ tải lại phòng (lấy đề). Rồi đẩy hàng chờ. */
+  const thiNhip = async () => {
+    const t = thi
+    if (!t || th.buoc !== 'phong' || thiNhipBan) return
+    thiNhipBan = true
+    dongBoToken()
+    try {
+      const { tt, k } = thiTrangThai()
+      const gui = Date.now()
+      const r = await thiApi.nhip(t.luotId, t.doiId, tt, k)
+      if (thi !== t) return
+      t.dongHo.dat(r.gioMayChu, gui, Date.now())
+      thiMang = null
+      if (r.trangThai !== t.luot.trangThai || (r.trangThai !== 'cho' && !t.de)) {
+        const g2 = Date.now()
+        const v = await thiApi.vao(t.luotId, t.doiId)
+        if (thi === t) apVao(v, g2, Date.now())
+      }
+    } catch (e) {
+      if (thi !== t) return
+      const s = e instanceof LoiApi ? e.status : 0
+      const why = e instanceof LoiApi ? e.why : undefined
+      if (s === 409 && why === 'may-khac') th.buoc = 'may-khac'
+      else if (s === 409 && why === 'chua-nhan') await thiNhan(false).catch(() => {})
+      else if (s === 401) {
+        luuToken(null)
+        dongBoToken()
+        th.buoc = 'dang-nhap'
+        th.loi = 'Phiên đăng nhập đã hết — đăng nhập lại để gửi tiếp. Kết quả vẫn giữ trong máy.'
+      } else thiMang = `Mất kết nối máy chủ (${e instanceof Error ? e.message : String(e)}). Cứ thi tiếp — kết quả giữ trong máy, có mạng sẽ tự gửi.`
+    } finally {
+      thiNhipBan = false
+    }
+    await thiDay()
+    showThi()
+  }
+  function batNhip() {
+    if (!thiNhipTimer) thiNhipTimer = window.setInterval(() => void thiNhip(), NHIP_MS)
+    void thiNhip()
+  }
+  const tatNhip = () => {
+    clearInterval(thiNhipTimer)
+    thiNhipTimer = 0
+  }
+  const taiDsThi = async () => {
+    const r = await thiApi.ds()
+    th.ds = r.luot
+    th.doiCuaToi = r.doiCuaToi
+    th.buoc = 'chon'
+    void thiDay()
+  }
+  const moThi = async () => {
+    thiVeHet = false
+    dongBoToken()
+    if (thi && th.buoc !== 'chon' && th.buoc !== 'dang-nhap') {
+      showThi()
+      return void thiNhip()
+    }
+    if (!thiApi.token && thiApi.base !== location.origin) {
+      th.buoc = 'dang-nhap'
+      return showThi()
+    }
+    if (thi && th.buoc === 'dang-nhap') return showThi()
+    await thiViec(taiDsThi)
+    // Bản web chưa có phiên: về đăng nhập, không báo lỗi.
+    if (th.buoc === 'dang-nhap' && !thiApi.token) {
+      th.loi = null
+      showThi()
+    }
+  }
+  /** ▶ ở nhiệm vụ của đề: đang lái ⇒ không; hết giờ (theo giờ máy chủ) ⇒ không chạy. Ghi lúc bấm. */
+  const thiChoChay = (m: Mission): boolean => {
+    if (thiLai) return false
+    const bay = thiBayGio()
+    if (!thi || bay >= (thi.luot.ketThuc ?? Infinity)) {
+      missionHud.goals(pendingGoals(m), 'Hết giờ thi — không chạy được nữa.')
+      return false
+    }
+    thiBamLuc = bay
+    return true
+  }
+  /** Vào nhiệm vụ của đề ở màn ②: chương trình của em cho nhiệm vụ đó; lượt lái thì khóa thẻ 0 bằng TeleOp mẫu. */
+  const thiNap = (m: Mission): { program: object | null; stars: number } => {
+    thiLuuCt()
+    if (thiLai && m === thiLai.mission) {
+      thiCtId = null
+      thiLai.truocKhoa = editors.program(0)
+      editors.lock(0, m.starter ?? sample(m.robot, 'teleop'))
+      return { program: null, stars: 0 }
+    }
+    thiCtId = m.id
+    return { program: thiCt(m.id), stars: thiSao[m.id] ?? 0 }
+  }
+  /** Rời màn / đổi nhiệm vụ: lưu chương trình đang làm; rời lượt lái giữa chừng ⇒ lượt kết thúc (không huỷ được). */
+  const thiRoi = (next: Screen) => {
+    thiLuuCt()
+    thiCtId = null
+    if (thiLai && (next !== 'mission' || mission !== thiLai.mission)) thiKetLai(false)
+  }
+  const thiSide = () => {
+    const t = thi
+    if (!t) return
+    const v = thiView()
+    const tot = v.buoc === 'thi' ? v.tot : []
+    renderThiSide(shell.side.missions, t.ds.map((m, i) => ({ id: m.id, ten: `${i + 1}. ${m.title}`, tot: tot[i] ?? null })), mission?.id ?? null, thiLai ? null : (id) => void go('mission', { id }))
+  }
+  /** Chấm xong một lần chạy nhiệm vụ của đề: xếp vào hàng gửi (không lưu tiến độ học), hiện màn sao. */
+  const thiKetQua = (m: Mission, r: ReturnType<typeof grade>) => {
+    const t = thi
+    const i = t ? t.ds.indexOf(m) : -1
+    if (!t?.de || i < 0) return
+    const sao = (r.done ? r.stars : 0) as 0 | 1 | 2 | 3
+    const program = mrun?.record?.program ?? editors.program(0)
+    const giay = Math.max(0, (thiBamLuc - (t.luot.batDau ?? thiBamLuc)) / 1000)
+    thiHang.them({ luotId: t.luotId, doiId: t.doiId, loai: 'lan', x: { maLan: maNgauNhien(), nv: i + 1, sao, giay, program } })
+    const diem = diemLan(t.de.lapTrinh[i].diem, sao)
+    th.totMay[i] = Math.max(th.totMay[i] ?? 0, diem)
+    thiSao[m.id] = Math.max(thiSao[m.id] ?? 0, sao)
+    if (r.done) sound.ting()
+    const next = t.ds[i + 1]
+    missionHud.result(r, thiSao[m.id], { ok: true, text: `${diem} điểm · đã xếp vào hàng gửi máy chủ` }, {
+      retry: () => void startMission(),
+      list: () => void go('thi'),
+      next: next ? () => void go('mission', { id: next.id }) : undefined,
+    })
+    void thiDay()
+  }
+  const thiNutCham = (text: string) => {
+    const b = stage.querySelector<HTMLButtonElement>('.mi [data-role="grade"]')
+    if (b) b.textContent = text
+  }
+  /** Bắt đầu lượt lái (đã xác nhận "Không huỷ được"): tính lượt ngay, mở màn ② với robot + TeleOp mẫu của đề. */
+  const thiBatDauLai = () => {
+    const t = thi
+    if (!t?.de || !t.phien || thiLai) return
+    const bay = thiBayGio()
+    const kt = t.luot.ketThuc ?? 0
+    if (bay >= kt - 1000) {
+      th.loi = 'Hết giờ thi'
+      return showThi()
+    }
+    const batDauGiay = Math.max(0, (bay - (t.luot.batDau ?? bay)) / 1000)
+    let k: number
+    try {
+      k = t.phien.batDauLai(batDauGiay)
+    } catch (e) {
+      th.loi = e instanceof Error ? e.message : String(e)
+      return showThi()
+    }
+    const m = dungLaiTay(t.de.laiTay)
+    thiLai = { k, mission: m, luot: new LuotLai(t.de.laiTay, k, batDauGiay, (kt - bay) / 1000), truocKhoa: null, run: null, t: 0, batDauMay: 0, chupLuc: 0, ket: false, hoiXong: -Infinity }
+    th.loi = null
+    void thiNhip()
+    void go('mission', { id: m.id }).then(thiChayLai)
+  }
+  /** Phiên lượt lái đã dựng (go → restart): robot bắt đầu chạy TeleOp, đồng hồ lượt chạy. */
+  const thiChayLai = () => {
+    const l = thiLai
+    if (!l) return
+    if (screen !== 'mission' || mission !== l.mission || !missionView) return thiKetLai(true)
+    l.run = new MissionRun({ ...l.mission, kind: 'match', maxTime: Infinity }, null, missionView)
+    l.batDauMay = performance.now()
+    l.luot.chup(0, game.robots[0].pose, thiXanh(game))
+    thiNutCham('Xong lượt')
+    missionHud.hideResult()
+    editors.run(0)
+  }
+  /** Bóng xanh trong Khu Chữa Cháy (chỉ khi lượt có bóng; đếm bóng tốn nên chỉ gọi mỗi giây). */
+  const thiXanh = (g: GameSession): number | undefined => (thiLai?.mission.balls ? g.match.tally().fire.g : undefined)
+  /** Mỗi bước vật lý của lượt lái: vệt, bản ghi phím, kiểm việc; mỗi giây chụp trạng thái + lưu tiến độ. */
+  const thiLaiStep = (g: GameSession) => {
+    const l = thiLai
+    const v = missionView
+    if (!l || l.ket || !l.run || g !== game || !v) return
+    const run = l.run
+    l.t += PHYSICS_DT
+    run.step(v, PHYSICS_DT)
+    l.luot.buoc(l.t, () => run.snapshot(v), thiPad)
+    if (l.t >= l.chupLuc + 1 - 1e-9) {
+      l.chupLuc = Math.floor(l.t + 1e-9)
+      l.luot.chup(l.t, g.robots[0].pose, thiXanh(g))
+      thi?.phien?.luuTienDo(l.luot.xong)
+    }
+    if (l.luot.het) thiKetLai(true)
+  }
+  /** "Xong lượt" (nút Chấm / Dừng / Danh sách khi đang lái): bấm hai lần trong 3 s mới kết thúc. */
+  const thiXong = () => {
+    const l = thiLai
+    if (!l) return
+    const now = performance.now()
+    if (now - l.hoiXong > 3000) return void (l.hoiXong = now)
+    thiKetLai(true)
+  }
+  /** Kết thúc lượt lái: chấm việc cuối lượt, xếp gói vào hàng gửi, mở khóa thẻ 0 và trả chương trình của em. */
+  function thiKetLai(diHuong: boolean): void {
+    const l = thiLai
+    if (!l || l.ket) return
+    l.ket = true
+    editors.stop(0)
+    const v = screen === 'mission' && missionView ? missionView : viewOf(game)
+    const rec: RunRecord = (l.run ?? new MissionRun({ ...l.mission, kind: 'match', maxTime: Infinity }, null, v)).snapshot(v)
+    const goi = l.luot.ket(l.t, rec)
+    const t = thi
+    if (t) {
+      thiHang.them({ luotId: t.luotId, doiId: t.doiId, loai: 'lai', x: goi })
+      t.phien?.ketLai()
+    }
+    th.loi = `Lượt lái ${l.k}: ${l.luot.diem} điểm — đã xếp vào hàng gửi máy chủ.`
+    th.the = 'lai-tay'
+    thiLai = null
+    editors.lock(0, null)
+    if (l.truocKhoa) editors.load(0, l.truocKhoa)
+    thiNutCham('Chấm')
+    void thiNhip()
+    if (diHuong) void go('thi')
+  }
+  /** Mỗi khung: thẻ việc + cắt lượt lái theo đồng hồ thật; mỗi nửa giây đồng hồ thi trên màn. */
+  const thiKhung = (now: number) => {
+    const t = thi
+    if (!t) return
+    const l = thiLai
+    if (l && screen === 'mission' && mission === l.mission) {
+      scene.trail(l.run ? l.run.trail.segments : [], undefined)
+      const xong = new Set(l.luot.xong.map((x) => x.id))
+      const hoi = now - l.hoiXong <= 3000
+      missionHud.goals(
+        t.de?.laiTay.viec.map((x) => ({ text: `${x.ten} · ${x.diem} điểm`, ok: xong.has(x.id) })) ?? [],
+        hoi ? 'Bấm Xong lượt lần nữa để kết thúc lượt (không làm lại được).' : `Lượt ${l.k}: lái bằng bàn phím hoặc tay cầm. ${l.luot.diem} điểm.`,
+      )
+      // Lượt 3 phút liên tục: tính cả theo đồng hồ thật (máy chậm / tạm dừng không kéo dài lượt) và cắt ở ketThuc.
+      if (l.run && !l.ket && ((now - l.batDauMay) / 1000 >= l.luot.gioiHan || thiBayGio() >= (t.luot.ketThuc ?? Infinity))) thiKetLai(true)
+    }
+    if (now - thiVeLuc < 500) return
+    thiVeLuc = now
+    if (screen === 'thi') {
+      const v = thiView()
+      if (v.buoc === 'cho' || v.buoc === 'thi' || v.buoc === 'het') thiScreen.show(v)
+    } else if (screen === 'mission' && thiCua(mission)) {
+      const con = (t.luot.ketThuc ?? 0) - thiBayGio()
+      const cho = thiHang.ds().length
+      const lai = thiLai
+      missionHud.note(lai ? `Lượt lái ${lai.k} · còn ${dongHoText((lai.luot.gioiHan - lai.t) * 1000)}` : `⏱ Còn ${dongHoText(con)}${cho ? ` · chờ gửi ${cho}` : ''}`)
+      // Hết giờ thi: lần chạy đã bấm trước đó chạy trọn, xong thì về màn hết giờ.
+      if (con <= 0 && !lai && !(mrun && !mrun.done) && !missionHud.resultShown && !thiVeHet) {
+        thiVeHet = true
+        void go('thi')
+      }
+    }
+  }
+  const thiScreen = createThi(overlay, {
+    dangNhap: (u, p) =>
+      void thiViec(async () => {
+        const r = await thiApi.dangNhap(u.trim(), p, maMay(giaiKV))
+        luuToken(r.token)
+        gh.ten = r.username
+        if (thi) {
+          th.buoc = 'chon'
+          await thiNhan(false)
+        } else await taiDsThi()
+      }),
+    dangXuat: () => {
+      tatNhip()
+      thi = null
+      luuToken(null)
+      dongBoToken()
+      th.buoc = 'dang-nhap'
+      th.loi = null
+      showThi()
+    },
+    taiLai: () =>
+      void thiViec(async () => {
+        if (!thi) return taiDsThi()
+        await thiDay()
+        const t = thi
+        const g = Date.now()
+        const v = await thiApi.vao(t.luotId, t.doiId)
+        if (thi === t) apVao(v, g, Date.now())
+      }),
+    chonDoi: (luotId, doiId) =>
+      void thiViec(async () => {
+        const l = th.ds.find((x) => x.id === luotId)
+        if (!l) return
+        thi = { api: thiApi, luotId, doiId, luot: l, de: null, ds: [], dongHo: new DongHo(), phien: null, hang: thiHang }
+        th.totMay = []
+        thiSao = {}
+        th.the = 'lap-trinh'
+        try {
+          await thiNhan(false)
+        } catch (e) {
+          thi = null
+          throw e
+        }
+      }),
+    nhanVe: () => void thiViec(() => thiNhan(true)),
+    roiPhong: () => {
+      tatNhip()
+      thi = null
+      thiMang = null
+      void thiViec(taiDsThi)
+    },
+    doiThe: (t) => {
+      th.the = t
+      th.loi = null
+      showThi()
+    },
+    lamNv: (i) => {
+      const m = thi?.ds[i]
+      if (m) void go('mission', { id: m.id })
+    },
+    batDauLai: thiBatDauLai,
+    home: () => void go('home'),
+  })
   /** Chấm mạng / đếm ngược / lời báo rớt mạng góc trên sân trong trận hai máy. */
   const lanBadge = document.createElement('div')
   lanBadge.className = 'ln-badge'
@@ -1955,7 +2443,11 @@ async function start(): Promise<void> {
       if (padSig && popover.shown) reopen()
       padSig = sig
     }
-    for (const p of PLAYERS) editors.input(p, padOf(p, pads))
+    for (const p of PLAYERS) {
+      const pd = padOf(p, pads)
+      editors.input(p, pd)
+      if (p === 0) thiPad = pd // bản ghi thao tác lượt lái thi
+    }
     if (screen === 'tournament' && tScreen.view === 'keytest') {
       const live = (p: Player) => keypads[p]?.active() || (!!pads[p] && mergePad(pads[p], PS2_NEUTRAL) === pads[p])
       tScreen.lit([live(0), live(1)], [padText(status[0], 1), padText(status[1], 2)])
@@ -1979,6 +2471,7 @@ async function start(): Promise<void> {
         missionHud.goals(mrun.preview(missionView).goals, null)
       }
     }
+    thiKhung(now)
     // Sân nền đứng yên (Luật chơi, Robot mẫu): vẽ lại thưa (2 lần/giây) để đổi cỡ cửa sổ không để sân trống.
     scene.split(screen === 'lanmatch' ? (players() === 2 ? [seatOfPlayer(0), seatOfPlayer(1)] : null) : splitSeats(players(), isMatch(), modes))
     if (live || now - lastIdleDraw >= IDLE_DRAW_MS) {
