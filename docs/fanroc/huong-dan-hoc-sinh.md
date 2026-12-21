@@ -138,11 +138,22 @@ nhiệm vụ 4). Hụt thì tăng số giây một chút, quá thì giảm.
 
 Đây là kỳ thi mà cả đội thi cùng lúc ở nhiều nơi, mỗi em ngồi máy của mình.
 
+- **Máy thi:** mỗi đội thi trên **TiFa bản app (Desktop)**. Thầy cô muốn xem đội thi thì mở **link xem công khai**
+  `/thi/xem/…` mà ban tổ chức gửi (không cần đăng nhập). Thầy cô **đừng đăng nhập bản web bằng tài khoản mentor** để
+  xem: bản web cũng tính là một máy và sẽ đẩy máy thi của đội ra.
 - **Vào thi:** đăng nhập bằng tài khoản mentor (thầy cô) của đội, rồi vào mục thi nhiệm vụ. Em sẽ ở **phòng chờ** cho tới khi ban tổ chức bấm bắt đầu lượt thi.
 - **Thẻ Lập trình:** ghép khối cho robot tự chạy. Mỗi lần bấm ▶ là một lần chạy và **được tính điểm**. Điểm của em là **lần tốt nhất**, nên cứ thử và sửa tiếp. **Hết giờ thì không chạy được nữa.**
-- **Thẻ Lái tay:** em có **3 lượt, mỗi lượt 3 phút**. Chương trình TeleOp (lái bằng tay cầm) là chương trình cố định, em không sửa được. Muốn kết thúc sớm một lượt, bấm **Chấm** hai lần: lần hai là **Xong lượt**.
+- **Thẻ Lái tay:** số lượt và số phút mỗi lượt do **đề** quy định — thường là **3 lượt, mỗi lượt 3 phút** (lượt đấu thử:
+  1 lượt 1 phút). Chương trình TeleOp (lái bằng tay cầm) là chương trình cố định, em không sửa được. Bắt đầu lượt là
+  tính lượt, không huỷ được.
+  - Muốn kết thúc sớm, bấm nút **Xong lượt** **hai lần trong 3 giây** (lần đầu game hỏi lại).
+  - **Rời màn lái giữa lượt** (về danh sách, sang nhiệm vụ khác…) là **kết thúc lượt đó**.
+  - Trong lượt lái, **Dừng** và **Về chỗ cũ** không dùng được: Về chỗ cũ không làm gì, Dừng không dừng robot mà
+    tính như bấm Xong lượt.
+  - Ban tổ chức cộng giờ khi em đang lái thì lượt được kéo dài theo (không quá số phút của lượt).
 - **Mất mạng thì sao:** robot vẫn chạy bình thường, kết quả được **gửi sau** khi có mạng lại.
-- **Đừng tắt máy** khi còn kết quả chưa gửi. Cứ để cửa sổ mở cho tới khi game báo đã gửi hết.
+- **Đừng tắt máy** khi còn kết quả chưa gửi. Cứ để cửa sổ mở cho tới khi game báo đã gửi hết. Hết giờ, ban tổ chức chờ
+  thêm 1 phút cho các máy gửi nốt rồi mới công bố kết quả.
 
 ## 5. Chia sẻ tệp .tb
 
