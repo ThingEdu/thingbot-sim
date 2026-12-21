@@ -11,9 +11,9 @@ import { icon } from './icons.ts'
 import { STATUS_H } from './shell.ts'
 import { brandStrip } from './brand.ts'
 
-export type TileId = 'tournament' | 'match' | 'missions' | 'workshop' | 'lan' | 'online'
+export type TileId = 'tournament' | 'match' | 'missions' | 'workshop' | 'lan' | 'online' | 'thi'
 /** Thứ tự ô (cũng là thứ tự Tab): Giải đấu trước, chọn sẵn. */
-export const TILES: readonly TileId[] = ['tournament', 'match', 'missions', 'workshop', 'lan', 'online']
+export const TILES: readonly TileId[] = ['tournament', 'match', 'missions', 'workshop', 'lan', 'online', 'thi']
 /** Hai mục nhỏ dưới 4 ô (làm quen đề thi, spec §6.7): Luật chơi, Robot mẫu. */
 export type HomeLink = 'rules' | 'robots'
 export const LINKS: readonly HomeLink[] = ['rules', 'robots']
@@ -30,10 +30,12 @@ const MOVES: Record<HomeItem, Partial<Record<'ArrowUp' | 'ArrowDown' | 'ArrowLef
   missions: { ArrowLeft: 'match', ArrowDown: 'lan' },
   workshop: { ArrowUp: 'match', ArrowLeft: 'tournament', ArrowRight: 'lan', ArrowDown: 'online' },
   lan: { ArrowUp: 'missions', ArrowLeft: 'workshop', ArrowDown: 'online' },
-  online: { ArrowUp: 'workshop', ArrowDown: 'rules' },
+  online: { ArrowUp: 'workshop', ArrowRight: 'thi', ArrowDown: 'rules' },
+  // Thi nhiệm vụ: ô cạnh "Giải đấu ảo · Thi online" (cột phải của hàng cuối).
+  thi: { ArrowUp: 'lan', ArrowLeft: 'online', ArrowDown: 'robots' },
   // Hàng mục nhỏ nằm dưới cả lưới ô.
   rules: { ArrowUp: 'online', ArrowRight: 'robots' },
-  robots: { ArrowUp: 'online', ArrowLeft: 'rules' },
+  robots: { ArrowUp: 'thi', ArrowLeft: 'rules' },
 }
 
 /** Chỗ kế tiếp khi bấm phím `key` ở `from` (phím khác ⇒ giữ nguyên). */
@@ -118,7 +120,8 @@ const CSS = `
 .hm-tile[data-tile="missions"] { background: linear-gradient(150deg, #1fa860, #0d5e35); }
 .hm-tile[data-tile="workshop"] { background: linear-gradient(150deg, #f2a516, #a35f00); }
 .hm-tile[data-tile="lan"] { background: linear-gradient(150deg, #8a4fe0, #4a1d8f); }
-.hm-tile[data-tile="online"] { grid-column: 1 / -1; background: linear-gradient(110deg, #0b7f8f, #123a7a); }
+.hm-tile[data-tile="online"] { grid-column: 1 / 3; background: linear-gradient(110deg, #0b7f8f, #123a7a); }
+.hm-tile[data-tile="thi"] { background: linear-gradient(150deg, #e2a018, #8a3d0c); }
 .hm-tile[aria-current="true"] { outline: 3px solid #ffcf5a; outline-offset: 2px; }
 .hm-tile:hover { filter: brightness(1.08); }
 .hm-tile .k { position: absolute; right: 12px; top: 10px; font-size: 11px; background: #0005; padding: 2px 8px; border-radius: 10px; }
@@ -135,6 +138,7 @@ const CSS = `
   .hm-tiles { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .hm-tile[data-tile="tournament"] { grid-row: auto; grid-column: auto; }
   .hm-tile[data-tile="tournament"] { min-height: 120px; }
+  .hm-tile[data-tile="online"] { grid-column: auto; }
 }
 /* Trước trận: chọn robot như chọn đội. */
 .pk-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -237,6 +241,7 @@ const TILE_TEXT: Record<TileId, { title: string; text: (i: HomeInfo) => (string 
   },
   lan: { title: 'Thi qua mạng LAN', text: () => ['Hai máy, hai liên minh · cùng Wi-Fi'] },
   online: { title: 'Giải đấu ảo · Thi online', text: () => ['Đăng nhập Thing Notebook · đấu với đội ở xa qua Internet · máy Host của giải đấu ảo'] },
+  thi: { title: 'Thi nhiệm vụ', text: () => ['Lượt thi online của Ban tổ chức · lập trình + lái tay · mentor đăng nhập'] },
 }
 
 const LINK_TEXT: Record<HomeLink, { title: string; text: string; icon: 'book' | 'robot' }> = {

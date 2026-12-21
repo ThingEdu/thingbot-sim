@@ -6,8 +6,8 @@ import { ROBOTS } from '../robots.ts'
 import { V_MAX } from '../robot.ts'
 import { defaultConfig } from '../programs.ts'
 
-test('TILES: 6 ô, Giải đấu đầu tiên (chọn sẵn), Giải đấu ảo · Thi online cuối', () => {
-  assert.deepEqual([...TILES], ['tournament', 'match', 'missions', 'workshop', 'lan', 'online'])
+test('TILES: 7 ô, Giải đấu đầu tiên (chọn sẵn), Giải đấu ảo · Thi online rồi Thi nhiệm vụ cuối', () => {
+  assert.deepEqual([...TILES], ['tournament', 'match', 'missions', 'workshop', 'lan', 'online', 'thi'])
 })
 
 test('tileMove: phím mũi tên đi theo lưới ô; ra ngoài lưới / phím khác thì đứng yên', () => {
@@ -17,10 +17,11 @@ test('tileMove: phím mũi tên đi theo lưới ô; ra ngoài lưới / phím k
     ['missions', 'ArrowLeft', 'match'], ['missions', 'ArrowDown', 'lan'], ['missions', 'ArrowRight', 'missions'], ['missions', 'ArrowUp', 'missions'],
     ['workshop', 'ArrowUp', 'match'], ['workshop', 'ArrowLeft', 'tournament'], ['workshop', 'ArrowRight', 'lan'], ['workshop', 'ArrowDown', 'online'],
     ['lan', 'ArrowUp', 'missions'], ['lan', 'ArrowLeft', 'workshop'], ['lan', 'ArrowRight', 'lan'], ['lan', 'ArrowDown', 'online'],
-    ['online', 'ArrowUp', 'workshop'], ['online', 'ArrowDown', 'rules'], ['online', 'ArrowLeft', 'online'],
+    ['online', 'ArrowUp', 'workshop'], ['online', 'ArrowDown', 'rules'], ['online', 'ArrowLeft', 'online'], ['online', 'ArrowRight', 'thi'],
+    ['thi', 'ArrowLeft', 'online'], ['thi', 'ArrowUp', 'lan'], ['thi', 'ArrowDown', 'robots'], ['thi', 'ArrowRight', 'thi'],
     // Hàng mục nhỏ dưới 4 ô: Luật chơi · Robot mẫu.
     ['rules', 'ArrowRight', 'robots'], ['rules', 'ArrowUp', 'online'], ['rules', 'ArrowLeft', 'rules'], ['rules', 'ArrowDown', 'rules'],
-    ['robots', 'ArrowLeft', 'rules'], ['robots', 'ArrowUp', 'online'], ['robots', 'ArrowRight', 'robots'], ['robots', 'ArrowDown', 'robots'],
+    ['robots', 'ArrowLeft', 'rules'], ['robots', 'ArrowUp', 'thi'], ['robots', 'ArrowRight', 'robots'], ['robots', 'ArrowDown', 'robots'],
     ['match', 'Enter', 'match'], ['missions', 'KeyW', 'missions'],
   ]
   for (const [from, key, to] of rows) assert.equal(tileMove(from, key), to, `${from} + ${key}`)
@@ -75,7 +76,13 @@ test('router: camera mặc định theo màn (trận / đấu tập / Xưởng T
   assert.equal(defaultCamera('lanmatch'), 'driver')
   assert.equal(defaultCamera('btc'), 'field')
   assert.equal(defaultCamera('giaiHost'), 'field')
-  assert.equal(SCREENS.length, 15)
+  assert.equal(defaultCamera('thi'), 'field')
+  assert.equal(SCREENS.length, 16)
+})
+
+test('router: màn Thi nhiệm vụ phủ sân như màn máy Host giải đấu ảo', () => {
+  assert.ok(SCREENS.includes('thi'))
+  assert.deepEqual(chrome('thi'), chrome('giaiHost'))
 })
 
 test('router: trận hai máy qua LAN có bảng điểm, khối; không thanh chạy (không ⏸ ⏭ ×2); phòng chờ phủ sân', () => {

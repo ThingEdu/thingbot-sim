@@ -8,10 +8,11 @@ import type { Activity } from './shell.ts'
  * Robot mẫu (hai mục nhỏ của màn chính, phủ sân như màn chính); 'lan' = phòng chờ Thi qua mạng LAN (phủ sân), 'lanmatch' =
  * trận hai máy (máy chủ chạy sân, máy khách vẽ theo ảnh chụp — net/); 'btc' = Ban tổ chức điều hành giải thật
  * (đội, lịch, trọng tài chấm bằng điện thoại — btc/, phủ sân như màn giải đấu); 'giaiHost' = máy Host của một cụm sân giải
- * đấu ảo (đăng nhập Thing Notebook, lịch bảng, mở trận LAN, trọng tài xác nhận rồi đẩy kết quả lên máy chủ — giai/). */
-export type Screen = 'home' | 'match' | 'practice' | 'workshop' | 'missions' | 'mission' | 'tournament' | 'tmatch' | 'treplay' | 'rules' | 'robots' | 'lan' | 'lanmatch' | 'btc' | 'giaiHost'
+ * đấu ảo (đăng nhập Thing Notebook, lịch bảng, mở trận LAN, trọng tài xác nhận rồi đẩy kết quả lên máy chủ — giai/); 'thi' = Thi nhiệm vụ ở máy trạm của đội (đăng nhập mentor, phòng chờ, thẻ
+ * Lập trình / Lái tay — ui/thi.ts, thi/; nhiệm vụ của đề mở ở màn 'mission'). */
+export type Screen = 'home' | 'match' | 'practice' | 'workshop' | 'missions' | 'mission' | 'tournament' | 'tmatch' | 'treplay' | 'rules' | 'robots' | 'lan' | 'lanmatch' | 'btc' | 'giaiHost' | 'thi'
 
-export const SCREENS: readonly Screen[] = ['home', 'match', 'practice', 'workshop', 'missions', 'mission', 'tournament', 'tmatch', 'treplay', 'rules', 'robots', 'lan', 'lanmatch', 'btc', 'giaiHost']
+export const SCREENS: readonly Screen[] = ['home', 'match', 'practice', 'workshop', 'missions', 'mission', 'tournament', 'tmatch', 'treplay', 'rules', 'robots', 'lan', 'lanmatch', 'btc', 'giaiHost', 'thi']
 
 /**
  * Camera mặc định khi vào màn (spec §6.5; camera không lưu — §8.7): màn chính quay chậm quanh sân, trận / đấu tập
@@ -77,6 +78,7 @@ export function chrome(s: Screen): ScreenChrome {
     case 'lan':
     case 'btc':
     case 'giaiHost':
+    case 'thi':
       return { activity: [], runbar: false, scoreboard: false, live: true, dev: false }
   }
 }
