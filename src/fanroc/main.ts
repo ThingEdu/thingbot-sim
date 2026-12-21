@@ -1772,12 +1772,10 @@ async function start(): Promise<void> {
   /** Lần tải lại phòng gần nhất (bảng điểm của đội): mỗi 30 s khi đang thi và sau mỗi lần đẩy được kết quả. */
   let thiVaoLuc = 0
   const THI_TAI_BANG_MS = 30_000
-  /** Có kết quả không ghi được vào bộ nhớ máy (mất nếu tắt máy trước khi gửi). */
-  let thiLuuHong = false
+  /** Có kết quả trong hàng chưa ghi được vào bộ nhớ máy (mất nếu tắt máy trước khi gửi) — hết khi đã lưu hoặc đã gửi. */
+  const thiLuuHong = () => thiHang.conChuaLuu()
   const THI_LUU_HONG = 'Không lưu được kết quả trong máy — đừng tắt máy, báo BTC'
-  const thiThem = (x: ChoThi) => {
-    if (!thiHang.them(x)) thiLuuHong = true
-  }
+  const thiThem = (x: ChoThi) => void thiHang.them(x)
   const thiBayGio = () => thi?.dongHo.bayGio() ?? Date.now()
   const dongBoToken = () => void (thiApi.token = giaiApi.token)
   /** Nhiệm vụ `m` là của đề thi đang mở (lập trình hoặc lượt lái)? */
@@ -1787,7 +1785,7 @@ async function start(): Promise<void> {
     viewThi(
       {
         ...th,
-        loi: [thiLuuHong ? THI_LUU_HONG : null, th.loi, thiMang, thiGuiLoi].filter(Boolean).join(' · ') || null,
+        loi: [thiLuuHong() ? THI_LUU_HONG : null, th.loi, thiMang, thiGuiLoi].filter(Boolean).join(' · ') || null,
         luot: thi?.luot ?? null, doiId: thi?.doiId ?? null, de: thi?.de ?? null, laiDaDung: thi?.phien?.daDung ?? 0, cho: thiHang.ds().length,
       },
       thiBayGio(),
@@ -1821,10 +1819,11 @@ async function start(): Promise<void> {
     thiDang = (async () => {
       if (!thiHang.ds().length) return void (thiGuiLoi = null)
       dongBoToken()
-      const r = await thiHang.day(thiApi)
+      const t = thi
+      const r = await thiHang.day(thiApi, t ? { luotId: t.luotId, doiId: t.doiId } : null)
       thiGuiLoi = r.loi ? `Chưa gửi được kết quả: ${r.loi}` : null
-      if (!thiHang.ds().length) thiLuuHong = false // mọi kết quả đã lên máy chủ
-      if (r.mayKhac && thi) th.buoc = 'may-khac'
+      // Chỉ đội đang mở ở máy này bị máy khác nhận mới đổi màn (mục của đội khác còn trong hàng thì cứ giữ).
+      if (r.mayKhac && thi && thi === t) th.buoc = 'may-khac'
       // Đẩy được kết quả ⇒ tải lại bảng để "Tốt nhất" theo máy chủ.
       if (r.daGui > 0 && thi?.de) await thiTaiPhong().catch((e) => void (thiMang = `Không tải lại được bảng: ${e instanceof Error ? e.message : String(e)}`))
     })()
@@ -2171,7 +2170,7 @@ async function start(): Promise<void> {
       const con = (t.luot.ketThuc ?? 0) - thiBayGio()
       const cho = thiHang.ds().length
       const lai = thiLai
-      const loiGui = thiLuuHong ? THI_LUU_HONG : thiGuiLoi
+      const loiGui = thiLuuHong() ? THI_LUU_HONG : thiGuiLoi
       missionHud.note(`${lai ? `Lượt lái ${lai.k} · còn ${dongHoText((lai.luot.gioiHan - lai.t) * 1000)}` : `⏱ Còn ${dongHoText(con)}${cho ? ` · chờ gửi ${cho}` : ''}`}${loiGui ? ` · ${loiGui}` : ''}`)
       const noteEl = stage.querySelector<HTMLElement>('.mi .mi-note')
       if (noteEl) noteEl.style.color = loiGui ? '#ff8a7a' : ''
