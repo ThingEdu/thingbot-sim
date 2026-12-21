@@ -1,6 +1,6 @@
 # TiFa 0.9.9: Thi nhiệm vụ online (lập trình + lái tay kiểu Skill Challenge)
 
-Ngày 21/12/2026 · Trạng thái: CHỜ ANH TUẤN DUYỆT · Kho: ThingEdu/thingbot-sim (máy trạm, trang web) + ThingEdu/tifa-server (máy chủ, PRIVATE)
+Ngày 21/12/2026 · Trạng thái: ĐÃ DUYỆT (anh Tuấn 21/12, cả 11 điểm em chọn) · Kho: ThingEdu/thingbot-sim (máy trạm, trang web) + ThingEdu/tifa-server (máy chủ, PRIVATE)
 
 ## 1. Vì sao
 
