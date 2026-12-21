@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { dongHang } from './bang.ts'
+import { CHO_CONG_BO_MS, choCongBo, doiChuaXong, dongHang } from './bang.ts'
 import type { DongBang, LuotCongKhai } from './types.ts'
 
 const dong = (doiId: string, x: Partial<DongBang> = {}): DongBang => ({
@@ -49,5 +49,28 @@ describe('dongHang', () => {
     const b = [dong('a', { tong: 1 }), dong('b', { tong: 9 })]
     dongHang(luot(b), 0)
     assert.deepEqual(b.map((x) => x.doiId), ['a', 'b'])
+  })
+})
+
+describe('Công bố (BTC)', () => {
+  const het = (ketThuc: number, trangThai: LuotCongKhai['trangThai'] = 'dangThi'): LuotCongKhai => ({ ...luot([]), trangThai, batDau: ketThuc - 600_000, ketThuc })
+  it('choCongBo: chưa hết giờ ⇒ null; hết giờ +10 s ⇒ còn 50 s; +60 s ⇒ 0; đã công bố ⇒ null', () => {
+    assert.equal(choCongBo(het(1_000_000), 999_999), null)
+    assert.equal(choCongBo(het(1_000_000), 1_010_000), 50_000)
+    assert.equal(choCongBo(het(1_000_000, 'het'), 1_010_000), 50_000)
+    assert.equal(choCongBo(het(1_000_000), 1_060_000), 0)
+    assert.equal(choCongBo(het(1_000_000, 'congBo'), 2_000_000), null)
+    assert.equal(choCongBo(luot([]), 2_000_000), null)
+    assert.equal(CHO_CONG_BO_MS, 60_000)
+  })
+  it('doiChuaXong: liệt kê đội mất kết nối / chưa ở trạng thái xong, kèm trạng thái', () => {
+    const l = luot([
+      dong('a', { trangThai: 'xong' }),
+      dong('b', { trangThai: 'mat-ket-noi' }),
+      dong('c', { trangThai: 'dang-lai', k: 2 }),
+      dong('d', { trangThai: 'chua-vao' }),
+    ])
+    assert.deepEqual(doiChuaXong(l, 0), ['Đội b (mất kết nối)', 'Đội c (đang lái (lượt 2))', 'Đội d (chưa vào)'])
+    assert.deepEqual(doiChuaXong(luot([dong('a', { trangThai: 'xong' })]), 0), [])
   })
 })

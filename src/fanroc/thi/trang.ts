@@ -2,7 +2,7 @@
 // nhập), danh sách + tạo lượt thi và khung Ban tổ chức (/thi, /thi/<id>), khung Soạn đề (chỉ người trong SOAN_DE).
 // Dữ liệu từ API máy chủ (cùng nguồn, cookie đăng nhập). Trang tự chứa: KHÔNG import() động, không phông/ảnh qua CSS,
 // vì trang xem công khai chỉ tải được những tài sản mà thi.html liên kết trực tiếp.
-import { dongHang } from './bang.ts'
+import { choCongBo, doiChuaXong, dongHang } from './bang.ts'
 import { DIEM_LAI, DIEM_LAP_TRINH, MAU_LAI_TAY, MAU_LAP_TRINH, TEN_MAU, deTuForm, goiYDe, type DeForm, type MauLaiTay, type MauLapTrinh } from './soan.ts'
 import type { LuotCongKhai } from './types.ts'
 
@@ -357,26 +357,36 @@ async function trangLuot(id: string): Promise<void> {
   let phutCong = '5'
   let loiCuoi = '' // lỗi máy chủ của thao tác gần nhất, giữ qua các lần vẽ lại đến khi có thao tác mới
   let dangGui = false
+  /** Nút Công bố: tắt tới khi hết giờ + 60 s (máy chủ từ chối sớm hơn), đếm ngược trên nút; cập nhật mỗi giây. */
+  const veCongBo = () => {
+    const b = dieu.querySelector<HTMLButtonElement>('[data-cb]')
+    if (!b || !l) return
+    const cho = choCongBo(l, td.bayGio())
+    b.disabled = cho !== 0 || dangGui
+    b.textContent = cho ? `Công bố kết quả (chờ ${Math.ceil(cho / 1000)} s)` : 'Công bố kết quả'
+    b.title = cho === null ? 'Chỉ công bố được khi hết giờ' : cho > 0 ? 'Chờ 60 giây sau hết giờ để máy trạm gửi nốt kết quả' : ''
+  }
   const ve = () => {
     if (!l) return
     bang.innerHTML = veBang(l, td.bayGio(), td.matTu)
     gioEl.innerHTML = veGio(l, td.bayGio())
+    veCongBo()
   }
   const veDieu = (x: LuotBtc) => {
     const url = `${location.origin}/thi/xem/${x.maXem}`
-    const het = x.trangThai === 'het' || (x.trangThai === 'dangThi' && x.ketThuc !== undefined && td.bayGio() >= x.ketThuc)
     dieu.innerHTML = `<h2>Điều khiển</h2>
       <div class="thanh">
         <button class="chinh" data-bd style="margin:0"${x.trangThai === 'cho' && !dangGui ? '' : ' disabled'}>Bắt đầu</button>
-        <label class="lbl" style="margin:0">Cộng giờ (phút)<input data-phut type="number" min="1" max="60" value="${esc(phutCong)}"></label>
+        <label class="lbl" style="margin:0">Cộng giờ (phút)<input data-phut type="number" min="1" max="30" value="${esc(phutCong)}"></label>
         <button class="phu" data-cong style="margin:0"${(x.trangThai === 'dangThi' || x.trangThai === 'het') && !dangGui ? '' : ' disabled'}>Cộng giờ</button>
-        <button class="nguy" data-cb style="margin:0"${het && !dangGui ? '' : ' disabled'} title="Chỉ công bố được khi hết giờ">Công bố kết quả</button>
+        <button class="nguy" data-cb style="margin:0" disabled>Công bố kết quả</button>
       </div>
       <div class="lbl">Đường dẫn xem công khai (không cần đăng nhập)</div>
       <div class="lien"><input data-url readonly value="${esc(url)}"><button class="phu" data-chep>Chép</button></div>
       ${x.dauThuId ? `<p class="sub">Có lượt đấu thử đi kèm: <a href="/thi/${esc(x.dauThuId)}">mở lượt đấu thử</a></p>` : ''}${x.thatId ? `<p class="sub">Đây là lượt đấu thử của <a href="/thi/${esc(x.thatId)}">lượt thi thật</a></p>` : ''}
       <div class="err" data-loi>${esc(loiCuoi)}</div>`
     dieu.querySelector<HTMLInputElement>('[data-phut]')!.addEventListener('input', (e) => { phutCong = (e.target as HTMLInputElement).value })
+    veCongBo()
   }
   const veMat = (x: LuotBtc) => {
     mat.innerHTML = `<h2>Đội có mặt · máy</h2><table><tr><th>Đội</th><th>Có mặt</th><th>Máy giữ đội</th></tr>${x.doi.map((d) => `<tr><td>${esc(d.ten)}</td><td>${d.coMat ? '<span class="tag g">có mặt</span>' : '<span class="tag">vắng</span>'}</td><td class="mo">${esc(d.may ?? '–')}</td></tr>`).join('')}</table>`
@@ -405,13 +415,15 @@ async function trangLuot(id: string): Promise<void> {
       if (confirm('Bắt đầu lượt thi? Đề sẽ được bốc sân và lộ cho thí sinh ngay.')) void lenh('bat-dau')
     } else if (t.hasAttribute('data-cong')) {
       const phut = Number(dieu.querySelector<HTMLInputElement>('[data-phut]')!.value)
-      if (!Number.isInteger(phut) || phut < 1 || phut > 60) {
-        loiCuoi = 'Số phút cộng phải là số nguyên từ 1 đến 60.'
+      if (!Number.isInteger(phut) || phut < 1 || phut > 30) {
+        loiCuoi = 'Số phút cộng phải là số nguyên từ 1 đến 30.'
         if (l) veDieu(l)
       } else if (confirm(`Cộng ${phut} phút cho toàn bộ lượt thi?`)) void lenh('cong-gio', { phut })
     }
     else if (t.hasAttribute('data-cb')) {
-      if (confirm('Công bố kết quả? Sau khi công bố, không nhận thêm kết quả.')) void lenh('cong-bo')
+      const chua = l ? doiChuaXong(l, td.bayGio(), td.matTu) : []
+      const ds = chua.length ? `\n\nĐội chưa xong (${chua.length}) — kết quả còn trong máy các đội này sẽ không được tính:\n• ${chua.slice(0, 20).join('\n• ')}${chua.length > 20 ? `\n… và ${chua.length - 20} đội nữa` : ''}` : ''
+      if (confirm(`Công bố kết quả? Sau khi công bố, không nhận thêm kết quả.${ds}`)) void lenh('cong-bo')
     } else if (t.hasAttribute('data-chep')) {
       const u = dieu.querySelector<HTMLInputElement>('[data-url]')!
       u.select()
