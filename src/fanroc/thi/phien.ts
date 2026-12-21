@@ -6,31 +6,37 @@ export interface PhienLuu {
   dangLai: { k: number; batDauGiay: number; xong: { id: string; giay: number }[] } | null
 }
 
+function hopLe(d: unknown): d is NonNullable<PhienLuu['dangLai']> {
+  const x = d as PhienLuu['dangLai']
+  return !!x && Number.isInteger(x.k) && x.k >= 1 && typeof x.batDauGiay === 'number' && Array.isArray(x.xong)
+    && x.xong.every((v) => !!v && typeof v.id === 'string' && typeof v.giay === 'number')
+}
+
 export class PhienThi {
   private p: PhienLuu
   private readonly key: string
   private readonly kv: KV | null
   private readonly soLuot: number
-  /** `soLuot` mặc định 3 (lái tay lượt thật); đấu thử truyền 1. */
-  constructor(kv: KV | null, luotId: string, doiId: string, soLuot = 3) {
+  /** `soLuot` bắt buộc (đề: 3 lượt thật, 1 đấu thử). k trả về từ batDauLai đánh số từ 1. */
+  constructor(kv: KV | null, luotId: string, doiId: string, soLuot: number) {
     this.kv = kv; this.soLuot = soLuot
     this.key = `fanroc.v1.thi.phien.${luotId}.${doiId}`
     this.p = { luotId, doiId, daDung: 0, dangLai: null }
     try {
       const raw = this.kv?.getItem(this.key)
       const o = raw ? JSON.parse(raw) as PhienLuu : null
-      if (o && o.luotId === luotId && o.doiId === doiId && Number.isInteger(o.daDung) && o.daDung >= 0) this.p = { luotId, doiId, daDung: o.daDung, dangLai: o.dangLai ?? null }
+      if (o && o.luotId === luotId && o.doiId === doiId && Number.isInteger(o.daDung) && o.daDung >= 0) this.p = { luotId, doiId, daDung: o.daDung, dangLai: hopLe(o.dangLai) ? o.dangLai : null }
     } catch { /* hỏng ⇒ phiên mới */ }
   }
   private luu() { try { this.kv?.setItem(this.key, JSON.stringify(this.p)) } catch { /* bị chặn */ } }
 
   get daDung(): number { return this.p.daDung }
-  /** Bắt đầu lượt lái, trả k (0-based). daDung tăng ngay, không huỷ được. */
+  /** Bắt đầu lượt lái, trả k đánh số từ 1 (= daDung sau khi tăng). daDung tăng ngay, không huỷ được. */
   batDauLai(batDauGiay: number): number {
     if (this.p.daDung >= this.soLuot) throw new Error('Đã dùng hết lượt lái')
     if (this.p.dangLai) throw new Error('Đang có một lượt lái dở')
-    const k = this.p.daDung
-    this.p = { ...this.p, daDung: k + 1, dangLai: { k, batDauGiay, xong: [] } }
+    const k = this.p.daDung + 1
+    this.p = { ...this.p, daDung: k, dangLai: { k, batDauGiay, xong: [] } }
     this.luu(); return k
   }
   luuTienDo(xong: { id: string; giay: number }[]): void {

@@ -12,6 +12,34 @@ import type { BanGhiLai, LaiTayThi, LuotLaiGui, ViecLai } from './types.ts'
 const KIEM_MOI_GIAY = 4
 const r2 = (x: number) => Math.round(x * 100) / 100
 
+/** Ngưỡng an toàn của bản ghi (máy chủ chặn > 1 MB). */
+export const BAN_GHI_TOI_DA = 900 * 1024
+const kichThuoc = (b: BanGhiLai) => JSON.stringify(b).length // JSON chỉ có ASCII ⇒ ký tự = byte
+
+/** Giảm bản ghi có kiểm soát, xác định: thưa `anh` còn mỗi 2 giây; làm tròn `phim` 1 rồi 0 chữ số thập phân và bỏ bước
+ *  trùng bước giữ trước; hết cách thì bỏ mỗi bước thứ hai. Lặp tới khi ≤ BAN_GHI_TOI_DA. */
+export function giamBanGhi(b: BanGhiLai): BanGhiLai {
+  let cur = b, vong = 0
+  while (kichThuoc(cur) > BAN_GHI_TOI_DA && vong < 64) {
+    const dp = vong === 0 ? 1 : 0
+    let phim: BanGhiLai['phim'] = cur.phim
+    if (vong < 2) {
+      const f = 10 ** dp, out: BanGhiLai['phim'] = []
+      let prev = ''
+      for (const [bu, ps] of phim) {
+        const q: Record<string, number> = {}
+        for (const k of Object.keys(ps)) q[k] = Math.round(ps[k] * f) / f
+        const j = JSON.stringify(q)
+        if (j !== prev) { out.push([bu, q]); prev = j }
+      }
+      phim = out
+    } else phim = phim.filter((_, i) => i % 2 === 0)
+    cur = { dt: cur.dt, phim, anh: cur.anh.filter((_, i) => i % 2 === 0) }
+    vong++
+  }
+  return cur
+}
+
 /** maLuot do client sinh ở ket(): [a-z0-9]{16} (crypto.getRandomValues), khớp /^[a-z0-9]{8,30}$/ của máy chủ. */
 function sinhMa(): string {
   const b = new Uint8Array(16); globalThis.crypto.getRandomValues(b)
@@ -27,7 +55,7 @@ export class LuotLai {
   private truoc = ''
   private lanKiem = -Infinity
   private t = 0
-  private ketRoi = false
+  private goi: LuotLaiGui | null = null
 
   private readonly l: LaiTayThi
   private readonly k: number
@@ -47,7 +75,7 @@ export class LuotLai {
 
   /** Gọi mỗi bước mô phỏng; `t` = giây trong lượt. Ghi phím khi đổi; kiểm việc thường ≤ 4 lần/giây. */
   buoc(t: number, rec: () => RunRecord, ps2: Record<string, number>): void {
-    if (this.ketRoi) return
+    if (this.goi) return
     this.tang(t)
     const p: Record<string, number> = {}
     for (const key of Object.keys(ps2).sort()) p[key] = r2(ps2[key])
@@ -72,19 +100,20 @@ export class LuotLai {
     this.anh.push(a)
   }
 
-  /** Hết lượt (hoặc đội bấm "Xong lượt"): chấm việc cuoiLuot, áp canViecKhac, dựng gói gửi. Gọi một lần. */
+  /** Hết lượt (hoặc đội bấm "Xong lượt"): chấm việc cuoiLuot, áp canViecKhac, dựng gói gửi.
+   *  Dựng một lần; gọi lại trả đúng đối tượng cũ (cùng maLuot). `k` do PhienThi.batDauLai cấp (1..soLuot), gửi nguyên. */
   ket(t: number, rec: RunRecord): LuotLaiGui {
+    if (this.goi) return this.goi
     this.tang(t)
-    const tk = Math.min(r2(Math.max(0, t)), this.gioiHan)
-    if (!this.ketRoi) {
-      this.ketRoi = true
-      const cuoi = this.l.viec.filter((v) => v.cuoiLuot && !this.daXong(v.id) && this.dat(v, rec))
-      for (const v of cuoi.filter((x) => !x.canViecKhac)) this.xong.push({ id: v.id, giay: tk })
-      for (const v of cuoi.filter((x) => x.canViecKhac)) {
-        if (this.xong.some((x) => !this.l.viec.find((y) => y.id === x.id)?.canViecKhac)) this.xong.push({ id: v.id, giay: tk })
-      }
+    const tk = Math.min(Math.max(r2(Math.max(0, t)), this.t), this.gioiHan)
+    const cuoi = this.l.viec.filter((v) => v.cuoiLuot && !this.daXong(v.id) && this.dat(v, rec))
+    for (const v of cuoi.filter((x) => !x.canViecKhac)) this.xong.push({ id: v.id, giay: tk })
+    for (const v of cuoi.filter((x) => x.canViecKhac)) {
+      if (this.xong.some((x) => !this.l.viec.find((y) => y.id === x.id)?.canViecKhac)) this.xong.push({ id: v.id, giay: tk })
     }
-    return { maLuot: sinhMa(), k: this.k, batDauGiay: this.batDauGiay, viec: this.xong.map((x) => ({ ...x })), banGhi: { dt: PHYSICS_DT, phim: this.phim, anh: this.anh } }
+    const banGhi = giamBanGhi({ dt: PHYSICS_DT, phim: this.phim, anh: this.anh })
+    this.goi = { maLuot: sinhMa(), k: this.k, batDauGiay: this.batDauGiay, viec: this.xong.map((x) => ({ ...x })), banGhi }
+    return this.goi
   }
 
   get diem(): number { return this.xong.reduce((s, x) => s + (this.l.viec.find((v) => v.id === x.id)?.diem ?? 0), 0) }

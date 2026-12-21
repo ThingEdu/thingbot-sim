@@ -75,24 +75,24 @@ test('luotTotNhat: 70 vs 70 ⇒ lượt có việc cuối sớm hơn; điểm ca
 
 test('PhienThi: bắt đầu lượt rồi tạo lại (app mở lại) ⇒ dangDo() còn, daDung đã tăng; lượt 4 ⇒ ném', () => {
   const kv = kvGia()
-  const p = new PhienThi(kv, 'luot1', 'doi1')
-  assert.equal(p.batDauLai(12), 0)
+  const p = new PhienThi(kv, 'luot1', 'doi1', 3)
+  assert.equal(p.batDauLai(12), 1)
   p.luuTienDo([{ id: 'lua', giay: 40 }])
-  const p2 = new PhienThi(kv, 'luot1', 'doi1')
-  assert.deepEqual(p2.dangDo(), { k: 0, batDauGiay: 12, xong: [{ id: 'lua', giay: 40 }] })
+  const p2 = new PhienThi(kv, 'luot1', 'doi1', 3)
+  assert.deepEqual(p2.dangDo(), { k: 1, batDauGiay: 12, xong: [{ id: 'lua', giay: 40 }] })
   assert.equal(p2.daDung, 1)
-  assert.equal(new PhienThi(kv, 'luot1', 'doi2').dangDo(), null)
+  assert.equal(new PhienThi(kv, 'luot1', 'doi2', 3).dangDo(), null)
   p2.ketLai(); assert.equal(p2.dangDo(), null)
-  assert.equal(p2.batDauLai(300), 1); p2.ketLai()
-  assert.equal(p2.batDauLai(600), 2); p2.ketLai()
+  assert.equal(p2.batDauLai(300), 2); p2.ketLai()
+  assert.equal(p2.batDauLai(600), 3); p2.ketLai()
   assert.throws(() => p2.batDauLai(900), /Đã dùng hết lượt lái/)
-  assert.equal(new PhienThi(kv, 'luot1', 'doi1').daDung, 3)
+  assert.equal(new PhienThi(kv, 'luot1', 'doi1', 3).daDung, 3)
 })
 
 test('PhienThi: kv null và kv hỏng không ném', () => {
-  const p = new PhienThi(null, 'a', 'b'); assert.equal(p.batDauLai(0), 0)
+  const p = new PhienThi(null, 'a', 'b', 3); assert.equal(p.batDauLai(0), 1)
   const kv = { getItem: () => '{hỏng', setItem: () => { throw new Error('x') } }
-  assert.equal(new PhienThi(kv, 'a', 'b').batDauLai(0), 0)
+  assert.equal(new PhienThi(kv, 'a', 'b', 3).batDauLai(0), 1)
 })
 
 test('bản ghi phím chỉ lưu khi đổi; 1 MB: lượt 180 s đổi phím mỗi bước vẫn < 1 MB', () => {
@@ -109,4 +109,43 @@ test('bản ghi phím chỉ lưu khi đổi; 1 MB: lượt 180 s đổi phím m�
   assert.ok(JSON.stringify(g.banGhi).length < 1024 * 1024, String(JSON.stringify(g.banGhi).length))
   assert.equal(g.banGhi.anh.length, 180)
   assert.ok(Math.abs(g.banGhi.dt - 1 / 60) < 1e-9)
+})
+
+test('k: lượt đầu gửi k=1, lượt cuối k=soLuot (batDauLai 1-based, LuotLai gửi nguyên)', () => {
+  const p = new PhienThi(kvGia(), 'l', 'd', 3)
+  const ks: number[] = []
+  for (let i = 0; i < 3; i++) { const k = p.batDauLai(i); ks.push(new LuotLai(de(), k, i, 1e9).ket(10, rec()).k); p.ketLai() }
+  assert.deepEqual(ks, [1, 2, 3])
+})
+
+test('ket() bất biến: gọi hai lần ⇒ cùng đối tượng, cùng maLuot', () => {
+  const l = new LuotLai(de(), 1, 0, 1e9)
+  const a = l.ket(100, rec({ climb: 'water' })); const b = l.ket(150, rec())
+  assert.deepEqual(a, b); assert.equal(a.maLuot, b.maLuot)
+})
+
+test('1 MB: 16 nút + 4 trục đổi mỗi bước 180 s ⇒ gói < 1 MB, vẫn có phim và anh', () => {
+  const l = new LuotLai(de(), 1, 0, 1e9)
+  for (let i = 0; i < 180 * 60; i++) {
+    const ps: Record<string, number> = { a0: Math.sin(i * 1.3), a1: Math.cos(i * 0.7), a2: Math.sin(i * 2.1), a3: Math.cos(i * 3.3) }
+    for (let b = 0; b < 16; b++) ps['b' + b] = (i + b) % 2
+    l.buoc(i / 60, () => rec(), ps)
+    if (i % 60 === 0) l.chup(i / 60, { x: 1, z: 2, yaw: 0.5 }, 1)
+  }
+  const g = l.ket(180, rec())
+  assert.ok(JSON.stringify(g).length < 1024 * 1024)
+  assert.ok(g.banGhi.phim.length > 0 && g.banGhi.anh.length > 0)
+})
+
+test('buoc với t > gioiHan: het, giây việc kẹp ở gioiHan', () => {
+  const l = new LuotLai(de(), 1, 0, 100)
+  l.buoc(130, () => rec({ g: 0 }), {})
+  assert.equal(l.het, true)
+  assert.deepEqual(l.xong, [{ id: 'lua', giay: 100 }])
+  assert.equal(l.ket(500, rec()).viec.every((v) => v.giay <= 100), true)
+})
+
+test('PhienThi: dangLai sai dạng trong KV ⇒ null', () => {
+  const kv = kvGia(); kv.setItem('fanroc.v1.thi.phien.l.d', JSON.stringify({ luotId: 'l', doiId: 'd', daDung: 1, dangLai: { k: 'x' } }))
+  const p = new PhienThi(kv, 'l', 'd', 3); assert.equal(p.dangDo(), null); assert.equal(p.daDung, 1)
 })
