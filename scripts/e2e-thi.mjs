@@ -194,7 +194,7 @@ try {
     return { ctx, page, res }
   }
   const X = await xem('xem-that', maXem)
-  const tenNv = [...PHUONG_AN['toi-dich'].map((x) => `Tới ${x.ten}`), ...[90, 135, 180].map((g) => `Quay ${g}°`), 'Dọn Khu Chữa Cháy']
+  const tenNv = [...PHUONG_AN['toi-dich'].map((x) => `Tới ${x.ten}`), ...[...new Set(PHUONG_AN['quay-dau'].map((x) => Math.abs(x.goc)))].map((g) => `Quay ${g}°`), 'Dọn Khu Chữa Cháy']
   const coTen = (s) => tenNv.filter((t) => s.includes(t))
   await ngu(5500) // qua một nhịp 5 s của máy trạm
   for (const [ten, M] of [['m1', M1], ['m2', M2]]) {
@@ -527,6 +527,17 @@ try {
   ghi('tua giờ máy chủ qua giờ kết thúc ⇒ hai máy về màn Hết giờ; ▶ ở nhiệm vụ 1 không chạy, báo "Hết giờ thi"')
 
   // ── 10. Công bố ───────────────────────────────────────────────────────────────────────────────────────────
+  // Máy chủ chỉ nhận Công bố khi đã hết giờ ≥ 60 s: trước đó nút tắt, đếm ngược; tua thêm 61 s rồi bấm.
+  await btc.reload()
+  await btc.waitForSelector('text=● trực tiếp', { timeout: 15000 })
+  const cb0 = await btc.locator('[data-cb]').evaluate((b) => ({ tat: b.disabled, chu: b.textContent }))
+  expect(cb0.tat && /chờ \d+ s/.test(cb0.chu), `Công bố chưa đủ 60 s sau hết giờ mà nút không khoá/đếm ngược: ${JSON.stringify(cb0)}`)
+  const som = await btc.evaluate(async (u) => {
+    const r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+    return { st: r.status, why: (await r.json().catch(() => ({}))).why }
+  }, `/api/thi/${thatId}/cong-bo`)
+  expect(som.st === 409 && som.why === 'cho-nop', `máy chủ nhận Công bố sớm: ${JSON.stringify(som)}`)
+  lech = kt - Date.now() + 61_500
   await btc.reload()
   await btc.waitForSelector('text=● trực tiếp', { timeout: 15000 })
   await btc.waitForSelector('[data-cb]:not([disabled])', { timeout: 15000 })
@@ -548,7 +559,7 @@ try {
   await btc.screenshot({ path: SHOT('10-btc-cong-bo'), fullPage: true })
   await X.page.screenshot({ path: SHOT('10-xem-cong-bo'), fullPage: true })
   await M1.page.screenshot({ path: SHOT('10-may1-cong-bo') })
-  ghi(`Công bố: máy chủ congBo, trang xem + hai máy hiện đã công bố; bảng: Rồng Lửa NV1 ${r1d.nv[0].diem} điểm (tốt nhất của 2 lần) (tổng ${r1d.tong}), Sao Mai lái ${r2d.lai.diem} điểm/${r2d.lai.daDung} lượt (tổng ${r2d.tong})`)
+  ghi(`Công bố: hết giờ +~10 s nút khoá đếm ngược (${cb0.chu}), máy chủ 409 cho-nop; tua +61 s ⇒ bấm được; máy chủ congBo, trang xem + hai máy hiện đã công bố; bảng: Rồng Lửa NV1 ${r1d.nv[0].diem} điểm (tốt nhất của 2 lần) (tổng ${r1d.tong}), Sao Mai lái ${r2d.lai.diem} điểm/${r2d.lai.daDung} lượt (tổng ${r2d.tong})`)
 
   const xemBad2 = X.res.filter((r) => r.s !== 200)
   expect(!xemBad2.length, `trang xem: tài nguyên không 200: ${JSON.stringify(xemBad2)}`)
