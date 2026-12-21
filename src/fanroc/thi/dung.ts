@@ -15,10 +15,21 @@ export function dungNhiemVu(nv: NhiemVuThi): Mission {
   return { ...base, kind: 'program', path: undefined, ...nv.ghiDe, id: nv.id, n: nv.n }
 }
 
-/** Lượt lái tay: robot + TELEOP của cơ sở; chấm theo việc (không điều kiện ⭐). */
+/**
+ * Lượt lái tay: robot + TELEOP của cơ sở; chấm theo việc (không điều kiện ⭐). Mục tiêu / hướng dẫn viết theo việc của
+ * đề — chữ của nhiệm vụ cơ sở nói ngưỡng bóng, núi khác đề (vd. "Núi A", "≤ 28 quả").
+ */
 export function dungLaiTay(l: LaiTayThi): Mission {
   const base = coSo(l.coSo)
-  return { ...base, kind: 'drive', goals: [], stars: { two: [], three: [] }, hints: [], start: l.start, balls: l.balls, maxTime: l.phutLuot * 60, id: 'lai-tay', title: 'Lái tay' }
+  const guide = [
+    ...l.viec.map((v) => `${v.ten} · ${v.diem} điểm${v.cuoiLuot ? ' (chấm lúc hết lượt)' : ''}`),
+    'Lái bằng bàn phím hoặc tay cầm; việc làm theo thứ tự nào cũng được, mỗi việc tính một lần.',
+    'Bấm Xong lượt hai lần để kết thúc lượt sớm (không làm lại được).',
+  ]
+  return {
+    ...base, kind: 'drive', goals: [], stars: { two: [], three: [] }, hints: [], start: l.start, balls: l.balls, maxTime: l.phutLuot * 60, id: 'lai-tay', title: 'Lái tay',
+    goal: `Lượt lái ${l.phutLuot} phút liên tục: ${l.viec.map((v) => v.ten).join('; ')}.`, guide, path: undefined,
+  }
 }
 
 /** Điểm của một lần chạy theo số sao (0 sao ⇒ 0). */
