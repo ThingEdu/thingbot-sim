@@ -39,10 +39,10 @@ describe('dongHang', () => {
     assert.equal(t('dang-lai', 2), 'đang lái (lượt 2)')
     assert.equal(t('xong'), 'xong')
   })
-  it('mất kết nối hiện phút:giây tính từ lúc mất (giờ máy chủ)', () => {
+  it('mất kết nối hiện phút:giây tính từ lúc trang thấy mất, ghi ≥', () => {
     const l = luot([dong('a', { trangThai: 'mat-ket-noi' })])
-    assert.equal(dongHang(l, 200_000, { a: 75_000 })[0]!.trangThai, 'mất kết nối 2:05')
-    assert.equal(dongHang(l, 80_000, { a: 75_000 })[0]!.trangThai, 'mất kết nối 0:05')
+    assert.equal(dongHang(l, 200_000, { a: 75_000 })[0]!.trangThai, 'mất kết nối (≥ 2:05)')
+    assert.equal(dongHang(l, 80_000, { a: 75_000 })[0]!.trangThai, 'mất kết nối (≥ 0:05)')
     assert.equal(dongHang(l, 80_000)[0]!.trangThai, 'mất kết nối')
   })
   it('không đổi mảng gốc', () => {

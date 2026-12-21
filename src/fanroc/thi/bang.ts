@@ -15,7 +15,7 @@ const phutGiay = (ms: number) => {
 
 /**
  * `nowMayChu` (ms, giờ máy chủ). `matTu`: đội → thời điểm (giờ máy chủ) trang thấy đội mất kết nối lần đầu; máy chủ không
- * gửi lúc mất nên thời gian mất tính từ lúc trang này nhìn thấy (không có thì chỉ ghi "mất kết nối").
+ * gửi lúc mất nên chỉ biết "ít nhất" từ lúc trang này thấy lần đầu: ghi "mất kết nối (≥ m:ss)"; không có thì chỉ "mất kết nối".
  */
 export function dongHang(l: LuotCongKhai, nowMayChu: number, matTu: Record<string, number> = {}): DongHienThi[] {
   const soLuot = l.de?.laiTay.soLuot
@@ -25,7 +25,7 @@ export function dongHang(l: LuotCongKhai, nowMayChu: number, matTu: Record<strin
     const truoc = xep[k - 1]?.b
     if (!truoc || truoc.tong !== b.tong || truoc.luc !== b.luc) hang = k + 1
     let trangThai: string
-    if (b.trangThai === 'mat-ket-noi') trangThai = matTu[b.doiId] === undefined ? 'mất kết nối' : `mất kết nối ${phutGiay(nowMayChu - matTu[b.doiId]!)}`
+    if (b.trangThai === 'mat-ket-noi') trangThai = matTu[b.doiId] === undefined ? 'mất kết nối' : `mất kết nối (≥ ${phutGiay(nowMayChu - matTu[b.doiId]!)})`
     else if (b.trangThai === 'dang-lai') trangThai = b.k ? `đang lái (lượt ${b.k})` : 'đang lái'
     else trangThai = CHU[b.trangThai]
     return {

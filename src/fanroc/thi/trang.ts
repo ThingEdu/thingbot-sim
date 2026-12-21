@@ -95,13 +95,18 @@ function veGio(l: LuotCongKhai, nowSrv: number): string {
 function theoDoi(url: string, sse: string, live: HTMLElement, dangNhap: boolean, dung: (l: LuotCongKhai) => void, nhip: () => void) {
   let lech = 0
   const matTu: Record<string, number> = {}
+  let seq = 0
+  let moiNhat = 0
   const tai = async () => {
+    const so = ++seq
     const { j, lech: lc } = await goi<LuotCongKhai>(url, undefined, dangNhap)
+    if (so < moiNhat) return j // phản hồi cũ hơn phản hồi đã áp dụng: bỏ
+    moiNhat = so
     if (lc !== null) lech = lc
     const now = Date.now() + lech
     const dangMat = new Set(j.bang.filter((b) => b.trangThai === 'mat-ket-noi').map((b) => b.doiId))
     for (const id of Object.keys(matTu)) if (!dangMat.has(id)) delete matTu[id]
-    for (const id of dangMat) if (matTu[id] === undefined) matTu[id] = now - 20_000 // máy chủ báo mất khi quá 20 s không nhịp
+    for (const id of dangMat) if (matTu[id] === undefined) matTu[id] = now // chỉ biết từ lúc trang thấy lần đầu (hiện "≥ m:ss")
     dung(j)
     return j
   }
@@ -146,8 +151,8 @@ async function trangXem(ma: string): Promise<void> {
     tieu.innerHTML = `<h2 style="margin:0">${esc(x.ten)}</h2><div class="sub">${esc(x.vung)}${x.de ? ` · ${esc(x.de.ten)}` : ''}</div>`
     ve()
   }, ve)
-  await td.tai()
-  td.noi()
+  await td.tai().catch(() => { live.className = 'live off'; live.textContent = 'Chưa tải được bảng — đang thử lại…'; bang.textContent = 'Chưa tải được bảng — đang thử lại…' })
+  td.noi() // tải bù 15 s/lần của theoDoi tiếp tục thử
 }
 
 // ── Danh sách lượt + tạo lượt + soạn đề ───────────────────────────────────────────────────────────────────────
@@ -175,16 +180,19 @@ async function trangDanhSach(): Promise<void> {
   if (soan) main.append(khungSoanDe(de.filter((x) => !x.dauThu)))
 }
 
-function khungTaoLuot(de: DeTomTat[]): HTMLElement {
+const tuyChonDe = (de: DeTomTat[]) => de.map((d) => `<option value="${esc(d.id)}">${esc(d.ten)} · ${d.phut} phút${d.daDung ? ' · đã dùng' : ''}</option>`).join('') || '<option value="">(chưa có đề)</option>'
+
+function khungTaoLuot(deDau: DeTomTat[]): HTMLElement {
   const the = document.createElement('div')
   the.className = 'card'
-  const tuyChon = de.map((d) => `<option value="${esc(d.id)}">${esc(d.ten)} · ${d.phut} phút${d.daDung ? ' · đã dùng' : ''}</option>`).join('')
+  let de = deDau
+  const tuyChon = tuyChonDe(de)
   the.innerHTML = `<h2>Tạo lượt thi</h2>
   <form>
     <div class="row"><div><label>Tên lượt thi</label><input name="ten" required maxlength="120" placeholder="Vòng loại Hà Nội"></div>
     <div><label>Vùng</label><input name="vung" maxlength="120" placeholder="Hà Nội"></div>
     <div><label>Giờ hẹn (không bắt buộc)</label><input name="gioHen" type="datetime-local"></div></div>
-    <label>Đề</label><select name="deId" required>${tuyChon || '<option value="">(chưa có đề)</option>'}</select>
+    <label>Đề</label><select name="deId" required>${tuyChon}</select>
     <div class="goiy" data-da-dung hidden>Đề này đã dùng cho một lượt thi thật nên nội dung đã lộ: lượt thật khác không bắt đầu được với đề này (chỉ người soạn đề được). Hãy chọn đề chưa dùng.</div>
     <label>Đội, mỗi dòng: Tên đội; Trường; Tỉnh; tài khoản mentor</label>
     <textarea name="doi" placeholder="Rồng Lửa; THCS Lê Lợi; Hà Nội; mentor1"></textarea><div class="mo" data-dem></div>
@@ -196,6 +204,14 @@ function khungTaoLuot(de: DeTomTat[]): HTMLElement {
   const canh = () => { the.querySelector<HTMLElement>('[data-da-dung]')!.hidden = !de.find((d) => d.id === sel.value)?.daDung }
   const dem = () => { the.querySelector('[data-dem]')!.textContent = `${ta.value.split(/\r?\n/).filter((x) => x.trim()).length} đội` }
   sel.addEventListener('change', canh)
+  // Soạn đề lưu xong ⇒ làm mới danh sách đề ở đây (giữ lựa chọn nếu đề còn).
+  document.addEventListener('thi-de-doi', (e) => {
+    de = (e as CustomEvent<DeTomTat[]>).detail
+    const giu = sel.value
+    sel.innerHTML = tuyChonDe(de)
+    if (de.some((d) => d.id === giu)) sel.value = giu
+    canh()
+  })
   ta.addEventListener('input', dem)
   canh()
   dem()
@@ -203,12 +219,15 @@ function khungTaoLuot(de: DeTomTat[]): HTMLElement {
     e.preventDefault()
     const loi = the.querySelector<HTMLElement>('[data-loi]')!
     loi.textContent = ''
+    const nut = form.querySelector<HTMLButtonElement>('button[type=submit]')!
+    if (nut.disabled) return
+    nut.disabled = true
     const f = new FormData(form)
     const hen = String(f.get('gioHen') ?? '')
     try {
       const r = await gui('/api/thi', 'POST', { ten: f.get('ten'), vung: f.get('vung'), deId: f.get('deId'), doi: ta.value, ...(hen ? { gioHen: new Date(hen).getTime() } : {}) })
       location.href = `/thi/${r.id}`
-    } catch (x) { loi.textContent = (x as Error).message }
+    } catch (x) { loi.textContent = (x as Error).message; nut.disabled = false }
   })
   return the
 }
@@ -304,6 +323,7 @@ function khungSoanDe(ds: DeTomTat[]): HTMLElement {
         const nay = sua && ds.find((x) => x.id === sua)
         if (nay) { nay.ten = body.ten; nay.phut = body.phut } else if (sua) ds.unshift({ id: sua, ten: body.ten, phut: body.phut, dauThu: false })
         veDs()
+        document.dispatchEvent(new CustomEvent('thi-de-doi', { detail: ds.map((x) => ({ ...x })) }))
         bao('Đã lưu đề.', true)
       } else if (t.hasAttribute('data-xem')) {
         if (!sua) return bao('Lưu đề trước rồi mới xem trước sân.')
@@ -335,6 +355,8 @@ async function trangLuot(id: string): Promise<void> {
   main.append(tieu, gioEl, dieu, bang, mat, live)
   let l: LuotBtc | null = null
   let phutCong = '5'
+  let loiCuoi = '' // lỗi máy chủ của thao tác gần nhất, giữ qua các lần vẽ lại đến khi có thao tác mới
+  let dangGui = false
   const ve = () => {
     if (!l) return
     bang.innerHTML = veBang(l, td.bayGio(), td.matTu)
@@ -345,15 +367,15 @@ async function trangLuot(id: string): Promise<void> {
     const het = x.trangThai === 'het' || (x.trangThai === 'dangThi' && x.ketThuc !== undefined && td.bayGio() >= x.ketThuc)
     dieu.innerHTML = `<h2>Điều khiển</h2>
       <div class="thanh">
-        <button class="chinh" data-bd style="margin:0"${x.trangThai === 'cho' ? '' : ' disabled'}>Bắt đầu</button>
+        <button class="chinh" data-bd style="margin:0"${x.trangThai === 'cho' && !dangGui ? '' : ' disabled'}>Bắt đầu</button>
         <label class="lbl" style="margin:0">Cộng giờ (phút)<input data-phut type="number" min="1" max="60" value="${esc(phutCong)}"></label>
-        <button class="phu" data-cong style="margin:0"${x.trangThai === 'dangThi' || x.trangThai === 'het' ? '' : ' disabled'}>Cộng giờ</button>
-        <button class="nguy" data-cb style="margin:0"${het ? '' : ' disabled'} title="Chỉ công bố được khi hết giờ">Công bố kết quả</button>
+        <button class="phu" data-cong style="margin:0"${(x.trangThai === 'dangThi' || x.trangThai === 'het') && !dangGui ? '' : ' disabled'}>Cộng giờ</button>
+        <button class="nguy" data-cb style="margin:0"${het && !dangGui ? '' : ' disabled'} title="Chỉ công bố được khi hết giờ">Công bố kết quả</button>
       </div>
       <div class="lbl">Đường dẫn xem công khai (không cần đăng nhập)</div>
       <div class="lien"><input data-url readonly value="${esc(url)}"><button class="phu" data-chep>Chép</button></div>
       ${x.dauThuId ? `<p class="sub">Có lượt đấu thử đi kèm: <a href="/thi/${esc(x.dauThuId)}">mở lượt đấu thử</a></p>` : ''}${x.thatId ? `<p class="sub">Đây là lượt đấu thử của <a href="/thi/${esc(x.thatId)}">lượt thi thật</a></p>` : ''}
-      <div class="err" data-loi></div>`
+      <div class="err" data-loi>${esc(loiCuoi)}</div>`
     dieu.querySelector<HTMLInputElement>('[data-phut]')!.addEventListener('input', (e) => { phutCong = (e.target as HTMLInputElement).value })
   }
   const veMat = (x: LuotBtc) => {
@@ -367,16 +389,27 @@ async function trangLuot(id: string): Promise<void> {
     ve()
   }, ve)
   const lenh = async (viec: string, body?: unknown) => {
-    const loi = dieu.querySelector<HTMLElement>('[data-loi]')!
-    loi.textContent = ''
-    try { await gui(`/api/thi/${id}/${viec}`, 'POST', body ?? {}); await td.tai() } catch (x) { loi.textContent = (x as Error).message }
+    if (dangGui) return // đang có một thao tác chưa xong
+    dangGui = true
+    loiCuoi = ''
+    if (l) veDieu(l)
+    try { await gui(`/api/thi/${id}/${viec}`, 'POST', body ?? {}); await td.tai() } catch (x) { loiCuoi = (x as Error).message }
+    dangGui = false
+    if (l) veDieu(l)
   }
   dieu.addEventListener('click', (e) => {
     const t = (e.target as HTMLElement).closest('button')
     if (!t) return
+    if (t.disabled) return
     if (t.hasAttribute('data-bd')) {
       if (confirm('Bắt đầu lượt thi? Đề sẽ được bốc sân và lộ cho thí sinh ngay.')) void lenh('bat-dau')
-    } else if (t.hasAttribute('data-cong')) void lenh('cong-gio', { phut: Number(dieu.querySelector<HTMLInputElement>('[data-phut]')!.value) })
+    } else if (t.hasAttribute('data-cong')) {
+      const phut = Number(dieu.querySelector<HTMLInputElement>('[data-phut]')!.value)
+      if (!Number.isInteger(phut) || phut < 1 || phut > 60) {
+        loiCuoi = 'Số phút cộng phải là số nguyên từ 1 đến 60.'
+        if (l) veDieu(l)
+      } else if (confirm(`Cộng ${phut} phút cho toàn bộ lượt thi?`)) void lenh('cong-gio', { phut })
+    }
     else if (t.hasAttribute('data-cb')) {
       if (confirm('Công bố kết quả? Sau khi công bố, không nhận thêm kết quả.')) void lenh('cong-bo')
     } else if (t.hasAttribute('data-chep')) {
