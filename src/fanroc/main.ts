@@ -2000,7 +2000,9 @@ async function start(): Promise<void> {
   const thiChoChay = (m: Mission): boolean => {
     if (thiLai) return false
     const bay = thiBayGio()
-    if (!thi || bay >= (thi.luot.ketThuc ?? Infinity)) {
+    // Máy chủ đã báo hết giờ / công bố (nhịp) thì tin máy chủ, kể cả khi ước lượng giờ ở máy còn trễ (đồng hồ máy vừa
+    // nhảy: mẫu lệch giờ cũ còn trong DongHo tới 8 nhịp).
+    if (!thi || thi.luot.trangThai !== 'dangThi' || bay >= (thi.luot.ketThuc ?? Infinity)) {
       missionHud.goals(pendingGoals(m), 'Hết giờ thi — không chạy được nữa.')
       return false
     }
@@ -2065,7 +2067,7 @@ async function start(): Promise<void> {
     if (!t?.de || !t.phien || thiLai) return
     const bay = thiBayGio()
     const kt = t.luot.ketThuc ?? 0
-    if (bay >= kt - 1000) {
+    if (t.luot.trangThai !== 'dangThi' || bay >= kt - 1000) {
       th.loi = 'Hết giờ thi'
       return showThi()
     }
