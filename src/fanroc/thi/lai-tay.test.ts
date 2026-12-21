@@ -161,3 +161,22 @@ test('PhienThi.dongBo: lấy max(máy, máy chủ), không giảm, kẹp ở soL
   const q = new PhienThi(kvGia(), 'l', 'd', 3)
   q.dongBo(1); assert.equal(q.batDauLai(0), 2)
 })
+
+test('Cộng giờ giữa lượt lái: gioiHan tăng theo ketThuc mới, không quá phutLuot*60; lượt đã kết thì không đổi', () => {
+  const l = new LuotLai(de(), 1, 2370, 30) // bắt đầu khi giờ thi còn 30 s
+  assert.equal(l.gioiHan, 30)
+  l.buoc(29, () => rec(), {})
+  assert.equal(l.het, false)
+  l.capNhatKetThuc(30 + 60) // BTC cộng 1 phút
+  assert.equal(l.gioiHan, 90)
+  l.buoc(31, () => rec(), {})
+  assert.equal(l.het, false, 'qua mốc cũ vẫn lái tiếp')
+  l.capNhatKetThuc(30 + 5 * 60) // cộng thêm nữa: kẹp 3 phút
+  assert.equal(l.gioiHan, 180)
+  l.capNhatKetThuc(10) // không co lại
+  assert.equal(l.gioiHan, 180)
+  const g = l.ket(100, rec())
+  l.capNhatKetThuc(1000)
+  assert.equal(l.gioiHan, 180)
+  assert.equal(l.ket(200, rec()), g)
+})

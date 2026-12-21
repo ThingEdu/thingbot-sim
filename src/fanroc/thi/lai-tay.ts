@@ -42,7 +42,8 @@ export function giamBanGhi(b: BanGhiLai): BanGhiLai {
 }
 
 export class LuotLai {
-  readonly gioiHan: number
+  /** Giây tối đa của lượt: min(phutLuot*60, giây từ lúc bắt đầu lượt tới ketThuc); Cộng giờ giữa lượt thì tăng. */
+  private gh: number
   readonly xong: { id: string; giay: number }[] = []
   private readonly mission: ReturnType<typeof dungLaiTay>
   private readonly phim: BanGhiLai['phim'] = []
@@ -54,12 +55,21 @@ export class LuotLai {
 
   private readonly l: LaiTayThi
   private readonly k: number
-  private readonly batDauGiay: number
+  /** Giây (kể từ batDau của lượt thi) lúc bắt đầu lượt lái. */
+  readonly batDauGiay: number
 
   constructor(l: LaiTayThi, k: number, batDauGiay: number, conLaiGiay: number) {
     this.l = l; this.k = k; this.batDauGiay = batDauGiay
-    this.gioiHan = Math.max(0, Math.min(l.phutLuot * 60, conLaiGiay))
+    this.gh = Math.max(0, Math.min(l.phutLuot * 60, conLaiGiay))
     this.mission = dungLaiTay(l)
+  }
+
+  get gioiHan(): number { return this.gh }
+  /** BTC Cộng giờ khi lượt đang chạy: `conLaiGiay` = giây từ lúc bắt đầu lượt tới ketThuc mới. Chỉ tăng, kẹp phutLuot*60;
+   *  lượt đã kết thúc thì thôi. */
+  capNhatKetThuc(conLaiGiay: number): void {
+    if (this.goi || !Number.isFinite(conLaiGiay)) return
+    this.gh = Math.max(this.gh, Math.min(this.l.phutLuot * 60, conLaiGiay))
   }
 
   private dat(viec: ViecLai, rec: RunRecord): boolean {

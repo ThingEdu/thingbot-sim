@@ -1867,12 +1867,17 @@ async function start(): Promise<void> {
     th.loi = `Lượt ${d.k} đã kết thúc vì ứng dụng bị tắt — đã gửi các việc đã xong trong lượt đó.`
     th.the = 'lai-tay'
   }
+  /** Giờ kết thúc mới (BTC Cộng giờ) khi đang lái: lượt lái đang chạy được kéo dài theo (tối đa phutLuot phút). */
+  const thiKetThucMoi = (ketThuc: number | undefined, batDau: number | undefined) => {
+    if (thiLai && ketThuc !== undefined && batDau !== undefined) thiLai.luot.capNhatKetThuc((ketThuc - batDau) / 1000 - thiLai.luot.batDauGiay)
+  }
   /** Dữ liệu vào phòng (nhận đội / tải lại): đồng hồ, lượt thi; có đề (đã Bắt đầu) thì dựng nhiệm vụ + phiên lái. */
   const apVao = (v: VaoThi, gui: number, nhan: number) => {
     const t = thi
     if (!t) return
     t.dongHo.dat(v.gioMayChu, gui, nhan)
     t.luot = v.luot
+    thiKetThucMoi(v.luot.ketThuc, v.luot.batDau)
     thiVaoLuc = Date.now()
     if (v.de && v.luot.trangThai !== 'cho' && !t.de) {
       t.ds = v.de.lapTrinh.map((nv) => dungNhiemVu(nv))
@@ -1941,7 +1946,13 @@ async function start(): Promise<void> {
       t.dongHo.dat(r.gioMayChu, gui, Date.now())
       thiMang = null
       // Lượt đổi trạng thái (Bắt đầu…) / chưa có đề / Cộng giờ / bảng cũ quá 30 s khi đang thi ⇒ tải lại phòng.
-      if (canTaiPhong(r, t.luot, !!t.de, thiVaoLuc, Date.now(), THI_TAI_BANG_MS)) await thiTaiPhong()
+      const taiLai = canTaiPhong(r, t.luot, !!t.de, thiVaoLuc, Date.now(), THI_TAI_BANG_MS)
+      // Cộng giờ: áp ngay (lượt lái đang chạy không bị cắt ở giờ kết thúc cũ trong lúc chờ tải lại phòng).
+      if (r.ketThuc !== undefined && t.luot.ketThuc !== undefined && r.ketThuc > t.luot.ketThuc) {
+        t.luot = { ...t.luot, ketThuc: r.ketThuc }
+        thiKetThucMoi(r.ketThuc, t.luot.batDau)
+      }
+      if (taiLai) await thiTaiPhong()
     } catch (e) {
       if (thi !== t) return
       const s = e instanceof LoiApi ? e.status : 0
@@ -2000,7 +2011,7 @@ async function start(): Promise<void> {
     if (thiLai) return false
     const bay = thiBayGio()
     // Máy chủ đã báo hết giờ / công bố (nhịp) thì tin máy chủ, kể cả khi ước lượng giờ ở máy còn trễ (đồng hồ máy vừa
-    // nhảy: mẫu lệch giờ cũ còn trong DongHo tới 8 nhịp).
+    // nhảy giữa hai nhịp: DongHo chỉ bỏ mẫu cũ ở nhịp sau).
     if (!thi || thi.luot.trangThai !== 'dangThi' || bay >= (thi.luot.ketThuc ?? Infinity)) {
       missionHud.goals(pendingGoals(m), 'Hết giờ thi — không chạy được nữa.')
       return false
