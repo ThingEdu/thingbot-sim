@@ -238,6 +238,11 @@ export function createEditors(container: HTMLElement, robots: { label: string; c
     /** Đang khóa (lượt lái trong thi): gỡ bộ nghe khối mới + nhớ khối nào đã có từ lúc nạp. */
     lock?: { off(): void; ids: Set<string> }
   }
+  let warned = false
+  const warnLocked = () => {
+    if (!warned) console.warn('Vùng khối đang khóa (lượt lái): bỏ qua lệnh nạp; dùng lock(i, state) để nạp lại.')
+    warned = true
+  }
   const tabs: Tab[] = robots.map((r, i) => {
     const tab = el('button', undefined, r.label)
     tab.type = 'button'
@@ -320,6 +325,7 @@ export function createEditors(container: HTMLElement, robots: { label: string; c
     },
     program: (i) => ScratchBlocks.serialization.workspaces.save(tabs[i].blocks.workspace),
     load(i, state) {
+      if (tabs[i]?.lock) return warnLocked() // đang khóa: chỉ `lock(i, state)` mới đổi được chương trình
       clearWarn(tabs[i])
       tabs[i].blocks.load(state)
       tabs[i].shownW = tabs[i].panel.clientWidth
@@ -377,6 +383,7 @@ export function createEditors(container: HTMLElement, robots: { label: string; c
       for (const cb of configCbs) cb(i, { ...cfg })
     },
     sample(i, kind) {
+      if (tabs[i]?.lock) return warnLocked()
       api.load(i, sample(tabs[i].cfg, kind))
     },
     download(i) {
@@ -425,13 +432,21 @@ export function createEditors(container: HTMLElement, robots: { label: string; c
       const was = t.lock
       was?.off()
       t.lock = undefined
+      const ws = t.blocks.workspace
+      ws.setIsReadOnly(false) // nạp lại / mở khóa cần sửa được
       t.panel.classList.toggle('fe-locked', state !== null)
       if (state === null) {
-        if (was) for (const b of t.blocks.workspace.getAllBlocks(false)) (b.setMovable(true), b.setDeletable(true), b.setEditable(true))
+        if (was) for (const b of ws.getAllBlocks(false)) (b.setMovable(true), b.setDeletable(true), b.setEditable(true))
+        ws.clearUndo()
+        fit(t) // hộp công cụ hiện lại: vẽ lại cho đúng
         return
       }
-      api.load(i, state)
-      const ws = t.blocks.workspace
+      try {
+        api.load(i, state)
+      } catch (e) {
+        t.panel.classList.remove('fe-locked')
+        throw e
+      }
       const ids = new Set<string>()
       for (const b of ws.getAllBlocks(false)) {
         ids.add(b.id)
@@ -439,6 +454,8 @@ export function createEditors(container: HTMLElement, robots: { label: string; c
         b.setDeletable(false)
         b.setEditable(false)
       }
+      ws.clearUndo() // Ctrl+Z không được lùi về bản trước khi khóa
+      ws.setIsReadOnly(true)
       // Khối nào sinh ra sau lúc nạp (kéo từ đâu đó, dán, hoàn tác…) bị xóa ngay. Sự kiện «tạo» của lần nạp tới trễ nên tính theo `ids`.
       const listener = (e: { type: string; blockId?: string; ids?: string[] }) => {
         if (e.type !== ScratchBlocks.Events.BLOCK_CREATE) return
