@@ -82,7 +82,8 @@ const CSS = `
 .fe-tabs button[data-err="true"]::after { content: ' ●'; color: var(--hi); }
 .fe-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .fe-panel[hidden] { display: none; }
-.fe-panel.fe-locked .blocklyToolboxDiv, .fe-panel.fe-locked .blocklyFlyout, .fe-panel.fe-locked .blocklyFlyoutBackground { display: none; }
+/* Khóa (lượt lái): ẩn cột nhóm khối + khay. scratch-blocks đặt display: block ngay trên phần tử nên cần !important. */
+.fe-panel.fe-locked :is(.blocklyToolbox, .blocklyToolboxDiv, .blocklyFlyout, .blocklyFlyoutScrollbar) { display: none !important; }
 .fe-status { padding: 6px 8px; font-size: 12px; color: var(--muted); }
 .fe-cfg { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .fe-cfg label { display: inline-flex; gap: 4px; align-items: center; }
