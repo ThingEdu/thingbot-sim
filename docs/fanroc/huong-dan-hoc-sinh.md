@@ -134,7 +134,17 @@ nhiệm vụ 4). Hụt thì tăng số giây một chút, quá thì giảm.
   S2 là móc leo xà (180° = giơ móc) nên robot sẽ giơ / hạ móc ngược. Bấm **Về mặc định** để lấy chương trình mẫu mới
   (hoặc tự sửa S2 rồi Lưu lại). Mẫu Maker không còn nút L1 / L2 "nâng tay".
 
-## 4. Chia sẻ tệp .tb
+## 4. Thi nhiệm vụ online
+
+Đây là kỳ thi mà cả đội thi cùng lúc ở nhiều nơi, mỗi em ngồi máy của mình.
+
+- **Vào thi:** đăng nhập bằng tài khoản mentor (thầy cô) của đội, rồi vào mục thi nhiệm vụ. Em sẽ ở **phòng chờ** cho tới khi ban tổ chức bấm bắt đầu lượt thi.
+- **Thẻ Lập trình:** ghép khối cho robot tự chạy. Mỗi lần bấm ▶ là một lần chạy và **được tính điểm**. Điểm của em là **lần tốt nhất**, nên cứ thử và sửa tiếp. **Hết giờ thì không chạy được nữa.**
+- **Thẻ Lái tay:** em có **3 lượt, mỗi lượt 3 phút**. Chương trình TeleOp (lái bằng tay cầm) là chương trình cố định, em không sửa được. Muốn kết thúc sớm một lượt, bấm **Chấm** hai lần: lần hai là **Xong lượt**.
+- **Mất mạng thì sao:** robot vẫn chạy bình thường, kết quả được **gửi sau** khi có mạng lại.
+- **Đừng tắt máy** khi còn kết quả chưa gửi. Cứ để cửa sổ mở cho tới khi game báo đã gửi hết.
+
+## 5. Chia sẻ tệp .tb
 
 Tệp `.tb` là tệp chương trình của ThingBlock, mở được bằng ThingBlock để nạp lên ThingBot thật.
 
