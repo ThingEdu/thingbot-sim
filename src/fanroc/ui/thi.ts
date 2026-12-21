@@ -71,12 +71,8 @@ export function dongHoText(ms: number): string {
   return h ? `${h}:${p2(m)}:${p2(x)}` : `${m}:${p2(x)}`
 }
 
-/** Mã lần chạy do máy trạm sinh: [a-z0-9]{16}, khớp /^[a-z0-9]{8,30}$/ của máy chủ. */
-export function maNgauNhien(): string {
-  const b = new Uint8Array(16)
-  globalThis.crypto.getRandomValues(b)
-  return Array.from(b, (x) => (x % 36).toString(36)).join('')
-}
+/** Mã lần chạy do máy trạm sinh (một bộ sinh chung: thi/ma.ts). */
+export { maNgauNhien } from '../thi/ma.ts'
 
 /** Tên nhiệm vụ lập trình theo đề (đề đè tên, không thì tên nhiệm vụ cơ sở). */
 export const tenNv = (de: DeDaDung, i: number): string => {

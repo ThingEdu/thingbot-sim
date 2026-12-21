@@ -69,14 +69,16 @@ import type { Transport } from './net/transport.ts'
 import { chuanMa, lanNetBackend, onlineBackend, type NetBackend } from './net/online.ts'
 import { apply as applySnapshot, capture, decode, encode } from './net/snapshot.ts'
 import tauriConf from '../../src-tauri/tauri.conf.json' with { type: 'json' }
-import { createThi, dongHoText, maNgauNhien, renderThiSide, viewThi, type ThiView, type TrangThaiThi } from './ui/thi.ts'
+import { createThi, dongHoText, renderThiSide, viewThi, type ThiView, type TrangThaiThi } from './ui/thi.ts'
 import { ThiApi } from './thi/api.ts'
 import { HangChoThi } from './thi/hang-cho.ts'
+import { maNgauNhien } from './thi/ma.ts'
 import { DongHo } from './thi/gio.ts'
 import { PhienThi } from './thi/phien.ts'
 import { LuotLai } from './thi/lai-tay.ts'
 import { diemLan, dungLaiTay, dungNhiemVu } from './thi/dung.ts'
 import type { DeDaDung, LuotCongKhai, LuotLaiGui, TrangThaiDoi, VaoThi } from './thi/types.ts'
+import type { ChoThi } from './thi/hang-cho.ts'
 
 const shell = createShell(document.querySelector<HTMLElement>('#app')!, { thingblockUrl: THINGBLOCK_URL })
 const stage = shell.stage
@@ -430,8 +432,10 @@ async function start(): Promise<void> {
 
   // ---------- Tốc độ (R24) ----------
   let requested = 1
-  const speedNow = () => effectiveSpeed(requested, editors.anyActive())
+  // Lượt lái thi: luôn ×1 (công bằng giữa các đội); tốc độ em chọn giữ nguyên, hết lượt dùng lại.
+  const speedNow = () => (thiLai ? 1 : effectiveSpeed(requested, editors.anyActive()))
   const setSpeed = (s: number) => {
+    if (thiLai) return speedNow()
     requested = Math.max(0, s)
     popover.update()
     return speedNow()
@@ -1096,7 +1100,7 @@ async function start(): Promise<void> {
           },
           speeds: SPEEDS,
           speed: speedNow,
-          locked: () => editors.anyActive(),
+          locked: () => editors.anyActive() || !!thiLai,
           setSpeed: (s) => void setSpeed(s),
           seats: {
             modes,
@@ -1765,6 +1769,15 @@ async function start(): Promise<void> {
   let thiCtTimer = 0
   let thiVeLuc = 0
   let thiVeHet = false
+  /** Lần tải lại phòng gần nhất (bảng điểm của đội): mỗi 30 s khi đang thi và sau mỗi lần đẩy được kết quả. */
+  let thiVaoLuc = 0
+  const THI_TAI_BANG_MS = 30_000
+  /** Có kết quả không ghi được vào bộ nhớ máy (mất nếu tắt máy trước khi gửi). */
+  let thiLuuHong = false
+  const THI_LUU_HONG = 'Không lưu được kết quả trong máy — đừng tắt máy, báo BTC'
+  const thiThem = (x: ChoThi) => {
+    if (!thiHang.them(x)) thiLuuHong = true
+  }
   const thiBayGio = () => thi?.dongHo.bayGio() ?? Date.now()
   const dongBoToken = () => void (thiApi.token = giaiApi.token)
   /** Nhiệm vụ `m` là của đề thi đang mở (lập trình hoặc lượt lái)? */
@@ -1774,7 +1787,7 @@ async function start(): Promise<void> {
     viewThi(
       {
         ...th,
-        loi: [th.loi, thiMang, thiGuiLoi].filter(Boolean).join(' · ') || null,
+        loi: [thiLuuHong ? THI_LUU_HONG : null, th.loi, thiMang, thiGuiLoi].filter(Boolean).join(' · ') || null,
         luot: thi?.luot ?? null, doiId: thi?.doiId ?? null, de: thi?.de ?? null, laiDaDung: thi?.phien?.daDung ?? 0, cho: thiHang.ds().length,
       },
       thiBayGio(),
@@ -1810,9 +1823,12 @@ async function start(): Promise<void> {
       dongBoToken()
       const r = await thiHang.day(thiApi)
       thiGuiLoi = r.loi ? `Chưa gửi được kết quả: ${r.loi}` : null
+      if (!thiHang.ds().length) thiLuuHong = false // mọi kết quả đã lên máy chủ
       if (r.mayKhac && thi) th.buoc = 'may-khac'
+      // Đẩy được kết quả ⇒ tải lại bảng để "Tốt nhất" theo máy chủ.
+      if (r.daGui > 0 && thi?.de) await thiTaiPhong().catch((e) => void (thiMang = `Không tải lại được bảng: ${e instanceof Error ? e.message : String(e)}`))
     })()
-      .catch(() => {})
+      .catch((e) => void (thiGuiLoi = `Chưa gửi được kết quả: ${e instanceof Error ? e.message : String(e)}`))
       .finally(() => {
         thiDang = null
       })
@@ -1847,7 +1863,7 @@ async function start(): Promise<void> {
     const d = t?.phien?.dangDo()
     if (!t || !d || thiLai) return
     const x: LuotLaiGui = { maLuot: maNgauNhien(), k: d.k, batDauGiay: d.batDauGiay, viec: d.xong.map((v) => ({ ...v })), banGhi: { dt: PHYSICS_DT, phim: [], anh: [] } }
-    thiHang.them({ luotId: t.luotId, doiId: t.doiId, loai: 'lai', x })
+    thiThem({ luotId: t.luotId, doiId: t.doiId, loai: 'lai', x })
     t.phien?.ketLai()
     th.loi = `Lượt ${d.k} đã kết thúc vì ứng dụng bị tắt — đã gửi các việc đã xong trong lượt đó.`
     th.the = 'lai-tay'
@@ -1858,12 +1874,36 @@ async function start(): Promise<void> {
     if (!t) return
     t.dongHo.dat(v.gioMayChu, gui, nhan)
     t.luot = v.luot
+    thiVaoLuc = Date.now()
     if (v.de && v.luot.trangThai !== 'cho' && !t.de) {
       t.ds = v.de.lapTrinh.map((nv) => dungNhiemVu(nv))
       t.de = v.de
       t.phien = new PhienThi(giaiKV, t.luotId, t.doiId, v.de.laiTay.soLuot)
       thiGuiDangDo()
     }
+    // Số lượt lái đã dùng theo máy chủ (đổi máy / xoá bộ nhớ): không đánh số lại từ 1.
+    t.phien?.dongBo(v.luot.bang.find((r) => r.doiId === t.doiId)?.lai?.daDung ?? 0)
+    if (v.luot.trangThai === 'congBo') thiXoaCt(t.luotId)
+  }
+  /** Tải lại phòng (lượt thi + bảng của đội). */
+  const thiTaiPhong = async () => {
+    const t = thi
+    if (!t) return
+    const g = Date.now()
+    const v = await thiApi.vao(t.luotId, t.doiId)
+    if (thi === t) apVao(v, g, Date.now())
+  }
+  /** Lượt thi đã công bố: xoá chương trình các nhiệm vụ đề đã giữ trong máy cho lượt đó. */
+  const thiXoaCt = (luotId: string) => {
+    const kv = giaiKV
+    if (!kv) return
+    const dau = `fanroc.v1.thi.ct.${luotId}.`
+    try {
+      for (let i = kv.length - 1; i >= 0; i--) {
+        const k = kv.key(i)
+        if (k?.startsWith(dau)) kv.removeItem(k)
+      }
+    } catch { /* bị chặn */ }
   }
   const thiNhan = async (ep: boolean) => {
     const t = thi
@@ -1901,17 +1941,14 @@ async function start(): Promise<void> {
       if (thi !== t) return
       t.dongHo.dat(r.gioMayChu, gui, Date.now())
       thiMang = null
-      if (r.trangThai !== t.luot.trangThai || (r.trangThai !== 'cho' && !t.de)) {
-        const g2 = Date.now()
-        const v = await thiApi.vao(t.luotId, t.doiId)
-        if (thi === t) apVao(v, g2, Date.now())
-      }
+      // Lượt đổi trạng thái (Bắt đầu…) / chưa có đề / bảng cũ quá 30 s khi đang thi ⇒ tải lại phòng.
+      if (r.trangThai !== t.luot.trangThai || (r.trangThai !== 'cho' && !t.de) || (t.de && Date.now() - thiVaoLuc >= THI_TAI_BANG_MS)) await thiTaiPhong()
     } catch (e) {
       if (thi !== t) return
       const s = e instanceof LoiApi ? e.status : 0
       const why = e instanceof LoiApi ? e.why : undefined
       if (s === 409 && why === 'may-khac') th.buoc = 'may-khac'
-      else if (s === 409 && why === 'chua-nhan') await thiNhan(false).catch(() => {})
+      else if (s === 409 && why === 'chua-nhan') await thiNhan(false).catch((e2) => void (thiMang = `Không nhận lại được đội: ${e2 instanceof Error ? e2.message : String(e2)}`))
       else if (s === 401) {
         luuToken(null)
         dongBoToken()
@@ -1936,6 +1973,7 @@ async function start(): Promise<void> {
     const r = await thiApi.ds()
     th.ds = r.luot
     th.doiCuaToi = r.doiCuaToi
+    for (const l of r.luot) if (l.trangThai === 'congBo') thiXoaCt(l.id)
     th.buoc = 'chon'
     void thiDay()
   }
@@ -1985,6 +2023,8 @@ async function start(): Promise<void> {
   const thiRoi = (next: Screen) => {
     thiLuuCt()
     thiCtId = null
+    const noteEl = stage.querySelector<HTMLElement>('.mi .mi-note')
+    if (noteEl) noteEl.style.color = '' // cảnh báo đỏ chỉ của màn thi
     if (thiLai && (next !== 'mission' || mission !== thiLai.mission)) thiKetLai(false)
   }
   const thiSide = () => {
@@ -2002,7 +2042,7 @@ async function start(): Promise<void> {
     const sao = (r.done ? r.stars : 0) as 0 | 1 | 2 | 3
     const program = mrun?.record?.program ?? editors.program(0)
     const giay = Math.max(0, (thiBamLuc - (t.luot.batDau ?? thiBamLuc)) / 1000)
-    thiHang.them({ luotId: t.luotId, doiId: t.doiId, loai: 'lan', x: { maLan: maNgauNhien(), nv: i + 1, sao, giay, program } })
+    thiThem({ luotId: t.luotId, doiId: t.doiId, loai: 'lan', x: { maLan: maNgauNhien(), nv: i + 1, sao, giay, program } })
     const diem = diemLan(t.de.lapTrinh[i].diem, sao)
     th.totMay[i] = Math.max(th.totMay[i] ?? 0, diem)
     thiSao[m.id] = Math.max(thiSao[m.id] ?? 0, sao)
@@ -2092,7 +2132,7 @@ async function start(): Promise<void> {
     const goi = l.luot.ket(l.t, rec)
     const t = thi
     if (t) {
-      thiHang.them({ luotId: t.luotId, doiId: t.doiId, loai: 'lai', x: goi })
+      thiThem({ luotId: t.luotId, doiId: t.doiId, loai: 'lai', x: goi })
       t.phien?.ketLai()
     }
     th.loi = `Lượt lái ${l.k}: ${l.luot.diem} điểm — đã xếp vào hàng gửi máy chủ.`
@@ -2129,7 +2169,10 @@ async function start(): Promise<void> {
       const con = (t.luot.ketThuc ?? 0) - thiBayGio()
       const cho = thiHang.ds().length
       const lai = thiLai
-      missionHud.note(lai ? `Lượt lái ${lai.k} · còn ${dongHoText((lai.luot.gioiHan - lai.t) * 1000)}` : `⏱ Còn ${dongHoText(con)}${cho ? ` · chờ gửi ${cho}` : ''}`)
+      const loiGui = thiLuuHong ? THI_LUU_HONG : thiGuiLoi
+      missionHud.note(`${lai ? `Lượt lái ${lai.k} · còn ${dongHoText((lai.luot.gioiHan - lai.t) * 1000)}` : `⏱ Còn ${dongHoText(con)}${cho ? ` · chờ gửi ${cho}` : ''}`}${loiGui ? ` · ${loiGui}` : ''}`)
+      const noteEl = stage.querySelector<HTMLElement>('.mi .mi-note')
+      if (noteEl) noteEl.style.color = loiGui ? '#ff8a7a' : ''
       // Hết giờ thi: lần chạy đã bấm trước đó chạy trọn, xong thì về màn hết giờ.
       if (con <= 0 && !lai && !(mrun && !mrun.done) && !missionHud.resultShown && !thiVeHet) {
         thiVeHet = true
@@ -2161,10 +2204,7 @@ async function start(): Promise<void> {
       void thiViec(async () => {
         if (!thi) return taiDsThi()
         await thiDay()
-        const t = thi
-        const g = Date.now()
-        const v = await thiApi.vao(t.luotId, t.doiId)
-        if (thi === t) apVao(v, g, Date.now())
+        await thiTaiPhong()
       }),
     chonDoi: (luotId, doiId) =>
       void thiViec(async () => {

@@ -149,3 +149,15 @@ test('PhienThi: dangLai sai dạng trong KV ⇒ null', () => {
   const kv = kvGia(); kv.setItem('fanroc.v1.thi.phien.l.d', JSON.stringify({ luotId: 'l', doiId: 'd', daDung: 1, dangLai: { k: 'x' } }))
   const p = new PhienThi(kv, 'l', 'd', 3); assert.equal(p.dangDo(), null); assert.equal(p.daDung, 1)
 })
+
+test('PhienThi.dongBo: lấy max(máy, máy chủ), không giảm, kẹp ở soLuot, lưu bền; k tiếp theo nối số máy chủ', () => {
+  const kv = kvGia()
+  const p = new PhienThi(kv, 'l', 'd', 3)
+  p.dongBo(2); assert.equal(p.daDung, 2)
+  p.dongBo(1); assert.equal(p.daDung, 2)
+  p.dongBo(9); assert.equal(p.daDung, 3)
+  p.dongBo(Number.NaN); assert.equal(p.daDung, 3)
+  assert.equal(new PhienThi(kv, 'l', 'd', 3).daDung, 3)
+  const q = new PhienThi(kvGia(), 'l', 'd', 3)
+  q.dongBo(1); assert.equal(q.batDauLai(0), 2)
+})

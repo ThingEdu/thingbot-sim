@@ -9,8 +9,8 @@ export type ChoThi =
   | { luotId: string; doiId: string; loai: 'lai'; x: LuotLaiGui }
 
 const ma = (x: ChoThi) => (x.loai === 'lan' ? 'lan:' + x.x.maLan : 'lai:' + x.x.maLuot)
-/** Lỗi gửi lại cũng vô ích (đề sai, quá lớn, bản cũ): bỏ mục. */
-const boDuoc = (s: number) => s === 400 || s === 413 || s === 426
+/** Lỗi gửi lại cũng vô ích (đề sai, quá lớn, bản cũ; 409 không phải máy khác: lượt lái đã dùng, lượt thi đã công bố…): bỏ mục. */
+const boDuoc = (s: number, why?: string) => s === 400 || s === 413 || s === 426 || (s === 409 && why !== 'may-khac')
 
 export class HangChoThi {
   private readonly kv: KV | null
@@ -29,24 +29,33 @@ export class HangChoThi {
   private luu(ds: ChoThi[]) {
     try { this.kv?.setItem(this.key, JSON.stringify(ds)) } catch { /* đầy / bị chặn */ }
   }
-  them(x: ChoThi): void { this.luu([...this.ds(), x]) }
+  /** Thêm một mục; false = không ghi được vào bộ nhớ máy (đầy / bị chặn) — nơi gọi phải cảnh báo. */
+  them(x: ChoThi): boolean {
+    const ds = [...this.ds(), x]
+    this.luu(ds)
+    try {
+      return this.kv?.getItem(this.key) === JSON.stringify(ds)
+    } catch { return false }
+  }
 
-  /** Gửi lần lượt. Thành công/trùng ⇒ bỏ; 400/413/426 ⇒ bỏ + ghi lỗi; 409 may-khac ⇒ dừng giữ; 401/408/429/5xx/mạng ⇒ dừng giữ. */
+  /** Gửi lần lượt. Thành công/trùng ⇒ bỏ; 400/413/426, 409 không may-khac ⇒ bỏ + ghi lỗi; 409 may-khac ⇒ dừng giữ;
+   *  401/408/429/5xx/mạng ⇒ dừng giữ. `loi` gộp mọi lỗi của lần đẩy này (lỗi mục đã bỏ vẫn giữ khi mục sau dừng hàng). */
   async day(api: Pick<ThiApi, 'guiLan' | 'guiLai'>): Promise<{ daGui: number; loi: string | null; mayKhac: boolean }> {
     let daGui = 0
-    let loi: string | null = null
+    const loi: string[] = []
+    const ket = () => (loi.length ? loi.join('; ') : null)
     for (;;) {
       const [x] = this.ds()
-      if (!x) return { daGui, loi, mayKhac: false }
+      if (!x) return { daGui, loi: ket(), mayKhac: false }
       try {
         if (x.loai === 'lan') await api.guiLan(x.luotId, x.doiId, x.x)
         else await api.guiLai(x.luotId, x.doiId, x.x)
         daGui++
       } catch (er) {
         const s = (er as { status?: number }).status ?? 0
-        const msg = (er as Error).message
-        if (!boDuoc(s)) return { daGui, loi: msg, mayKhac: s === 409 && (er as { why?: string }).why === 'may-khac' }
-        loi = msg
+        const why = (er as { why?: string }).why
+        loi.push((er as Error).message)
+        if (!boDuoc(s, why)) return { daGui, loi: ket(), mayKhac: s === 409 && why === 'may-khac' }
       }
       const m = ma(x)
       this.luu(this.ds().filter((y) => ma(y) !== m))

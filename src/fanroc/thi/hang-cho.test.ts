@@ -26,12 +26,36 @@ test('hàng chờ: 409 may-khac ⇒ dừng, giữ mục, mayKhac', async () => {
   assert.equal(h.ds().length, 2)
 })
 
-test('hàng chờ: 409 khác why ⇒ không phải mayKhac, vẫn dừng và giữ', async () => {
+test('hàng chờ: 409 không why may-khac (lượt đã dùng, đã công bố) ⇒ bỏ mục, báo lỗi, mục sau vẫn gửi', async () => {
   const h = new HangChoThi(kvGia())
   h.them(lan('aaaaaaaa'))
-  const r = await h.day(apiGia(() => { throw ngay(409) }))
+  h.them(lan('bbbbbbbb'))
+  const r = await h.day(apiGia((m) => { if (m === 'aaaaaaaa') throw ngay(409, 'khac') }))
   assert.equal(r.mayKhac, false)
+  assert.equal(r.daGui, 1)
+  assert.match(r.loi ?? '', /lỗi 409/)
+  assert.equal(h.ds().length, 0)
+  const h2 = new HangChoThi(kvGia())
+  h2.them(lan('cccccccc'))
+  const r2 = await h2.day(apiGia(() => { throw ngay(409) }))
+  assert.equal(h2.ds().length, 0)
+  assert.match(r2.loi ?? '', /lỗi 409/)
+})
+
+test('hàng chờ: lỗi mục đã bỏ vẫn còn khi mục sau dừng hàng (gộp lỗi)', async () => {
+  const h = new HangChoThi(kvGia())
+  h.them(lan('aaaaaaaa'))
+  h.them(lan('bbbbbbbb'))
+  const r = await h.day(apiGia((m) => { throw ngay(m === 'aaaaaaaa' ? 400 : 503) }))
+  assert.match(r.loi ?? '', /lỗi 400.*lỗi 503/)
   assert.equal(h.ds().length, 1)
+})
+
+test('hàng chờ: them trả false khi không ghi được bộ nhớ máy', () => {
+  assert.equal(new HangChoThi(kvGia()).them(lan('aaaaaaaa')), true)
+  const hong = { getItem: () => null, setItem: () => { throw new Error('đầy') } }
+  assert.equal(new HangChoThi(hong).them(lan('aaaaaaaa')), false)
+  assert.equal(new HangChoThi(null).them(lan('aaaaaaaa')), false)
 })
 
 test('hàng chờ: trùng ⇒ bỏ; 400 ⇒ bỏ và báo; mạng hỏng ⇒ giữ cả hai mục theo thứ tự', async () => {

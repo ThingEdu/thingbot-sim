@@ -39,6 +39,13 @@ export class PhienThi {
     this.p = { ...this.p, daDung: k, dangLai: { k, batDauGiay, xong: [] } }
     this.luu(); return k
   }
+  /** Đồng bộ số lượt đã dùng với máy chủ (đổi máy / xoá bộ nhớ): lấy lớn hơn, không giảm, không quá soLuot. */
+  dongBo(daDungMayChu: number): void {
+    const n = Math.min(this.soLuot, Math.max(this.p.daDung, Number.isFinite(daDungMayChu) ? Math.floor(daDungMayChu) : 0))
+    if (n === this.p.daDung) return
+    this.p = { ...this.p, daDung: n }
+    this.luu()
+  }
   luuTienDo(xong: { id: string; giay: number }[]): void {
     if (!this.p.dangLai) return
     this.p.dangLai = { ...this.p.dangLai, xong: xong.map((x) => ({ ...x })) }; this.luu()

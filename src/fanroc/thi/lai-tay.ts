@@ -7,6 +7,7 @@ import type { Pose } from '../layout.ts'
 import { PHYSICS_DT } from '../world.ts'
 import { dungLaiTay } from './dung.ts'
 import type { BanGhiLai, LaiTayThi, LuotLaiGui, ViecLai } from './types.ts'
+import { maNgauNhien } from './ma.ts'
 
 /** Số lần kiểm việc tối đa mỗi giây. */
 const KIEM_MOI_GIAY = 4
@@ -38,12 +39,6 @@ export function giamBanGhi(b: BanGhiLai): BanGhiLai {
     vong++
   }
   return cur
-}
-
-/** maLuot do client sinh ở ket(): [a-z0-9]{16} (crypto.getRandomValues), khớp /^[a-z0-9]{8,30}$/ của máy chủ. */
-function sinhMa(): string {
-  const b = new Uint8Array(16); globalThis.crypto.getRandomValues(b)
-  return Array.from(b, (x) => (x % 36).toString(36)).join('')
 }
 
 export class LuotLai {
@@ -112,7 +107,7 @@ export class LuotLai {
       if (this.xong.some((x) => !this.l.viec.find((y) => y.id === x.id)?.canViecKhac)) this.xong.push({ id: v.id, giay: tk })
     }
     const banGhi = giamBanGhi({ dt: PHYSICS_DT, phim: this.phim, anh: this.anh })
-    this.goi = { maLuot: sinhMa(), k: this.k, batDauGiay: this.batDauGiay, viec: this.xong.map((x) => ({ ...x })), banGhi }
+    this.goi = { maLuot: maNgauNhien(), k: this.k, batDauGiay: this.batDauGiay, viec: this.xong.map((x) => ({ ...x })), banGhi }
     return this.goi
   }
 
