@@ -23,7 +23,7 @@ Mỗi task ghi rõ kho nào. Lệnh kiểm thử: client `npm run test:unit` và
 ## Global Constraints
 
 - Đề, kho phương án, lời giải mẫu **chỉ** ở tifa-server. Kho client không có tệp nào chứa tọa độ đích, góc, núi, ngưỡng
-  bóng của đề thi thật. Client chỉ có `DE_DAU_THU`? Không: đề đấu thử cũng ở server (server trả công khai).
+  bóng của đề thi thật. Đề đấu thử cũng nằm ở server (server trả công khai).
 - Không API nào trả nội dung đề thật (`lapTrinh`, `laiTay`, `maSan`, tên nhiệm vụ) trước khi lượt thi ở `dangThi`; người soạn
   (`SOAN_DE`) là ngoại lệ duy nhất, qua API soạn đề.
 - Phần lập trình dùng mẫu `toi-dich`, `quay-dau`, `leo-thang`. Phần lái tay dùng `don-lua`, `cam-co`, `leo-thang-lai`,
@@ -46,12 +46,12 @@ Mỗi task ghi rõ kho nào. Lệnh kiểm thử: client `npm run test:unit` và
 1. **Kết quả đến muộn** (máy mất mạng, gửi lại sau `ketThuc`): nhận nếu `giay` ≤ thời lượng và chưa `congBo`; `giay` vượt
    thời lượng hay `giay` "ở tương lai" so với giờ máy chủ nhận (quá 5 s) thì từ chối. Test ở Task 4.
 2. **Hai máy một đội**: máy bị giành gửi kết quả ⇒ 409 `may-khac`; client giữ mục trong hàng chờ (không bỏ) và hiện "Đội đang
-   thi ở máy khác". Test ở Task 4 (server) và Task 8 (hàng chờ).
+   thi ở máy khác". Test ở Task 4 (server) và Task 7 (hàng chờ).
 3. **Lộ đề trước giờ**: bản công khai, bản mentor, bản xem không đăng nhập, SSE đều không có tên nhiệm vụ / `maSan` khi `cho`.
    Test ở Task 4 và Task 6.
 4. **Lượt lái dở dang**: app tắt giữa lượt ⇒ mở lại thì lượt đó tính là đã dùng và gửi phần đã xong; lượt 4 bị từ chối cả ở
-   client lẫn server; bấm lượt khi còn < 3 phút ⇒ lượt bị cắt ở `ketThuc`. Test ở Task 9 và Task 4.
-5. **Đồng hồ máy trạm lệch** (vd. chậm 5 phút): đồng hồ thi và `giay` gửi lên vẫn đúng theo giờ máy chủ. Test ở Task 8.
+   client lẫn server; bấm lượt khi còn < 3 phút ⇒ lượt bị cắt ở `ketThuc`. Test ở Task 8 và Task 4.
+5. **Đồng hồ máy trạm lệch** (vd. chậm 5 phút): đồng hồ thi và `giay` gửi lên vẫn đúng theo giờ máy chủ. Test ở Task 7.
 
 ---
 
@@ -99,7 +99,7 @@ Mỗi task ghi rõ kho nào. Lệnh kiểm thử: client `npm run test:unit` và
   export interface DeDaDung { ten: string; phut: number; lapTrinh: NhiemVuThi[]; laiTay: LaiTayThi }
   export type TrangThaiLuot = 'cho' | 'dangThi' | 'het' | 'congBo'
   export type TrangThaiDoi = 'chua-vao' | 'cho' | 'lap-trinh' | 'dang-chay' | 'dang-lai' | 'xong' | 'mat-ket-noi'
-  export interface DongBang { doiId: string; ten: string; truong: string; tinh: string; nv: ({ diem: number; sao: number; giay: number } | null)[]; lai: { diem: number; giay: number; daDung: number } | null; tong: number; luc: number; trangThai: TrangThaiDoi; lai_k?: number }
+  export interface DongBang { doiId: string; ten: string; truong: string; tinh: string; nv: ({ diem: number; sao: number; giay: number } | null)[]; lai: { diem: number; giay: number; daDung: number } | null; tong: number; luc: number; trangThai: TrangThaiDoi; k?: number }
   export interface LuotCongKhai { id: string; ten: string; vung: string; dauThu: boolean; trangThai: TrangThaiLuot; gioHen?: number; batDau?: number; ketThuc?: number; doi: { id: string; ten: string; truong: string; tinh: string }[]; de?: { ten: string; lapTrinh: { n: number; title: string; diem: Diem3 }[]; laiTay: { viec: { ten: string; diem: number }[]; soLuot: number; phutLuot: number } }; bang: DongBang[] }
   export interface LanChayGui { maLan: string; nv: number; sao: 0 | 1 | 2 | 3; giay: number; program: object | null }
   export interface BanGhiLai { dt: number; phim: [buoc: number, ps2: Record<string, number>][]; anh: { s: number; pose: Pose; xanhTrongKhu?: number }[] }
@@ -258,7 +258,7 @@ Mỗi task ghi rõ kho nào. Lệnh kiểm thử: client `npm run test:unit` và
   12. Trạng thái: không nhịp ⇒ `chua-vao`; nhịp cách > 20 s ⇒ `mat-ket-noi`; nhịp `dang-lai` mang `k`.
   13. `soMayMentor`: 0 đội ⇒ 1; 3 đội ⇒ 3; 7 đội ⇒ 5; đội trong lượt `congBo` hoặc lượt đấu thử không đếm.
 - [ ] **Step 1:** Viết 13 test trên (dùng đề mẫu `{lapTrinh: toi-dich, quay-dau; laiTay: don-lua 30, ve-xuat-phat 10}`), chạy ⇒ FAIL.
-- [ ] **Step 2:** Viết `thi.mjs` (theo nếp `giai.mjs`: trả bản mới, không sửa tại chỗ; `maXem` 16 ký tự a-z2-7 ngẫu nhiên khi tạo lượt; lần chạy lưu `{maLan, nv, sao, diem, giay, nhan: now}` trong `l.ketQua[doiId].lan`, chương trình lưu tách `l.chuongTrinh[maLan]`? — không: chương trình đi vào tệp riêng ở Task 5, `thi.mjs` chỉ trả `{ moi, trung, tep?: { ten, duLieu } }`).
+- [ ] **Step 2:** Viết `thi.mjs` (theo nếp `giai.mjs`: trả bản mới, không sửa tại chỗ; `maXem` 16 ký tự a-z2-7 ngẫu nhiên khi tạo lượt; lần chạy lưu `{maLan, nv, sao, diem, giay, nhan: now}` trong `l.ketQua[doiId].lan`; chương trình và bản ghi lái KHÔNG nằm trong `l`: hàm trả `{ moi, trung, tep: { ten, duLieu } }` để server ghi tệp riêng ở Task 5/6).
 - [ ] **Step 3:** `node --test thi.test.mjs` PASS.
 - [ ] **Step 4:** Commit (tifa-server) `feat(thi): luật lượt thi thuần (đề, bắt đầu, nhận kết quả, xếp hạng)`.
 
@@ -393,7 +393,7 @@ Mỗi task ghi rõ kho nào. Lệnh kiểm thử: client `npm run test:unit` và
 
 ### Task 9: Khóa vùng khối cho lượt lái (client)
 
-**Files:** Modify `src/fanroc/editor.ts`; Test `src/fanroc/editor-lock.test.ts` nếu chạy được trong Node, nếu không thì kiểm ở e2e (Task 13, bước "sửa khối khi lái ⇒ không đổi").
+**Files:** Modify `src/fanroc/editor.ts`; Test `src/fanroc/editor-lock.test.ts` nếu chạy được trong Node, nếu không thì kiểm ở e2e (Task 12, bước "sửa khối khi lái ⇒ không đổi").
 
 **Interfaces:**
 - Produces: `Editors.lock(i: number, state: object | null): void` — `state` ≠ null: nạp `state`, mọi khối `setMovable(false)`,
