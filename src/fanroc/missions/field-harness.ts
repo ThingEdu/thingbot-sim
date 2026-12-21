@@ -2,7 +2,7 @@
 // không phải *.test.ts. Đường dẫn tính theo chính tệp này nên chạy từ thư mục nào cũng được.
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
@@ -35,6 +35,8 @@ let loading: Promise<Headless> | null = null
 /** Gói headless.ts bằng esbuild (một lần mỗi tiến trình) và nạp JSDOM cho Blockly. */
 export function loadHeadless(): Promise<Headless> {
   loading ??= (async () => {
+    if (!existsSync(join(THINGBLOCK, 'node_modules/blockly/package.json')))
+      throw new Error(`Không thấy kho thingblock-editor-sim tại ${THINGBLOCK}. Đặt biến môi trường THINGBLOCK_EDITOR trỏ tới thư mục đó.`)
     const { JSDOM } = createRequire(join(THINGBLOCK, 'node_modules/blockly/package.json'))('jsdom')
     const dir = mkdtempSync(join(tmpdir(), 'fanroc-missions-'))
     try {
@@ -63,6 +65,7 @@ export function loadHeadless(): Promise<Headless> {
       rmSync(dir, { recursive: true, force: true })
     }
   })()
+  loading.catch(() => { loading = null })
   return loading
 }
 
