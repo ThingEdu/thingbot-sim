@@ -45,8 +45,11 @@ export const CHO_CONG_BO_MS = 60_000
 
 /** Công bố: null = chưa hết giờ / đã công bố (nút tắt, không đếm); số ms còn phải chờ; 0 = công bố được. */
 export function choCongBo(l: Pick<LuotCongKhai, 'trangThai' | 'ketThuc'>, nowMayChu: number): number | null {
-  if ((l.trangThai !== 'dangThi' && l.trangThai !== 'het') || l.ketThuc === undefined || nowMayChu < l.ketThuc) return null
-  return Math.max(0, l.ketThuc + CHO_CONG_BO_MS - nowMayChu)
+  if ((l.trangThai !== 'dangThi' && l.trangThai !== 'het') || l.ketThuc === undefined) return null
+  // Máy chủ đã báo 'het' mà đồng hồ trang còn trễ: coi như vừa hết giờ (đếm đủ 60 s, không bật sớm).
+  const now = l.trangThai === 'het' ? Math.max(nowMayChu, l.ketThuc) : nowMayChu
+  if (now < l.ketThuc) return null
+  return Math.max(0, l.ketThuc + CHO_CONG_BO_MS - now)
 }
 
 /** Đội chưa "xong" (mất kết nối, đang lái, chưa vào…) để BTC thấy trước khi Công bố: "Tên (trạng thái)". */

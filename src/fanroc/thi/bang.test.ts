@@ -58,6 +58,7 @@ describe('Công bố (BTC)', () => {
     assert.equal(choCongBo(het(1_000_000), 999_999), null)
     assert.equal(choCongBo(het(1_000_000), 1_010_000), 50_000)
     assert.equal(choCongBo(het(1_000_000, 'het'), 1_010_000), 50_000)
+    assert.equal(choCongBo(het(1_000_000, 'het'), 990_000), 60_000, "máy chủ báo het, đồng hồ trang trễ ⇒ đếm từ ketThuc")
     assert.equal(choCongBo(het(1_000_000), 1_060_000), 0)
     assert.equal(choCongBo(het(1_000_000, 'congBo'), 2_000_000), null)
     assert.equal(choCongBo(luot([]), 2_000_000), null)
