@@ -4,6 +4,20 @@ import { THI_PROTO, type LanChayGui, type LuotCongKhai, type LuotLaiGui, type Tr
 
 const e = encodeURIComponent
 
+/** Máy chủ trả cho mỗi nhịp; `ketThuc` = giờ kết thúc hiện hành (đã gồm Cộng giờ), có từ lúc Bắt đầu. */
+export interface TraNhip { gioMayChu: number; trangThai: TrangThaiLuot; ketThuc?: number }
+
+/**
+ * Sau một nhịp, máy trạm có cần tải lại phòng không: lượt đổi trạng thái (Bắt đầu, hết giờ, công bố), đã bắt đầu mà
+ * chưa có đề, giờ kết thúc đổi (Ban tổ chức Cộng giờ), hoặc đang có đề mà bảng đã cũ quá `cuMs`.
+ */
+export function canTaiPhong(r: TraNhip, luot: Pick<LuotCongKhai, 'trangThai' | 'ketThuc'>, coDe: boolean, taiLuc: number, now: number, cuMs: number): boolean {
+  if (r.trangThai !== luot.trangThai) return true
+  if (r.trangThai !== 'cho' && !coDe) return true
+  if (r.ketThuc !== undefined && r.ketThuc !== luot.ketThuc) return true
+  return coDe && now - taiLuc >= cuMs
+}
+
 export class ThiApi {
   readonly base: string
   token: string | null
@@ -41,7 +55,7 @@ export class ThiApi {
   nhan(id: string, doiId: string, ep: boolean): Promise<VaoThi> { return this.post(this.doi(id, doiId) + '/nhan', { ep, proto: THI_PROTO }) }
   guiLan(id: string, doiId: string, x: LanChayGui): Promise<{ trung: boolean }> { return this.post(this.doi(id, doiId) + '/lan', x) }
   guiLai(id: string, doiId: string, x: LuotLaiGui): Promise<{ trung: boolean; diem: number }> { return this.post(this.doi(id, doiId) + '/lai', x) }
-  nhip(id: string, doiId: string, trangThai: TrangThaiDoi, k?: number): Promise<{ gioMayChu: number; trangThai: TrangThaiLuot }> {
+  nhip(id: string, doiId: string, trangThai: TrangThaiDoi, k?: number): Promise<TraNhip> {
     return this.post(this.doi(id, doiId) + '/nhip', { trangThai, ...(k === undefined ? {} : { k }) })
   }
 }

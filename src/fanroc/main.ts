@@ -70,7 +70,7 @@ import { chuanMa, lanNetBackend, onlineBackend, type NetBackend } from './net/on
 import { apply as applySnapshot, capture, decode, encode } from './net/snapshot.ts'
 import tauriConf from '../../src-tauri/tauri.conf.json' with { type: 'json' }
 import { createThi, dongHoText, renderThiSide, viewThi, type ThiView, type TrangThaiThi } from './ui/thi.ts'
-import { ThiApi } from './thi/api.ts'
+import { canTaiPhong, ThiApi } from './thi/api.ts'
 import { HangChoThi } from './thi/hang-cho.ts'
 import { maNgauNhien } from './thi/ma.ts'
 import { DongHo } from './thi/gio.ts'
@@ -1941,8 +1941,8 @@ async function start(): Promise<void> {
       if (thi !== t) return
       t.dongHo.dat(r.gioMayChu, gui, Date.now())
       thiMang = null
-      // Lượt đổi trạng thái (Bắt đầu…) / chưa có đề / bảng cũ quá 30 s khi đang thi ⇒ tải lại phòng.
-      if (r.trangThai !== t.luot.trangThai || (r.trangThai !== 'cho' && !t.de) || (t.de && Date.now() - thiVaoLuc >= THI_TAI_BANG_MS)) await thiTaiPhong()
+      // Lượt đổi trạng thái (Bắt đầu…) / chưa có đề / Cộng giờ / bảng cũ quá 30 s khi đang thi ⇒ tải lại phòng.
+      if (canTaiPhong(r, t.luot, !!t.de, thiVaoLuc, Date.now(), THI_TAI_BANG_MS)) await thiTaiPhong()
     } catch (e) {
       if (thi !== t) return
       const s = e instanceof LoiApi ? e.status : 0

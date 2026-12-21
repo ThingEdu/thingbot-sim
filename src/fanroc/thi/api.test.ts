@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ThiApi } from './api.ts'
+import { canTaiPhong, ThiApi } from './api.ts'
 import { LoiApi } from '../giai/api.ts'
 
 type Goi = { url: string; init: RequestInit }
@@ -47,4 +47,17 @@ test('đăng nhập lưu token cho các lệnh sau', async () => {
 test('lỗi 409 mang why từ thân lỗi', async () => {
   const api = new ThiApi('http://s', 't', fGia(409, { error: 'Máy khác đang giữ', why: 'may-khac' }))
   await assert.rejects(api.vao('a', 'b'), (e: LoiApi) => e.status === 409 && e.why === 'may-khac' && e.message === 'Máy khác đang giữ')
+})
+
+test('canTaiPhong: Cộng giờ (ketThuc của nhịp khác lượt đang giữ) ⇒ tải lại ngay, không đợi bảng cũ 30 s', () => {
+  const l = { trangThai: 'dangThi' as const, ketThuc: 1000 }
+  assert.equal(canTaiPhong({ gioMayChu: 0, trangThai: 'dangThi', ketThuc: 1000 }, l, true, 0, 5000, 30_000), false)
+  assert.equal(canTaiPhong({ gioMayChu: 0, trangThai: 'dangThi', ketThuc: 61_000 }, l, true, 0, 5000, 30_000), true)
+  // Máy chủ cũ chưa trả ketThuc: như trước.
+  assert.equal(canTaiPhong({ gioMayChu: 0, trangThai: 'dangThi' }, l, true, 0, 5000, 30_000), false)
+  assert.equal(canTaiPhong({ gioMayChu: 0, trangThai: 'dangThi' }, l, true, 0, 30_000, 30_000), true)
+  // Đổi trạng thái / chưa có đề.
+  assert.equal(canTaiPhong({ gioMayChu: 0, trangThai: 'het', ketThuc: 1000 }, l, true, 0, 1, 30_000), true)
+  assert.equal(canTaiPhong({ gioMayChu: 0, trangThai: 'dangThi', ketThuc: 1000 }, l, false, 0, 1, 30_000), true)
+  assert.equal(canTaiPhong({ gioMayChu: 0, trangThai: 'cho' }, { trangThai: 'cho' }, false, 0, 1, 30_000), false)
 })
