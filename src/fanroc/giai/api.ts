@@ -30,9 +30,12 @@ export type NhanBang = Record<string, 'may-nay' | 'may-khac'>
 
 export class LoiApi extends Error {
   readonly status: number
-  constructor(message: string, status: number) {
+  /** Lý do ngắn máy đọc được từ thân lỗi (vd. 'may-khac'), nếu máy chủ có gửi. */
+  why?: string
+  constructor(message: string, status: number, why?: string) {
     super(message)
     this.status = status
+    if (why) this.why = why
   }
 }
 
@@ -56,7 +59,7 @@ export class GiaiApi {
       throw new LoiApi('Không kết nối được máy chủ TiFa (kiểm tra mạng).', 0)
     }
     const j = await r.json().catch(() => ({}))
-    if (!r.ok) throw new LoiApi((j as { error?: string }).error || `Lỗi máy chủ ${r.status}`, r.status)
+    if (!r.ok) throw new LoiApi((j as { error?: string }).error || `Lỗi máy chủ ${r.status}`, r.status, (j as { why?: string }).why)
     return j as T
   }
 
