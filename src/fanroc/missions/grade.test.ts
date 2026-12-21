@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { MISSION_SEED, MISSIONS } from './data.ts'
-import { climb, forward, secondsFor, straight, turnLeft, turnSeconds, turtle } from './solutions.ts'
+import { climb, forward, measure, secondsFor, spin, straight, turnLeft, turnSeconds, turtle } from './solutions.ts'
 import { grade, loopEmpty, restWaits, shouldGrade, touchesMountain, type RunState } from './grade.ts'
 import type { Goal, Mission, RunRecord } from './types.ts'
 import { AUTO_TIMES, defaultConfig, sample, teleopButtons, TOOLBOX_OPCODES } from '../programs.ts'
@@ -740,4 +740,20 @@ test('chương trình dừng vì lỗi (chia cho 0) ⇒ không đạt, 0 sao, g�
     assert.equal(r.stars, 0, m.id)
     assert.ok(r.hint?.startsWith(err) && /chạy lại/.test(r.hint), `${m.id}: ${r.hint}`)
   }
+})
+
+test('nhiệm vụ 3 và 4 có lời giải mẫu (đề thi Nhiệm vụ cần lời giải cho mọi bài lập trình): xoay 1,4 s ⇒ 3 sao; đo 1 s + 1 s ⇒ 3 sao; chạy lại cho đúng kết quả cũ', async (t) => {
+  for (const [n, p] of [[3, spin], [4, measure]] as const) {
+    const a = await runMission(byN(n), p())
+    const b = await runMission(byN(n), p())
+    t.diagnostic(`nhiệm vụ ${n}: chấm lúc ${a.at.toFixed(2)} s (${a.why}), ${a.result.stars} sao`)
+    assert.deepEqual([a.result.done, a.result.stars], [true, 3], JSON.stringify(a.result.goals))
+    assert.deepEqual(b.rec.end, a.rec.end, 'cùng chương trình chạy lại ⇒ cùng chỗ dừng (BTC chấm lại được)')
+  }
+})
+
+test('nhiệm vụ 3: chương trình chưa cho robot quay ⇒ gợi ý «còn thiếu 180°», không nói «quay quá»', async () => {
+  const r = await runMission(byN(3), prog([]))
+  assert.equal(r.result.stars, 0)
+  assert.match(r.result.hint ?? '', /thiếu 180°/)
 })

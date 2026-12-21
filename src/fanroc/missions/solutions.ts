@@ -88,3 +88,9 @@ export const climb = (slide: number = AUTO_TIMES.slide, pause = 0) => {
     ...wheels(0, 0),
   ])
 }
+
+/** Nhiệm vụ 3: xoay tại chỗ (M1 lùi 60, M2 tiến 60) `s` giây rồi dừng — 1,4 s ⇒ nửa vòng, 3 sao (đo 21/12). */
+export const spin = (s = 1.4) => prog([...leg(-1, 1, s), ...wheels(0, 0)])
+
+/** Nhiệm vụ 4: đi thẳng 1 s, dừng ngắn, xoay 1 s, dừng (tốc độ 60) — 3 sao, xong trong 3,5 s (đo 21/12). */
+export const measure = () => prog([...leg(1, 1, 1), ...leg(0, 0, 0.2), ...leg(-1, 1, 1), ...wheels(0, 0)])
