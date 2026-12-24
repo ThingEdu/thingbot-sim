@@ -49,12 +49,13 @@ export class GiaiApi {
     this.f = f
   }
 
+  // 'same-origin': bản web cùng nguồn vẫn gửi cookie; app desktop khác nguồn chỉ dùng Bearer (máy chủ không cho CORS kèm cookie).
   private async goi<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers: Record<string, string> = { ...(init.body ? { 'content-type': 'application/json' } : {}) }
     if (this.token) headers.authorization = `Bearer ${this.token}`
     let r: Response
     try {
-      r = await this.f(this.base + path, { ...init, headers, credentials: 'include', cache: 'no-store' })
+      r = await this.f(this.base + path, { ...init, headers, credentials: 'same-origin', cache: 'no-store' })
     } catch {
       throw new LoiApi('Không kết nối được máy chủ TiFa (kiểm tra mạng).', 0)
     }

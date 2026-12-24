@@ -122,7 +122,7 @@ export function onlineBackend(o: OnlineOpts): NetBackend {
     async rooms() {
       const r = await f(new URL('/api/online/phong', o.base).toString(), {
         headers: o.token ? { authorization: `Bearer ${o.token}` } : {},
-        credentials: 'include',
+        credentials: 'same-origin',
         cache: 'no-store',
       })
       if (!r.ok) return []
