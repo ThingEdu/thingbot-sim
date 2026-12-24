@@ -1,6 +1,6 @@
 // Giải đấu FANROC (thuần): bốc thăm lịch, ghi kết quả, xếp hạng theo luật mục E.
 // Không biết gì về sân/luật chơi cụ thể — chỉ điểm từng trận; mùa giải khác có thể cấp MACHINE_TEAMS riêng.
-import { mulberry32 } from './world.ts'
+import { mulberry32 } from './rng.ts'
 import type { Skill } from './agent.ts'
 import type { RobotConfig, RobotType } from './robots.ts'
 

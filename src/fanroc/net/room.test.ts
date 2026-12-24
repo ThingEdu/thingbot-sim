@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { GuestRoom, HostRoom, PROTO, type TeamInfo } from './room.ts'
+import { GuestRoom, HostRoom, NO_WELCOME, PROTO, WELCOME_MS, type TeamInfo } from './room.ts'
 import { pair, type Transport } from './transport.ts'
 import { NEUTRAL } from '../ports.ts'
 import type { RobotConfig } from '../robots.ts'
@@ -147,4 +147,24 @@ test('phòng: máy chủ im lặng ⇒ máy khách thử nối lại; quá 10 s 
   await s.tick(1500)
   assert.equal(s.guest.stage, 'closed')
   assert.match(s.guest.note ?? '', /Trận bị hủy/)
+})
+
+test('máy khách nối vào chỗ không phải phòng TiFa (không ai chào): sau WELCOME_MS báo rõ và đóng, không chờ mãi (19/12)', async () => {
+  let clock = 0
+  const [, b] = pair()
+  const g = new GuestRoom(b, info('Xanh'), () => clock)
+  clock = WELCOME_MS - 1
+  g.tick()
+  assert.equal(g.stage, 'waiting')
+  clock = WELCOME_MS + 1
+  g.tick()
+  assert.equal(g.stage, 'closed')
+  assert.equal(g.rejected, NO_WELCOME)
+})
+
+test('máy chủ thật chào kịp ⇒ không bị hết giờ chờ', async () => {
+  const s = setup()
+  await s.tick(WELCOME_MS + 500)
+  assert.equal(s.guest.stage, 'lobby')
+  assert.equal(s.guest.rejected, null)
 })

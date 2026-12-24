@@ -163,6 +163,8 @@ export interface TourActions {
   newTour(): void
   /** Màn Ban tổ chức (giải FANROC thật, trọng tài chấm bằng điện thoại). */
   btc(): void
+  /** Màn máy Host của giải đấu ảo nhiều cụm sân (kết quả đẩy lên tifa.thing.io.vn). */
+  giaiHost(): void
   home(): void
 }
 
@@ -375,6 +377,13 @@ export function createTournamentScreen(root: HTMLElement, act: TourActions): Tou
       el('h3', undefined, 'Ban tổ chức giải FANROC thật'),
       el('div', 'pk-note', 'Nhập danh sách đội từ Excel, sinh lịch thi, trọng tài chấm bằng điện thoại, màn chiếu điểm, xuất Excel — cho robot thật trên sân thật.'),
       acts(go),
+    )
+    const ao = btn('Giải đấu ảo (máy Host)', act.giaiHost)
+    ao.dataset.role = 'giai-host'
+    b.append(
+      el('h3', undefined, 'Giải đấu ảo nhiều cụm sân'),
+      el('div', 'pk-note', 'Máy Host của một cụm sân: đăng nhập Thing Notebook, mở từng trận qua LAN cho máy các đội, trọng tài xác nhận rồi đẩy kết quả lên tifa.thing.io.vn.'),
+      acts(ao),
     )
     return b
   }

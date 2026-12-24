@@ -39,7 +39,15 @@ export function splitRects(w: number, h: number): [ViewRect, ViewRect] {
 }
 /** Góc nhìn thật của một nửa màn chia đôi: Toàn sân (cả sân từ trên cao, chung cho mọi người) thành Ghế lái của liên minh robot đó. */
 export function splitView(v: CameraView): CameraView {
-  return v === 'field' || v === 'orbit' ? 'driver' : v
+  return v === 'field' || v === 'orbit' ? 'follow' : v
+}
+
+/**
+ * Chia đôi màn hình: camera Theo robot không xoay theo robot mà luôn nhìn từ phía Khu Điều Khiển ra sân (như UrSim:
+ * chỉ trượt theo robot) — hai bạn lái cạnh nhau không bị chóng mặt, trái / phải trên màn khớp trái / phải ngoài đời.
+ */
+export function fieldFollow(p: { x: number; z: number; yaw: number }): { x: number; z: number; yaw: number } {
+  return { x: p.x, z: p.z, yaw: 0 }
 }
 
 export interface FanrocScene {
@@ -384,21 +392,24 @@ function box3(sx: number, sy: number, sz: number, m: THREE.Material, x: number, 
   return o
 }
 
-// ---------- Bảng logo Maker Việt / Làng Maker dán mặt trong rào (anh Tuấn 21/11), chỉ là hình, không có va chạm ----------
+// ---------- Bảng logo Maker Việt / FPT Schools (16/12) / Làng Maker dán mặt trong rào (anh Tuấn 21/11), chỉ là hình, không có va chạm ----------
 const SIGN = { w: 0.264, h: 0.22, gap: 0.0015 }
 const SIGN_LOGOS = {
   makerViet: new URL('../assets/brand/maker-viet.png', import.meta.url).href,
   langMaker: new URL('../assets/brand/lang-maker.png', import.meta.url).href,
+  fptSchools: new URL('../assets/brand/fpt-schools.png', import.meta.url).href,
 }
 /** Nơi dán: rào xa hai góc Khu Chữa Cháy (camera toàn sân nhìn thẳng), mỗi rào cạnh một bảng phía Khu Tiếp Tế. */
 const SIGNS: { logo: keyof typeof SIGN_LOGOS; x: number; z: number; yaw: number }[] = [
   { logo: 'makerViet', x: -0.9, z: -FIELD / 2 + SIGN.gap, yaw: 0 },
+  { logo: 'fptSchools', x: -0.6, z: -FIELD / 2 + SIGN.gap, yaw: 0 },
   { logo: 'langMaker', x: 0.9, z: -FIELD / 2 + SIGN.gap, yaw: 0 },
   { logo: 'makerViet', x: -FIELD / 2 + SIGN.gap, z: 0.4, yaw: Math.PI / 2 },
+  { logo: 'fptSchools', x: -FIELD / 2 + SIGN.gap, z: 0.7, yaw: Math.PI / 2 },
   { logo: 'langMaker', x: FIELD / 2 - SIGN.gap, z: 0.4, yaw: -Math.PI / 2 },
 ]
 
-/** Nền trắng; Maker Việt = ảnh logo (biểu tượng trên, chữ dưới); Làng Maker = biểu tượng + chữ LÀNG MAKER cùng bố cục. */
+/** Nền trắng; Maker Việt, FPT Schools = ảnh logo (biểu tượng trên, chữ dưới); Làng Maker = biểu tượng + chữ LÀNG MAKER cùng bố cục. */
 function signTexture(logo: keyof typeof SIGN_LOGOS): THREE.CanvasTexture {
   const W = 600
   const H = 500
@@ -413,7 +424,7 @@ function signTexture(logo: keyof typeof SIGN_LOGOS): THREE.CanvasTexture {
   t.anisotropy = 8
   const img = new Image()
   img.onload = () => {
-    if (logo === 'makerViet') {
+    if (logo !== 'langMaker') {
       const s = Math.min((W - 40) / img.width, (H - 40) / img.height)
       g.drawImage(img, (W - img.width * s) / 2, (H - img.height * s) / 2, img.width * s, img.height * s)
     } else {
@@ -908,6 +919,21 @@ export function createScene(el: HTMLElement): FanrocScene {
     }
   }
   /**
+   * Theo robot khi chia đôi: nhìn cố định từ phía Khu Điều Khiển (fieldFollow). Robot còn sát rào (lúc xuất phát) thì
+   * camera không lùi vào Khu Điều Khiển (bàn / rào che mất robot) mà dừng ở mép sân và lên cao bù phần không lùi được.
+   */
+  function splitFollowPose(p: { x: number; z: number; yaw: number }, zoom: number): { pos: THREE.Vector3; target: THREE.Vector3 } {
+    const f = followPose(fieldFollow(p), zoom)
+    const edge = DRIVER_Z.z0 - 0.02
+    if (f.pos.z > edge) {
+      const over = f.pos.z - edge
+      f.pos.y += over * 0.45
+      f.pos.z = edge
+      f.target.z += over * 0.25
+    }
+    return f
+  }
+  /**
    * Mắt người lái đứng sau Khu Điều Khiển của liên minh robot `robot`, cao và lùi xa để thấy trọn sân cả Khu Xuất Phát
    * (góc mặc định của trận, anh Tuấn 10/11: nhìn rộng); khung dọc (hay nửa màn chia đôi) thì lùi xa thêm như Toàn sân.
    */
@@ -935,7 +961,7 @@ export function createScene(el: HTMLElement): FanrocScene {
     if (!pair) return
     const r = robots[pair[1]]
     if (viewB === 'follow' && r) {
-      const f = followPose(r.pose, zoomB)
+      const f = splitFollowPose(r.pose, zoomB)
       const k = cameraB.position.distanceTo(f.pos) > 0.12 ? 1 : 0.15
       cameraB.position.lerp(f.pos, k)
       targetB.lerp(f.target, k)
@@ -956,7 +982,7 @@ export function createScene(el: HTMLElement): FanrocScene {
       return
     }
     if (view === 'follow' && robots[followIdx]) {
-      const { pos, target } = followPose(robots[followIdx].pose, followZoom)
+      const { pos, target } = pair ? splitFollowPose(robots[followIdx].pose, followZoom) : followPose(robots[followIdx].pose, followZoom)
       // Ở tốc độ xem cao robot đi xa mỗi khung: bám thẳng khi lệch nhiều, chỉ làm mượt khi lệch ít.
       const k = zoomEase > 0 ? (zoomEase--, 0.12) : camera.position.distanceTo(pos) > 0.12 ? 1 : 0.15
       camera.position.lerp(pos, k)

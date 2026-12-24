@@ -70,6 +70,13 @@ test('bảng logo chính: biểu tượng Làng Maker nhỏ hơn hẳn Maker Vi�
   assert.ok(lm.x + lm.w <= BRAND_BOARD.W && lm.y + lm.h <= BRAND_BOARD.H - 90, 'Làng Maker nằm trên dải xanh chân bảng')
 })
 
+test('anh Tuấn 16/12: logo FPT Schools bên phải Maker Việt, trên dải chữ FANROC, không đè logo khác', () => {
+  const { thingedu: t, makerViet: mv, langMaker: lm, fptSchools: f } = BRAND_BOARD
+  assert.ok(f.x >= mv.x + mv.w && f.x >= lm.x + lm.w, 'FPT Schools phải nằm bên phải Maker Việt')
+  assert.ok(t.x + t.w <= mv.x, 'ThingEdu đè Maker Việt')
+  assert.ok(f.x + f.w <= BRAND_BOARD.W && f.y + f.h <= BRAND_BOARD.H - 90, 'FPT Schools nằm trên dải xanh chân bảng')
+})
+
 test('anh Tuấn 12/12: bàn xưởng — máy laser, màn hình, máy in 3D không đè lên nhau và nằm trọn mặt bàn 1,6 m', () => {
   const spans = Object.values(WORKBENCH_X).map((m) => [m.x - m.w / 2, m.x + m.w / 2]).sort((a, b) => a[0] - b[0])
   assert.ok(spans[0][0] >= -0.8 && spans[spans.length - 1][1] <= 0.8, 'ra ngoài mép bàn')

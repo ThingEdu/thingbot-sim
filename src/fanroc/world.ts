@@ -1,6 +1,8 @@
 // Thế giới vật lý FANROC (Rapier 3D): sàn, rào, 4 Ngọn Núi (lưới tam giác CAD), 300 bóng xả từ Hộp Phân Phối.
 // Tuỳ chọn `balls: false` (nhiệm vụ con rùa, spec §8.6): sân không có bóng, `release` không làm gì.
 // Chạy được cả trong Node (phép thử, không đồ hoạ) lẫn trình duyệt. Mọi nhiễu lấy từ PRNG theo `seed`.
+import { mulberry32 } from './rng.ts'
+export { mulberry32 }
 import RAPIER from '@dimforge/rapier3d-compat'
 import { BALL_R, DISPENSER, FIELD, LADDER, LADDERS, MOUNTAINS, PEAK_Y, TIERS, TIER_GROOVE, WALL_H, WALL_T, ZONES, holeCentres, mountainAt, type Rect } from './layout.ts'
 import type { FieldTally } from './scoring.ts'
@@ -46,18 +48,6 @@ const FIRE_MAX_Y = 0.03
 /** Tia dò thứ bóng đang tựa lên: dài đủ để bóng kẹt cao nhất còn trong cửa sổ TIER_TOL vẫn chạm đáy rãnh. */
 const REST_RAY = BALL_R + TIER_TOL + 0.002
 const DOWN = { x: 0, y: -1, z: 0 }
-
-/** PRNG mulberry32: cùng seed thì cùng chuỗi số (dùng chung cho thế giới và agent). */
-export function mulberry32(seed: number): () => number {
-  let a = seed >>> 0
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0
-    let t = a
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
 
 const inRect = (r: Rect, x: number, z: number, pad = 0) =>
   x >= r.x0 - pad && x <= r.x1 + pad && z >= r.z0 - pad && z <= r.z1 + pad

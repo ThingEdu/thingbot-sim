@@ -118,7 +118,19 @@ export interface SettingsCtx {
   layout2p: boolean
   setLayout2p(v: boolean): void
   /** Tình trạng tay cầm của bạn 1, bạn 2 (chữ để hiện) và số tay đang nhận được. */
-  pads: { lines: string[]; ready: number }
+  pads: {
+    lines: string[]
+    ready: number
+    /** Ghế nào có tay để Cài nút, ghế nào đang dùng bố cục đã cài. */
+    seats?: { present: boolean; custom: boolean }[]
+    /** Đang Cài nút: tay số mấy, bước thứ mấy / bao nhiêu, lời nhắc. */
+    setup?: { n: number; step: number; count: number; text: string } | null
+    startSetup?(seat: number): void
+    skipStep?(): void
+    cancelSetup?(): void
+    resetPad?(seat: number): void
+    swapPads?(): void
+  }
   /** Chế độ giáo viên: màn chơi cũng hiện đủ vỏ lập trình (khối, Serial, số đo cổng). */
   teacher: boolean
   setTeacher(v: boolean): void
@@ -173,6 +185,9 @@ html[data-chrome="game"] .st-pop { left: auto; right: 12px; top: 62px; bottom: a
 .st-pop .st-pad { padding: 2px 8px; border-radius: 5px; background: #f1f3f2; }
 .st-pop .fe-cfg label { border: 0; padding: 0; font-weight: 500; }
 .st-note { font: 600 12px var(--font); color: var(--muted); }
+.st-pop .st-mini { margin-left: 4px; padding: 1px 7px; font: 600 11px var(--font); border-radius: 5px; border: 1px solid #c9cfcc; background: #fff; cursor: pointer; }
+.st-pop .st-setup { margin: 6px 0; padding: 8px 10px; border-radius: 8px; background: #fff7e6; border: 1px solid #f3c56b; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.st-pop .st-setup-do { flex-basis: 100%; font: 700 16px var(--font); }
 .st-note[hidden] { display: none; }
 .st-url { font: 12px var(--mono, monospace); color: var(--muted); user-select: all; -webkit-user-select: all; cursor: text; word-break: break-all; }
 .st-credit { font-size: 12px; color: var(--muted); margin: 2px 0; user-select: text; -webkit-user-select: text; word-break: break-word; }
@@ -271,9 +286,53 @@ export function createSettings(): SettingsPopover {
     parts.push(row('Camera', ...group<CameraView>([['field', 'Toàn sân'], ['follow', 'Theo robot'], ['driver', 'Ghế lái']], c.camera, c.setCamera)))
     parts.push(row('Đồ hoạ', ...group<Quality>([['high', 'Cao'], ['low', 'Thấp']], c.quality, c.setQuality)))
     parts.push(row('Âm thanh', ...group([[true, 'Bật'], [false, 'Tắt']], c.sound, c.setSound)))
-    const padRow = row('Tay cầm', ...c.pads.lines.map((t) => el('span', 'st-pad', t)))
+    const pd = c.pads
+    const padRow = row('Tay cầm', ...pd.lines.map((t, i) => {
+      const box = el('span', 'st-pad', t)
+      const st = pd.seats?.[i]
+      if (st?.present && !pd.setup && pd.startSetup) {
+        const b = el('button', 'st-mini', 'Cài nút')
+        b.type = 'button'
+        b.dataset.key = `pad-setup-${i + 1}`
+        b.onclick = () => pd.startSetup!(i)
+        box.append(' ', b)
+        if (st.custom && pd.resetPad) {
+          const r = el('button', 'st-mini', 'Về mặc định')
+          r.type = 'button'
+          r.onclick = () => pd.resetPad!(i)
+          box.append(' ', r)
+        }
+      }
+      return box
+    }))
     padRow.dataset.role = 'pads'
+    if (pd.swapPads && pd.seats?.every((x) => x.present) && !pd.setup) {
+      const sw = el('button', 'st-mini', 'Đổi tay 1 ⇄ 2')
+      sw.type = 'button'
+      sw.onclick = () => pd.swapPads!()
+      padRow.append(sw)
+    }
     parts.push(padRow)
+    if (pd.setup) {
+      const w = el('div', 'st-setup')
+      w.dataset.role = 'pad-setup'
+      const skip = el('button', 'st-mini', 'Bỏ qua bước này')
+      skip.type = 'button'
+      skip.onclick = () => pd.skipStep?.()
+      const cancel = el('button', 'st-mini', 'Huỷ')
+      cancel.type = 'button'
+      cancel.onclick = () => pd.cancelSetup?.()
+      w.append(
+        el('b', undefined, `Cài nút tay ${pd.setup.n} · bước ${pd.setup.step + 1}/${pd.setup.count}`),
+        el('div', 'st-setup-do', pd.setup.text),
+        el('div', 'st-note', 'Trong lúc cài, robot của tay này đứng yên. Nút nào tay không có thì Bỏ qua.'),
+        skip,
+        cancel,
+      )
+      parts.push(w)
+    } else if (pd.lines.some((t) => t.includes('bấm một nút'))) {
+      parts.push(el('div', 'st-note', 'Tay cắm sẵn trước khi mở TiFa chỉ hiện ra sau khi bấm một nút bất kỳ trên tay. Tay lạ: TiFa tự đoán nút — sai thì bấm Cài nút.'))
+    }
     const two = group([[false, 'Một bạn'], [true, 'Hai bạn (mỗi bạn một tay / chia đôi bàn phím)']], c.layout2p, c.setLayout2p)
     if (c.layoutLocked) for (const b of two) b.disabled = true
     const hint = c.pads.ready >= 2 && !c.layout2p && !c.layoutLocked ? [el('span', 'st-note', 'Đã nhận 2 tay — chọn Hai bạn để cùng thi đấu trên một màn hình')] : []

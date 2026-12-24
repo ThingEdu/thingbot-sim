@@ -1,0 +1,143 @@
+// Thi online (spec 2026-12-19-tifa-giai-dau-ao-online-design.md §4.3): cùng phòng chờ / trận như Thi qua mạng LAN,
+// chỉ khác đường nối — WebSocket tới trạm chuyển `wss://tifa.thing.io.vn/ws-online` (kho riêng ThingEdu/tifa-server)
+// thay cho hub LAN trên máy. Thư đầu tiên là lời chào {t:'mo'|'vao', token}; trạm trả {t:'ok', ma} rồi chuyển nguyên
+// như hub LAN (HostRoom / GuestRoom giữ nguyên). Phải đăng nhập Thing Notebook; kết quả trận online không vào giải.
+import type { Transport } from './transport.ts'
+import { wsTransport } from './transport.ts'
+import type { LanBackend, LanRoom } from './backend.ts'
+import { PROTO } from './room.ts'
+
+/** Đường nối chung cho màn phòng chờ: LAN (hub trên máy) hoặc online (trạm chuyển trên máy chủ). */
+export interface NetBackend {
+  readonly desktop: boolean
+  readonly online: boolean
+  /** Mở phòng: `open()` cho đường truyền của chủ phòng; `addrs` là địa chỉ / mã phòng để bạn nhập. */
+  host(name: string): Promise<{ open: () => Promise<Transport>; addrs: string[] }>
+  stopHost(): Promise<void>
+  rooms(): Promise<LanRoom[]>
+  /** Vào phòng: trả hàm mở đường truyền (gọi lại được khi nối lại). */
+  join(addr: string): Promise<() => Promise<Transport>>
+  leave(): Promise<void>
+}
+
+export function lanNetBackend(b: LanBackend, open: (url: string) => Promise<Transport> = wsTransport): NetBackend {
+  return {
+    desktop: b.desktop,
+    online: false,
+    async host(name) {
+      const { url, addrs } = await b.host(name)
+      return { open: () => open(url), addrs }
+    },
+    stopHost: () => b.stopHost(),
+    rooms: () => b.rooms(),
+    async join(addr) {
+      const url = await b.join(addr)
+      return () => open(url)
+    },
+    leave: () => b.leave(),
+  }
+}
+
+/** https://máy-chủ → wss://máy-chủ/ws-online. */
+export function onlineWsUrl(base: string): string {
+  const u = new URL(base)
+  u.protocol = u.protocol === 'http:' ? 'ws:' : 'wss:'
+  u.pathname = '/ws-online'
+  u.search = ''
+  return u.toString()
+}
+
+/** Mã phòng 6 ký tự (bỏ chữ dễ nhầm), gõ thường hay có cách cũng nhận. */
+export function chuanMa(s: string): string {
+  return s.replace(/[\s-]/g, '').toUpperCase()
+}
+
+const LOI: Record<string, string> = {
+  chua: 'Cần đăng nhập Thing Notebook để thi online.',
+  'khac-may': 'Tài khoản đã đăng nhập ở máy khác.',
+  day: 'Phòng đã đủ hai máy.',
+}
+
+/** Chào trạm trên đường truyền vừa mở: xong khi trạm trả `ok` (trả mã phòng), lỗi khi `loi` / đóng / quá giờ. */
+export function chao(t: Transport, hello: Record<string, unknown>, timeoutMs = 8000): Promise<{ ma: string; ten: string }> {
+  return new Promise((ok, fail) => {
+    let xong = false
+    const het = (e: Error | null, v?: { ma: string; ten: string }) => {
+      if (xong) return
+      xong = true
+      clearTimeout(timer)
+      t.onMessage = undefined
+      t.onClose = undefined
+      if (e) {
+        t.close()
+        fail(e)
+      } else ok(v!)
+    }
+    const timer = setTimeout(() => het(new Error('Máy chủ không trả lời.')), timeoutMs)
+    t.onMessage = (d) => {
+      let m: { t?: string; ma?: string; ten?: string; why?: string; error?: string } | null = null
+      try {
+        m = typeof d === 'string' ? JSON.parse(d) : null
+      } catch {}
+      if (m?.t === 'ok' && typeof m.ma === 'string') het(null, { ma: m.ma, ten: String(m.ten ?? '') })
+      else if (m?.t === 'loi') het(new Error(LOI[m.why ?? ''] ?? m.error ?? 'Máy chủ từ chối.'))
+      else het(new Error('Máy chủ trả lời lạ.'))
+    }
+    t.onClose = () => het(new Error('Mất nối với máy chủ.'))
+    t.send(JSON.stringify(hello))
+  })
+}
+
+export interface OnlineOpts {
+  base: string
+  /** Token Bearer của Thing Notebook (bản cài); null = dùng cookie cổng (bản web cùng nguồn). */
+  token: string | null
+  open?: (url: string) => Promise<Transport>
+  fetchImpl?: typeof fetch
+}
+
+export function onlineBackend(o: OnlineOpts): NetBackend {
+  const url = onlineWsUrl(o.base)
+  const open = o.open ?? ((u: string) => wsTransport(u, 8000))
+  const f = o.fetchImpl ?? ((...a: Parameters<typeof fetch>) => fetch(...a))
+  const tok = o.token ? { token: o.token } : {}
+  return {
+    desktop: true,
+    online: true,
+    async host(name) {
+      const t = await open(url)
+      const { ma } = await chao(t, { t: 'mo', ten: name, proto: PROTO, ...tok })
+      let first: Transport | null = t
+      return {
+        addrs: [ma],
+        open: async () => {
+          if (!first) throw new Error('Phòng đã đóng.')
+          const x = first
+          first = null
+          return x
+        },
+      }
+    },
+    stopHost: async () => {},
+    async rooms() {
+      const r = await f(new URL('/api/online/phong', o.base).toString(), {
+        headers: o.token ? { authorization: `Bearer ${o.token}` } : {},
+        credentials: 'include',
+        cache: 'no-store',
+      })
+      if (!r.ok) return []
+      const ds = (await r.json()) as { ma: string; ten: string; proto?: number }[]
+      return ds.map((p) => ({ name: p.ten, addr: p.ma, proto: p.proto ?? 0 }))
+    },
+    async join(addr) {
+      const ma = chuanMa(addr)
+      if (!/^[A-Z0-9]{6}$/.test(ma)) throw new Error('Mã phòng gồm 6 chữ / số.')
+      return async () => {
+        const t = await open(url)
+        await chao(t, { t: 'vao', ma, ...tok })
+        return t
+      }
+    },
+    leave: async () => {},
+  }
+}

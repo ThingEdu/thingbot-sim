@@ -3,12 +3,6 @@
 // không bước Match nên bóng nằm yên trong Hộp Phân Phối (R35).
 import { before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
-import { pathToFileURL } from 'node:url'
-import { build } from 'esbuild'
 import { MISSION_SEED, MISSIONS } from './data.ts'
 import { climb, forward, secondsFor, straight, turnLeft, turnSeconds, turtle } from './solutions.ts'
 import { grade, loopEmpty, restWaits, shouldGrade, touchesMountain, type RunState } from './grade.ts'
@@ -16,6 +10,7 @@ import type { Goal, Mission, RunRecord } from './types.ts'
 import { AUTO_TIMES, defaultConfig, sample, teleopButtons, TOOLBOX_OPCODES } from '../programs.ts'
 import { ROBOTS } from '../robots.ts'
 import { MissionRun } from './run.ts'
+import { loadHeadless, runOnField as runOnFieldOn, type Headless, type SessionLike } from './field-harness.ts'
 import { argumentReporter, procedureCall, procedureState } from '../procedures.ts'
 import { holeCentres, mountainAt, START_POSES, type Pose } from '../layout.ts'
 import { scoreTally, type FieldTally } from '../scoring.ts'
@@ -25,48 +20,13 @@ import { FanrocWorld, PHYSICS_DT } from '../world.ts'
 import { Match } from '../match.ts'
 import { MATCH_S } from '../layout.ts'
 import { RobotBody } from '../robot.ts'
-import { Trail } from '../trail.ts'
 import { GameSession } from '../game.ts'
 import { NEUTRAL } from '../ports.ts'
 import type { Command, Message } from '../../sim-worker.ts'
 
-const ROOT = resolve(import.meta.dirname, '../../..')
-const THINGBLOCK = resolve(process.env.THINGBLOCK_EDITOR ?? resolve(ROOT, '../thingblock-editor-sim'))
-const pkg = (p: string) => join(THINGBLOCK, 'packages', p)
-const { JSDOM } = createRequire(join(THINGBLOCK, 'node_modules/blockly/package.json'))('jsdom')
-
-type SessionLike = { running: boolean; tick(ms: number): { pwm: number[]; error: string | undefined; running: boolean; t: number }; setInput(k: string, v: number): void }
-type Headless = {
-  useDom(window: object): void
-  generate(state: object): { sim: string; arduino: string; error?: string }
-  blockTypes(state: object): string[]
-  Session: new (code: string, opts?: { now?: () => number }) => SessionLike
-}
 let H: Headless
-
 before(async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'fanroc-missions-'))
-  const outfile = join(dir, 'headless.mjs')
-  await build({
-    entryPoints: [join(ROOT, 'src/fanroc/headless.ts')],
-    bundle: true,
-    format: 'esm',
-    platform: 'browser',
-    outfile,
-    logLevel: 'error',
-    nodePaths: [join(THINGBLOCK, 'node_modules')],
-    loader: { '.css': 'empty', '.png': 'empty', '.svg': 'empty' },
-    alias: {
-      '@scratch/scratch-blocks': pkg('scratch-blocks/src/index.ts'),
-      '@thingblock/thingblock-sim/checker': pkg('thingblock-sim/src/checker/index.ts'),
-      '@thingblock/thingblock-sim': pkg('thingblock-sim/src/index.ts'),
-      '@thingblock/resource': pkg('thingblock-resource/src'),
-      '@thingblock/block-colors': pkg('scratch-gui/src/lib/settings/color-mode/default/index.js'),
-    },
-  })
-  H = (await import(pathToFileURL(outfile).href)) as Headless
-  rmSync(dir, { recursive: true, force: true })
-  H.useDom(new JSDOM().window)
+  H = await loadHeadless()
 })
 
 const byN = (n: number) => MISSIONS.find((m) => m.n === n)!
@@ -127,54 +87,7 @@ function ideal(m: Mission): RunRecord {
 }
 
 // ---------- Chạy trên sân ----------
-/**
- * Chạy chương trình của nhiệm vụ trên sân như vòng lặp trận (bo ảo một nhịp, vật lý một bước) và dừng đúng thời điểm
- * chấm do `shouldGrade` quyết (R57/R59), không bấm Chấm. `trail.time` = Trail.lastMoveTime.
- */
-async function runOnField(m: Mission, state: object): Promise<RunRecord & { gradedAt: number; why: 'rest' | 'maxTime' }> {
-  const g = H.generate(state)
-  assert.equal(g.error, undefined, `sinh mã lỗi: ${g.error}`)
-  const world = await FanrocWorld.create(1, { balls: false })
-  try {
-    const robot = new RobotBody(world, m.robot, 'red', 0)
-    robot.setPose(m.start)
-    let session: SessionLike | null = null
-    let run = 0
-    const link = new RobotLink((c: Command) => {
-      if (c.type === 'load') ((session = new H.Session(c.code, { now: () => 0 })), (run = c.run))
-      else if (c.type === 'run' && session) session.running = true
-      else if (c.type === 'stop') session = null
-    })
-    link.load(g.sim)
-    link.start()
-    const trail = new Trail()
-    let touched = false
-    trail.add(0, robot.pose, link.ports())
-    let why: 'rest' | 'maxTime' = 'maxTime'
-    for (let k = 1; ; k++) {
-      if (session) link.receive({ type: 'snapshot', run, snapshot: (session as SessionLike).tick(PHYSICS_DT * 1000), bus: {} } as unknown as Message)
-      const ports = link.ports()
-      robot.apply(ports, PHYSICS_DT)
-      world.step(PHYSICS_DT)
-      trail.add(k * PHYSICS_DT, robot.pose, ports)
-      if (touchesMountain(robot.footprint())) touched = true
-      const reason = shouldGrade(m, { elapsed: trail.time, hasMoved: trail.hasMoved, lastMoveTime: trail.lastMoveTime, pressed: false }, () => {
-        throw new Error('nhiệm vụ lập trình không cần bản ghi để quyết lúc chấm')
-      })
-      if (reason) {
-        why = reason === 'rest' ? 'rest' : 'maxTime'
-        break
-      }
-    }
-    assert.notEqual(link.state, 'error', `chương trình lỗi: ${link.error}`)
-    return {
-      start: m.start, end: robot.pose, trail: { distance: trail.distance, turned: trail.turned, time: trail.lastMoveTime },
-      touchedMountain: touched, events: [], program: state, gradedAt: trail.time, why,
-    }
-  } finally {
-    world.rapier.free()
-  }
-}
+const runOnField = (m: Mission, state: object) => runOnFieldOn(H, m, state)
 const err = (r: RunRecord) => Math.hypot(r.end.x - r.start.x, r.end.z - r.start.z)
 
 // ---------- Dữ liệu ----------

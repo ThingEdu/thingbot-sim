@@ -1077,7 +1077,7 @@ https://github.com/ThingEdu/thingblock-editor/tree/866ff1cc8/packages/scratch-bl
    END OF TERMS AND CONDITIONS
 
 ================================================================
-UrSimulator — cách đặt vận tốc robot mỗi bước (viết lại, không chép nguyên văn)
+UrSimulator — cách đặt vận tốc robot mỗi bước; đoán bố cục tay cầm lạ, cài nút từng bước, camera chia đôi (viết lại, không chép nguyên văn)
 https://github.com/AendeGitHub/UrSimulator
 ================================================================
 
