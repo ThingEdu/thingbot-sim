@@ -164,8 +164,8 @@ try {
   // Máy 1 vẫn đăng nhập sau khi máy 2 đăng nhập cùng tài khoản (mentor 2 đội ⇒ 2 máy).
   expect((await M1.page.evaluate(async () => (await fetch('/api/toi')).status)) === 200, 'máy 1 bị đẩy ra khi máy 2 đăng nhập')
   const view = (p) => p.evaluate(() => window.__fanroc.thi().view)
-  /** Ô nhiệm vụ i (0-based) của đội `ten` trên bảng trang web (cột 4 trở đi: Hạng, Đội, Trường, NV…). */
-  const oNv = (page, ten, i) => page.locator('table tr', { hasText: ten }).locator('td').nth(3 + i).innerText().catch(() => '')
+  /** Ô nhiệm vụ i (0-based) của đội `ten` trên bảng trang web (sau Hạng, Đội, Tổng bản điện thoại, Trường). */
+  const oNv = (page, ten, i) => page.locator('table tr', { hasText: ten }).locator('td').nth(4 + i).innerText().catch(() => '')
   /** Chữ ô bảng mong đợi cho số sao (như thi/bang.ts dongHang). */
   const oMong = (d, sao) => `${sao ? d[sao - 1] : 0}${'⭐'.repeat(sao)}`
   const chonDoi = async (M, dauThu, doiId) => {
