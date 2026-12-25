@@ -54,6 +54,8 @@ export type LanView =
       note: string | null
       rtt: number | null
       online?: boolean
+      /** Trận Giải nội bộ: số bạn hai máy lệch với trận ⇒ không cho bấm Sẵn sàng (lời nhắc ở `note`). */
+      khoa?: boolean
     }
 
 export interface LanActions {
@@ -63,6 +65,8 @@ export interface LanActions {
   ready(on: boolean): void
   leave(): void
   home(): void
+  /** Màn Giải nội bộ (cùng màn với ô của màn chính). */
+  noiBo(): void
 }
 
 export interface LanScreen {
@@ -188,7 +192,7 @@ export function createLanScreen(root: HTMLElement, act: LanActions): LanScreen {
       ? [el('h1', undefined, 'Thi online'), el('div', 'ln-cap', 'Hai máy ở bất cứ đâu có Internet, cùng phiên bản TiFa, mỗi máy đăng nhập một tài khoản Thing Notebook. Mỗi máy một liên minh, một hoặc hai bạn (⚙ › Hai bạn chơi). Kết quả thi online không tính vào giải.')]
       : [el('h1', undefined, 'Thi qua mạng LAN'), el('div', 'ln-cap', 'Hai máy cùng một mạng Wi-Fi / LAN, cùng phiên bản TiFa. Mỗi máy một liên minh, một hoặc hai bạn (⚙ › Hai bạn chơi).')]
     if (v.note) out.push(el('div', 'ln-note', v.note))
-    out.push(el('div', 'ln-two'), acts(btn('Về màn chính', act.home, undefined, 'home')))
+    out.push(el('div', 'ln-two'), acts(btn('Về màn chính', act.home, undefined, 'home'), ...(v.online ? [] : [btn('Giải nội bộ', act.noiBo, undefined, 'noi-bo')])))
     out[out.length - 2].append(make, join)
     return out
   }
@@ -213,7 +217,7 @@ export function createLanScreen(root: HTMLElement, act: LanActions): LanScreen {
     if (v.rtt !== null) out.push(el('div', 'ln-net', `Mạng: ${Math.round(v.rtt)} ms`))
     const mine = v.ready[v.role === 'host' ? 0 : 1]
     const ready = btn(mine ? 'Bỏ sẵn sàng' : 'Sẵn sàng', () => act.ready(!mine), mine ? undefined : 'main', 'ready')
-    ready.disabled = v.stage !== 'lobby'
+    ready.disabled = v.stage !== 'lobby' || (!!v.khoa && !mine)
     out.push(acts(ready, btn('Rời phòng', act.leave, undefined, 'leave')))
     if (v.stage === 'loading') out.push(el('div', 'ln-cap', 'Đang dựng sân…'))
     return out

@@ -172,7 +172,8 @@ export interface TournamentScreen {
   readonly shown: boolean
   readonly view: TourView | null
   register(v: RegisterView): void
-  keytest(names: [string, string], status: [string, string]): void
+  /** `next` = chữ nút đi tiếp (mặc định «Bốc thăm lịch đấu»; Giải nội bộ dùng «Vào trận»). */
+  keytest(names: [string, string], status: [string, string], next?: string): void
   /** Mỗi khung ở màn Thử phím: robot của bạn đang bấm nháy sáng; dòng tay cầm. */
   lit(on: [boolean, boolean], status: [string, string]): void
   schedule(s: TournamentState): void
@@ -447,7 +448,7 @@ export function createTournamentScreen(root: HTMLElement, act: TourActions): Tou
         btcBox(),
       )
     },
-    keytest(names, status) {
+    keytest(names, status, next = 'Bốc thăm lịch đấu') {
       const keys = el('div', 'tn-keys')
       minis = []
       pads = []
@@ -470,7 +471,7 @@ export function createTournamentScreen(root: HTMLElement, act: TourActions): Tou
         head('THỬ PHÍM', 'Mỗi bạn bấm thử phím của mình: robot của bạn nào sáng lên là đúng tay.'),
         keys,
         el('div', 'pk-note', `${KEYS_NOTE} — khi đó cắm thêm tay PS2.`),
-        acts(btn('Bốc thăm lịch đấu', act.keysDone, 'main', 'play'), homeBtn()),
+        acts(btn(next, act.keysDone, 'main', 'play'), homeBtn()),
       )
     },
     lit(on, status) {

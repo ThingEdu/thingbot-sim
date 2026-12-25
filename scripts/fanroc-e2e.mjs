@@ -245,6 +245,7 @@ async function main() {
   await tournamentTests()
   await shellTests()
   await lanTests()
+  await noiBoTests()
   await btcTests()
 
   await test('E1 trang tải, không lỗi console, tiêu đề và chữ bảng điểm tiếng Việt', async (page) => {
@@ -931,11 +932,11 @@ async function gameTests() {
     return `${t0.join(' · ')} → em chọn Xe Phân Loại: ${t1.join(' · ')} · nhiệm vụ 12: ${t2.join(' · ')}`
   })
 
-  await test('N3 màn chính: 6 ô (thêm Giải đấu ảo · Thi online), Giải đấu chọn sẵn, phím mũi tên đổi ô, Enter ⇒ Giải đấu (màn ghi danh)', async (page) => {
+  await test('N3 màn chính: 8 ô (Giải đấu ảo · Thi online, Thi nhiệm vụ, Giải nội bộ), Giải đấu chọn sẵn, phím mũi tên đổi ô, Enter ⇒ Giải đấu (màn ghi danh)', async (page) => {
     await open(page)
     await page.waitForTimeout(800) // camera quay chậm vào chỗ
     const tiles = await page.locator('.hm[data-screen="home"] .hm-tile').evaluateAll((es) => es.map((e) => e.dataset.tile))
-    expect(JSON.stringify(tiles) === '["tournament","match","missions","workshop","lan","online"]', `ô: ${tiles.join(', ')}`)
+    expect(JSON.stringify(tiles) === '["tournament","match","missions","workshop","lan","online","thi","noibo"]', `ô: ${tiles.join(', ')}`)
     const sel = () => page.locator('.hm-tile[aria-current="true"]').getAttribute('data-tile')
     expect((await sel()) === 'tournament', `ô chọn sẵn: ${await sel()}`)
     const line = await page.locator('.hm-sub').innerText()
@@ -957,6 +958,16 @@ async function gameTests() {
       moves.push(await sel())
     }
     expect(JSON.stringify(moves) === '["match","missions","lan","workshop","match","tournament"]', `mũi tên: ${moves.join(' → ')}`)
+    // Hàng cuối: Giải đấu ảo · Thi online → Thi nhiệm vụ → Giải nội bộ, rồi quay lại Thi nhiệm vụ.
+    await page.locator('.hm-tile[data-tile="online"]').focus()
+    const row3 = []
+    for (const k of ['ArrowRight', 'ArrowRight', 'ArrowLeft']) {
+      await page.keyboard.press(k)
+      row3.push(await sel())
+    }
+    expect(JSON.stringify(row3) === '["thi","noibo","thi"]', `hàng cuối: ${row3.join(' → ')}`)
+    await page.locator('.hm-tile[data-tile="match"]').focus()
+    await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('ArrowRight')
     await page.keyboard.press('Enter') // ô Trận lẻ · Đấu tập ⇒ Trước trận
     await page.locator('.hm[data-screen="pick"]').waitFor()
@@ -2306,6 +2317,194 @@ async function lanTests() {
     } finally {
       hub.stop()
     }
+  })
+}
+
+// ---------- Giải nội bộ (spec 2026-12-25-tifa-giai-noi-bo-design.md) ----------
+// Tạo giải qua giao diện, thi từng trận (trận tại chỗ tua bằng phiên đang chạy như các phép thử giải đấu; trận LAN tua đồng
+// hồ ở máy Host như L2), Lưu kết quả, bảng xếp hạng, Kết thúc giải; «Lưu thành tích» với máy chủ giả (Playwright route).
+const nbScr = (page) => page.locator('.hm[data-screen="noiBo"]:not([hidden])')
+/** Từ màn chính: ô Giải nội bộ ⇒ Tạo giải mới ⇒ điền khung ⇒ Tạo giải; trả id giải. */
+async function nbTao(page, o) {
+  await page.locator('.hm-tile[data-tile="noibo"]').click()
+  await nbScr(page).locator('button[data-key="tao-moi"]').click()
+  const f = nbScr(page)
+  await f.locator('input[aria-label="Tên giải"]').fill(o.ten)
+  await f.locator('select[aria-label="Cách chơi"]').selectOption(o.cach)
+  await f.locator('select[aria-label="Kiểu"]').selectOption(o.kieu)
+  await f.locator('input[type="checkbox"]').setChecked(o.ai)
+  await f.locator('input[aria-label="Số trận mỗi bạn"]').fill(String(o.tran))
+  await f.locator('textarea[aria-label="Người chơi"]').fill(o.nguoi.join('\n'))
+  const pre = await f.locator('.nb-pre').innerText()
+  await f.locator('button[data-key="tao-giai"]').click()
+  await page.waitForFunction((ten) => window.__fanroc.noiBo.giai?.ten === ten && document.querySelector('.hm[data-screen="noiBo"]:not([hidden]) h1')?.textContent === ten, o.ten)
+  return { id: await page.evaluate(() => window.__fanroc.noiBo.giai.id), pre }
+}
+/** Ở màn giải: Thi trận kế (nổi bật) ⇒ điểm danh (đủ cả) ⇒ Vào trận; trả id trận. */
+async function nbVaoTranKe(page) {
+  const id = await page.evaluate(() => {
+    const g = window.__fanroc.noiBo.giai
+    return g.lich.find((t) => !g.ketQua[t.id]).id
+  })
+  await nbScr(page).locator(`button[data-key="thi-${id}"]`).click()
+  await nbScr(page).locator('button[data-key="vao-tran"]').click()
+  return id
+}
+/** Trận tại chỗ: (Thử phím nếu hiện) ⇒ tua tới hết ⇒ khung Kết quả ⇒ Lưu kết quả ⇒ về màn giải. Trả có Thử phím không + người lái 4 ghế. */
+async function nbThiTaiCho(page) {
+  const tranId = await nbVaoTranKe(page)
+  await page.waitForFunction(() => window.__fanroc.screen === 'nbmatch' || window.__fanroc.tour.view === 'keytest', null, { timeout: 15000 })
+  const thuPhim = await page.evaluate(() => window.__fanroc.tour.view === 'keytest')
+  if (thuPhim) await page.locator('.hm[data-screen="tournament"]:not([hidden]) button', { hasText: 'Vào trận' }).click()
+  await page.waitForFunction(() => window.__fanroc.screen === 'nbmatch' && window.__fanroc.session.driver(0).kind === 'program' && window.__fanroc.session.mode === 'match', null, { timeout: 30000 })
+  const kinds = await page.evaluate(() => [0, 1, 2, 3].map((i) => { const d = window.__fanroc.session.driver(i); return d.kind === 'agent' ? `agent:${d.skill}` : d.kind }))
+  await skipRelease(page)
+  await fastForward(page)
+  await nbScr(page).locator('button[data-key="luu-ket-qua"]').waitFor({ timeout: 15000 })
+  const kq = await nbScr(page).innerText()
+  await nbScr(page).locator('button[data-key="luu-ket-qua"]').click()
+  await page.waitForFunction((t) => window.__fanroc.screen === 'noiBo' && !!window.__fanroc.noiBo.giai?.ketQua[t] && !!document.querySelector('.hm[data-screen="noiBo"]:not([hidden]) button[data-key="ket-thuc"], .hm[data-screen="noiBo"]:not([hidden]) [data-role="podium"]'), tranId, { timeout: 15000 })
+  return { thuPhim, kinds, kq }
+}
+/** Số dòng của bảng xếp hạng (bảng cuối của màn giải, bỏ dòng tiêu đề). */
+const nbDongBang = (page) => page.evaluate(() => {
+  const ts = document.querySelectorAll('.hm[data-screen="noiBo"]:not([hidden]) .nb-tbl')
+  return ts[ts.length - 1].querySelectorAll('tr').length - 1
+})
+
+async function noiBoTests() {
+  await test('NB1 Giải nội bộ Một máy: 4 bạn 1v1, robot máy Vừa, 1 trận/bạn ⇒ Thử phím trước trận đầu, 2 trận tua tới hết, Lưu kết quả, bảng 4 dòng; Kết thúc giải ⇒ bục', async (page) => {
+    await open(page)
+    const { pre } = await nbTao(page, { ten: 'Giải lớp 7A', cach: 'mot-may', kieu: '1v1', ai: true, tran: 1, nguoi: ['An', 'Bình', 'Chi', 'Dũng'] })
+    expect(/4 bạn · 1v1 · 1 trận mỗi bạn ⇒ 2 trận, khoảng 12 phút/.test(pre), `dòng xem trước: ${pre}`)
+    const g0 = await page.evaluate(() => window.__fanroc.noiBo.giai)
+    expect(g0.lich.length === 2 && g0.lich.every((t) => 'ai' in t.ghe[2] && 'ai' in t.ghe[3]), `lịch: ${JSON.stringify(g0.lich.map((t) => t.ghe))}`)
+    const a = await nbThiTaiCho(page)
+    expect(a.thuPhim, 'trận đầu có hai bạn trên máy mà không có Thử phím')
+    expect(JSON.stringify(a.kinds) === '["program","program","agent:medium","agent:medium"]', `người lái trận 1: ${a.kinds.join(', ')}`)
+    expect(/Kết quả · trận/.test(a.kq) && /Lưu kết quả/.test(a.kq) && /Đá lại/.test(a.kq), `khung kết quả: ${a.kq.slice(0, 120)}`)
+    const b = await nbThiTaiCho(page)
+    expect(!b.thuPhim, 'trận thứ hai lại hỏi Thử phím')
+    const g1 = await page.evaluate(() => window.__fanroc.noiBo.giai)
+    const saved = await page.evaluate((id) => window.__fanroc.noiBo.ds().find((m) => m.id === id)?.giai, g1.id)
+    expect(Object.keys(g1.ketQua).length === 2 && saved && Object.keys(saved.ketQua).length === 2, `kết quả ${Object.keys(g1.ketQua).length}, trên máy ${saved ? Object.keys(saved.ketQua).length : 'không có'}`)
+    const rows = await nbDongBang(page)
+    expect(rows === 4, `bảng xếp hạng ${rows} dòng`)
+    await nbScr(page).locator('button[data-key="ket-thuc"]').click()
+    await nbScr(page).locator('button[data-key="ket-thuc"]').click()
+    await nbScr(page).locator('[data-role="podium"]').waitFor({ timeout: 5000 })
+    const txt = await nbScr(page).innerText()
+    expect(/Bảng xếp hạng chính thức/.test(txt), 'bảng chưa thành «chính thức»')
+    return `xem trước «${pre}» · Thử phím trước trận 1 · người lái ${a.kinds.join('/')} · bảng ${rows} dòng · bục`
+  })
+
+  await test('NB2 Giải nội bộ LAN: 5 bạn 2v2, robot máy tắt (có đá bù), hai máy qua hub; máy trạm 1 bạn ⇒ chặn Sẵn sàng; đặt 2 bạn ⇒ thi hết, tên phòng «<giải> · Trận n»', async (host, errors) => {
+    const hub = await startHub()
+    let other
+    try {
+      await host.goto(`${URL_}?lanhub=ws://127.0.0.1:${hub.port}`)
+      await host.waitForFunction(() => window.__fanroc?.editors && window.__fanroc.screen === 'home', null, { timeout: 60000 })
+      const ten = 'Giải CLB Robot'
+      await nbTao(host, { ten, cach: 'lan', kieu: '2v2', ai: false, tran: 1, nguoi: ['An', 'Bình', 'Chi', 'Dũng', 'Én'] })
+      const g0 = await host.evaluate(() => window.__fanroc.noiBo.giai)
+      const bu = g0.lich.filter((t) => t.daBu.length)
+      expect(g0.lich.length === 2 && bu.length === 1 && g0.lich.every((t) => t.ghe.every((x) => 'nguoi' in x)), `lịch: ${JSON.stringify(g0.lich)}`)
+      other = await otherMachine(hub.port, errors)
+      const guest = other.page
+      const tenPhong = []
+      let rot = null
+      for (let n = 1; n <= 2; n++) {
+        await nbVaoTranKe(host)
+        await host.waitForFunction(() => window.__fanroc.lan.role === 'host' && window.__fanroc.lan.stage === 'waiting', null, { timeout: 15000 })
+        tenPhong.push(await host.evaluate(() => window.__fanroc.lan.name))
+        expect(tenPhong[n - 1] === `${ten} · Trận ${n}`, `tên phòng trận ${n}: ${tenPhong[n - 1]}`)
+        await guest.locator('button[data-key="join"]').click()
+        for (const p of [host, guest]) await p.waitForFunction(() => window.__fanroc.lan.stage === 'lobby', null, { timeout: 10000 })
+        if (n === 1) {
+          // Máy trạm mới một bạn mà trận cần 2 bạn Xanh: Host báo, không Sẵn sàng được.
+          await host.waitForFunction(() => /máy trạm cần 2 bạn/.test(document.querySelector('.hm[data-screen="lan"] .ln-note')?.textContent ?? ''), null, { timeout: 5000 })
+          expect(await host.locator('button[data-key="ready"]').isDisabled(), 'Host vẫn bấm được Sẵn sàng khi máy trạm thiếu bạn')
+          await guest.locator('button[data-key="leave"]').click()
+          await guest.evaluate(() => window.__fanroc.store.saveSettings({ ...window.__fanroc.store.settings(), layout2p: true }))
+          await openLan(guest, hub.port)
+          await guest.locator('button[data-key="join"]').click()
+          for (const p of [host, guest]) await p.waitForFunction(() => window.__fanroc.lan.stage === 'lobby', null, { timeout: 10000 })
+          await host.waitForFunction(() => !document.querySelector('.hm[data-screen="lan"] button[data-key="ready"]')?.disabled, null, { timeout: 5000 })
+        }
+        for (const p of [host, guest]) await p.locator('button[data-key="ready"]').click()
+        for (const p of [host, guest]) await p.waitForFunction(() => window.__fanroc.screen === 'lanmatch' && window.__fanroc.lan.stage === 'playing', null, { timeout: 30000 })
+        if (n === 2) {
+          // Máy trạm rớt mạng quá 10 s giữa trận: trận chạy tới hết, khung Kết quả ghi lúc rớt (giờ trận).
+          await host.evaluate(() => window.__fanroc.lan.setTime(65))
+          await guest.evaluate(() => window.__fanroc.lan.mute())
+          await host.waitForFunction(() => /quá 10 giây/.test(window.__fanroc.lan.note ?? ''), null, { timeout: 25000 })
+        }
+        await host.evaluate(() => window.__fanroc.lan.setTime(176))
+        await nbScr(host).locator('button[data-key="luu-ket-qua"]').waitFor({ timeout: 20000 })
+        const kqText = await nbScr(host).innerText()
+        if (n === 2) {
+          rot = /máy trạm rớt mạng lúc (\d+:\d\d)/.exec(kqText)?.[0] ?? null
+          expect(rot && /lúc 1:0\d/.test(rot), `khung kết quả không ghi rớt mạng: ${kqText.slice(0, 200)}`)
+        }
+        await nbScr(host).locator('button[data-key="luu-ket-qua"]').click()
+        await host.waitForFunction(() => window.__fanroc.screen === 'noiBo' && window.__fanroc.lan.role === null, null, { timeout: 15000 })
+        await guest.waitForFunction(() => window.__fanroc.screen === 'lan' && window.__fanroc.lan.role === null, null, { timeout: 15000 })
+      }
+      const g1 = await host.evaluate(() => window.__fanroc.noiBo.giai)
+      const kq = g1.lich.map((t) => g1.ketQua[t.id])
+      expect(kq.every((k) => k && k.vang.length === 0), `kết quả: ${JSON.stringify(kq)}`)
+      expect(kq[1].ghiChu === rot, `ghi chú trận 2: ${kq[1].ghiChu}`)
+      const rows = await nbDongBang(host)
+      expect(rows === 5, `bảng ${rows} dòng`)
+      return `2 trận (1 trận có ${bu[0].daBu.length} bạn đá bù) · phòng ${tenPhong.join(' / ')} · máy trạm 1 bạn bị chặn · «${rot}» · bảng ${rows} dòng`
+    } finally {
+      await other?.context.close()
+      hub.stop()
+    }
+  })
+
+  await test('NB3 Giải nội bộ «Lưu thành tích»: máy chủ giả mất mạng ⇒ báo lỗi, giải còn nguyên sau tải lại; máy chủ trả lời ⇒ «Đã lưu lúc …», Xem trên web', async (page, errors) => {
+    await page.addInitScript(() => localStorage.setItem('fanroc.giai.token', 'e2e-token'))
+    const API = 'https://tifa.thing.io.vn/api/noi-bo/**'
+    await page.route(API, (r) => r.abort('internetdisconnected'))
+    await open(page)
+    const { id } = await nbTao(page, { ten: 'Giải thử lưu', cach: 'mot-may', kieu: '1v1', ai: true, tran: 1, nguoi: ['An', 'Bình'] })
+    // Một kết quả nhanh: điểm danh bỏ chọn cả hai ⇒ ghi vắng cả trận.
+    const tranId = await page.evaluate(() => window.__fanroc.noiBo.giai.lich[0].id)
+    await nbScr(page).locator(`button[data-key="thi-${tranId}"]`).click()
+    for (const cb of await nbScr(page).locator('.nb-dd input[type="checkbox"]').all()) await cb.setChecked(false)
+    await nbScr(page).locator('button[data-key="vao-tran"]', { hasText: 'Ghi vắng cả trận' }).click()
+    await page.waitForFunction((t) => !!window.__fanroc.noiBo.giai.ketQua[t], tranId)
+    const before = await page.evaluate(() => JSON.stringify(window.__fanroc.noiBo.giai))
+    await nbScr(page).locator('button[data-key="luu-thanh-tich"]').click()
+    await nbScr(page).locator('.nb-err', { hasText: 'Không kết nối được máy chủ' }).waitFor({ timeout: 10000 })
+    const after = await page.evaluate(() => JSON.stringify(window.__fanroc.noiBo.giai))
+    expect(before === after, 'giải đổi sau khi lưu thành tích lỗi')
+    await open(page) // tải lại trang
+    await page.locator('.hm-tile[data-tile="noibo"]').click()
+    await nbScr(page).locator(`button[data-key="giai-${id}"]`).click()
+    const reloaded = await page.evaluate(() => JSON.stringify(window.__fanroc.noiBo.giai))
+    const state = await nbScr(page).locator('.nb-luu').innerText()
+    expect(reloaded === before && state === 'Chưa lưu', `sau tải lại: ${state} · ${reloaded === before ? 'giải nguyên' : 'giải khác'}`)
+    // Máy chủ trả lời được.
+    await page.unroute(API)
+    const origin = new URL(URL_).origin
+    const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'PUT, GET, OPTIONS' }
+    let sent = null
+    await page.route(API, (r) => {
+      if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors })
+      sent = { body: r.request().postDataJSON(), auth: r.request().headers().authorization, url: r.request().url(), method: r.request().method() }
+      return r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify({ phienBan: 1, luc: Date.now() }) })
+    })
+    await nbScr(page).locator('button[data-key="luu-thanh-tich"]').click()
+    await nbScr(page).locator('.nb-luu', { hasText: 'Đã lưu lúc' }).waitFor({ timeout: 10000 })
+    expect(sent && sent.method === 'PUT' && sent.url.endsWith(`/api/noi-bo/${id}`) && sent.auth === 'Bearer e2e-token' && sent.body.id === id && typeof sent.body.ungDung === 'string' && sent.body.xepHang.length === 2 && !('daLuu' in sent.body), `yêu cầu gửi: ${JSON.stringify(sent).slice(0, 200)}`)
+    expect(await nbScr(page).locator('button[data-key="xem-web"]').isVisible(), 'không có nút Xem trên web')
+    const daLuu = await page.evaluate((id) => window.__fanroc.noiBo.ds().find((m) => m.id === id)?.giai?.daLuu, id)
+    expect(daLuu && daLuu.phienBan === 1, `daLuu trên máy: ${JSON.stringify(daLuu)}`)
+    // Lỗi mạng giả của lần gửi đầu (trình duyệt ghi vào console) là chủ ý.
+    for (let i = errors.length - 1; i >= 0; i--) if (/ERR_INTERNET_DISCONNECTED/.test(errors[i])) errors.splice(i, 1)
+    return `lỗi mạng ⇒ báo, giải nguyên sau tải lại · trả lời ⇒ Đã lưu, PUT ${sent.url.replace(/^https?:\/\/[^/]+/, '')} (ungDung ${sent.body.ungDung})`
   })
 }
 

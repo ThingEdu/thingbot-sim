@@ -79,6 +79,11 @@ import { LuotLai } from './thi/lai-tay.ts'
 import { diemLan, dungLaiTay, dungNhiemVu } from './thi/dung.ts'
 import type { DeDaDung, LuotCongKhai, LuotLaiGui, TrangThaiDoi, VaoThi } from './thi/types.ts'
 import type { ChoThi } from './thi/hang-cho.ts'
+import { createNoiBoScreen, chayTrenHost, kiemSoBan, nhanGhe, type NoiBoState } from './ui/noi-bo.ts'
+import { ghiKetQua, ghiVangCa, ketThucGiai, type GiaiNoiBo, type KetQuaTran } from './giai/noi-bo-giai.ts'
+import { nguoiCua, type TranNoiBo } from './giai/noi-bo.ts'
+import { taoKhoNoiBo } from './giai/noi-bo-luu.ts'
+import { EXTERNAL_URLS, linkAction, tauriInvoke } from './ui/external.ts'
 
 const shell = createShell(document.querySelector<HTMLElement>('#app')!, { thingblockUrl: THINGBLOCK_URL })
 const stage = shell.stage
@@ -188,7 +193,7 @@ async function start(): Promise<void> {
   }
   /** Đang ở màn của giải (Pit / ghi danh, trận giải, Xem nhanh, Xưởng mở từ Pit): ⚙ không đổi số bạn. */
   const tourLocksLayout = () =>
-    screen === 'tournament' || screen === 'tmatch' || screen === 'treplay' || (screen === 'workshop' && wsReturn === 'tournament')
+    screen === 'tournament' || screen === 'tmatch' || screen === 'treplay' || (screen === 'workshop' && wsReturn === 'tournament') || nbGiuSoBan(screen)
   /** Nhãn chương trình của bạn p trong giải: bản lưu ở Xưởng cho robot của giải, không thì Mặc định (Review Focus 5). */
   const tourLabel = (p: Player) => {
     const e = tourEntrant(p)
@@ -226,6 +231,7 @@ async function start(): Promise<void> {
     if (screen === 'workshop') return p === wsPlayer ? seatOf(p, settings.alliance) : -1
     if (screen === 'mission') return p === 0 ? 0 : -1
     if (screen === 'tmatch') return tourSeat(p)
+    if (screen === 'nbmatch') return nbGheCua(p)
     if (screen === 'lanmatch') return lan ? localSeat(lan.role, p, players()) : -1
     return isMatch() ? playerSeat(modes, p) : -1
   }
@@ -280,6 +286,18 @@ async function start(): Promise<void> {
       })
       return named(GameSession.create({ mode: 'match', seed: matchSeed(t, tourIndex), seats: list }), list.map((x) => x.team))
     }
+    const nb = screen === 'nbmatch' ? nbHienTai() : null
+    if (nb) {
+      // Trận Giải nội bộ chạy ngay trên máy này (Một máy, hoặc LAN mà máy trạm không còn ai): ghế theo lịch; robot máy
+      // theo mức của giải (không theo ⚙); ghế trống / bạn vắng đứng yên. Sân theo seed của giải + chỉ số trận.
+      const ghe = nbGheChay(nb.t, nb.coMat, 'mot-may')
+      list = ghe.map((x, i) => ({
+        cfg: x.kind === 'nguoi' ? cfgOf(x.p) : lineupConfig(i),
+        team: nbTenGhe(nb.g, nb.t, nb.coMat, i),
+        driver: x.kind === 'nguoi' ? { kind: 'program', link: editors.link(x.p) } : x.kind === 'ai' ? { kind: 'agent', skill: nb.g.ai.muc } : { kind: 'program', link: idle[i] },
+      }))
+      return named(GameSession.create({ mode: 'match', seed: nbSeed(nb.g, nb.t), seats: list }), list.map((x) => x.team))
+    }
     if (screen === 'lanmatch' && lan?.host && lan.guest) {
       // Trận hai máy: máy chủ lái ghế mình bằng chương trình, ghế máy khách bằng cổng gửi lên ('remote'), ghế trống là
       // robot máy. Máy khách dựng phiên gương cùng seed / robot (không advance); ghế máy chủ đứng yên ở phía khách.
@@ -288,9 +306,15 @@ async function start(): Promise<void> {
       const s = lanSeats(L.host!, L.guest!)
       // Trận giải đấu ảo ở máy Host: cả bốn ghế mang tên đội theo lịch bảng (máy trạm vẫn hiện tên của máy nó).
       if (host && giaiTran) s.teams = [...giaiTran.ten]
+      // Trận Giải nội bộ ở máy Host: tên theo lịch; ghế robot máy (mức của giải) / ghế trống / bạn vắng đè lên ghế LAN.
+      const nbL = host && nbTran?.tren === 'lan' ? nbHienTai() : null
+      const nbG = nbL ? nbGheChay(nbL.t, nbL.coMat, 'lan') : null
+      if (nbL) s.teams = [0, 1, 2, 3].map((i) => nbTenGhe(nbL.g, nbL.t, nbL.coMat, i, 'lan'))
       list = s.who.map((w, i) => {
         let driver: Driver
-        if ('agent' in w) driver = { kind: 'agent', skill: w.agent }
+        const x = nbG?.[i]
+        if (nbL && x && x.kind !== 'nguoi') driver = x.kind === 'ai' ? { kind: 'agent', skill: nbL.g.ai.muc } : { kind: 'program', link: idle[i] }
+        else if ('agent' in w) driver = { kind: 'agent', skill: w.agent }
         else if (w.side === L.role) driver = { kind: 'program', link: editors.link(w.player) }
         else if (host) {
           const k = w.player
@@ -341,7 +365,9 @@ async function start(): Promise<void> {
         const p = PLAYERS.find((x) => tourSeat(x) === i)
         return p === undefined ? programLabel(game.driver(i)) : tourLabel(p)
       }
+      if (screen === 'nbmatch') return nbGheCua(0) === i ? label(0) : nbGheCua(1) === i ? label(1) : programLabel(game.driver(i))
       if (screen === 'lanmatch' && lan?.host && lan.guest) {
+        if (nbTran?.tren === 'lan' && lan.role === 'host' && game.driver(i).kind !== 'remote' && seatOfPlayer(0) !== i && seatOfPlayer(1) !== i) return programLabel(game.driver(i))
         const w = lanSeats(lan.host, lan.guest).who[i]
         if ('agent' in w) return programLabel({ kind: 'agent', skill: w.agent })
         return w.side === lan.role ? label(w.player) : 'Máy bạn'
@@ -364,7 +390,7 @@ async function start(): Promise<void> {
         // Xưởng: chỉ thẻ của bạn đang sửa (Chạy / Lưu cùng tác động lên một chương trình).
         if (screen === 'mission') return p === 0 && mission ? `${names[0]} · Nhiệm vụ ${mission.n}` : null
         if (screen === 'tmatch') return tourSeat(p) >= 0 ? `${names[p]} · ${robotName(cfgOf(p))}` : null
-        if (screen === 'lanmatch') return seatOfPlayer(p) >= 0 ? `${names[p]} · ${robotName(cfgOf(p))}` : null
+        if (screen === 'lanmatch' || screen === 'nbmatch') return seatOfPlayer(p) >= 0 ? `${names[p]} · ${robotName(cfgOf(p))}` : null
         const used = screen === 'workshop' ? p === wsPlayer : p === 0 || players() === 2 || modes.some((m) => modeOwner(m) === p)
         return used ? `${names[p]} · ${robotName(cfgOf(p))}` : null
       }),
@@ -471,6 +497,16 @@ async function start(): Promise<void> {
         busy: () => machineBusy,
       },
       setTournamentSeed: (n: number | null) => void (tourSeed = n),
+      /** Giải nội bộ (e2e): giải đang mở, trận đang thi. */
+      noiBo: {
+        get giai() {
+          return nbGiai
+        },
+        get tran() {
+          return nbTran
+        },
+        ds: () => khoNB.ds(),
+      },
       /** Thi nhiệm vụ (phép thử e2e Task 12): view, lượt lái đang chạy, hàng chờ. */
       thi: () => ({ view: thiView(), lai: thiLai ? { k: thiLai.k, t: thiLai.t, xong: thiLai.luot.xong, diem: thiLai.luot.diem } : null, cho: thiHang.ds() }),
       get screen() {
@@ -512,6 +548,10 @@ async function start(): Promise<void> {
         },
         get seed() {
           return lan?.room.seed ?? null
+        },
+        /** Tên phòng máy này phát qua đèn hiệu lần Tạo phòng gần nhất (bản trình duyệt không có đèn hiệu để máy kia dò). */
+        get name() {
+          return lanTenPhong
         },
         setTime: (t: number) => {
           if (lan?.role === 'host' && screen === 'lanmatch') game.match.t = t
@@ -577,6 +617,11 @@ async function start(): Promise<void> {
           if (screen === 'tmatch' && tour) {
             for (const p of PLAYERS) if (tourSeat(p) >= 0) editors.run(p)
             game.match.log(`Giải đấu · trận ${tourIndex + 1}/${tour.schedule.length}: robot của em chạy chương trình khi hết 10 giây xả bóng`)
+          }
+          if (screen === 'nbmatch') {
+            for (const p of PLAYERS) if (seatOfPlayer(p) >= 0) editors.run(p)
+            const nb = nbHienTai()
+            if (nb) game.match.log(`${nb.g.ten} · trận ${nb.t.id}: robot của em chạy chương trình khi hết 10 giây xả bóng`)
           }
           if (screen === 'treplay') game.match.log(`Xem nhanh trận ${tourIndex + 1} (×40) — kết quả đã ghi không đổi`)
           if (screen === 'lanmatch' && lan) {
@@ -683,7 +728,11 @@ async function start(): Promise<void> {
         pickMsg = null
         pick.show()
       } else if (t === 'online') void go('giaiHost')
-      else void go(t)
+      else if (t === 'noibo') {
+        nbGiai = null // từ màn chính: mở danh sách giải
+        nbLoi = null
+        void go('noiBo')
+      } else void go(t)
     },
     settings: () => popover.toggle(settingsCtx()),
   })
@@ -757,7 +806,7 @@ async function start(): Promise<void> {
     },
     setPerTeam: (n) => ((reg.perTeam = n), showTour()),
     register: () => (reg.players === 2 ? showTour('keytest') : drawTour()),
-    keysDone: () => drawTour(),
+    keysDone: () => (nbThuPhim ? nbSauThuPhim() : drawTour()),
     pit: () => showTour('pit'),
     schedule: () => showTour('schedule'),
     workshop: (p) => void tourWorkshop(p),
@@ -1140,6 +1189,11 @@ async function start(): Promise<void> {
     giaiHostScreen.hide()
     giaiHostScreen.dongXacNhan()
     thiScreen.hide()
+    nbScreen.hide()
+    nbThuPhim = false
+    // Trận Giải nội bộ chỉ sống qua phòng LAN / trận của nó; rời đi chỗ khác (Về màn chính, Thoát) ⇒ trận chưa thi.
+    if (next !== 'lan' && next !== 'lanmatch' && next !== 'nbmatch') nbTran = null
+    if (next !== 'giaiHost' && next !== 'noiBo') nbChoDangNhap = null
     if (next !== 'lan' && next !== 'lanmatch' && lan) closeLan(null)
     if (next !== 'lan' && next !== 'lanmatch' && next !== 'giaiHost') giaiTran = null
     if (next !== 'lan' && next !== 'lanmatch' && netOnline) {
@@ -1154,7 +1208,7 @@ async function start(): Promise<void> {
     const prevScreen = screen
     screen = next
     // Rời màn giải (R132): bàn phím về đúng số bạn em chọn ở ⚙ (giải chỉ áp số bạn của nó khi đang ở màn giải).
-    const tourScreen = next === 'tournament' || next === 'tmatch' || next === 'treplay' || (next === 'workshop' && arg?.returnTo === 'tournament')
+    const tourScreen = next === 'tournament' || next === 'tmatch' || next === 'treplay' || (next === 'workshop' && arg?.returnTo === 'tournament') || nbGiuSoBan(next)
     if (!tourScreen && tourLayout !== null) {
       const before = players()
       tourLayout = null
@@ -1169,7 +1223,7 @@ async function start(): Promise<void> {
     board.clearFx()
     feed.clear()
     feedView.visible(c.scoreboard)
-    cards.visible(isMatch() || next === 'workshop' || next === 'tmatch' || next === 'lanmatch')
+    cards.visible(isMatch() || next === 'workshop' || next === 'tmatch' || next === 'lanmatch' || next === 'nbmatch')
     lanBadge.hidden = next !== 'lanmatch'
     // Xem nhanh chạy ×40 (không có chương trình nào nên R24 không khoá); rời Xem nhanh về ×1.
     if (next === 'treplay') requested = 40
@@ -1183,7 +1237,7 @@ async function start(): Promise<void> {
       for (const p of PLAYERS) if (playerSeat(modes, p) >= 0) editors.load(p, programFor(p))
     } else clearFollowers()
     if (next === 'tmatch') for (const p of PLAYERS) if (tourSeat(p) >= 0) editors.load(p, tourProgram(p))
-    if (next === 'lanmatch') for (const p of PLAYERS) if (seatOfPlayer(p) >= 0) editors.load(p, programFor(p))
+    if (next === 'lanmatch' || next === 'nbmatch') for (const p of PLAYERS) if (seatOfPlayer(p) >= 0) editors.load(p, programFor(p))
     // Nhiệm vụ: hộp công cụ của nhiệm vụ; màn khác: hộp công cụ đầy đủ.
     editors.setToolbox(0, next === 'mission' && mission ? mission.toolbox : TOOLBOX)
     if (next === 'mission' && mission) {
@@ -1212,6 +1266,7 @@ async function start(): Promise<void> {
     if (next === 'workshop' || isMatch()) editors.show(next === 'workshop' ? wsPlayer : 0)
     if (next === 'tmatch') editors.show(Math.max(0, PLAYERS.findIndex((p) => tourSeat(p) >= 0)))
     if (next === 'lanmatch') editors.show(0)
+    if (next === 'nbmatch') editors.show(Math.max(0, PLAYERS.findIndex((p) => seatOfPlayer(p) >= 0)))
     cam = defaultCamera(next, players())
   }
   /** Sau khi phiên mới đã dựng: hiện màn phủ (màn chính / màn chờ). */
@@ -1227,6 +1282,7 @@ async function start(): Promise<void> {
     else if (next === 'btc') void btcScreen.show()
     else if (next === 'giaiHost') void moGiai()
     else if (next === 'thi') void moThi()
+    else if (next === 'noiBo') nbHien()
   }
   let going = Promise.resolve()
   /** Đổi màn; 'mission' cần `arg.id` (thiếu ⇒ nhiệm vụ vừa làm). Nhiệm vụ trận (12) mở màn Trận lẻ, robot máy mức Dễ. */
@@ -1422,12 +1478,15 @@ async function start(): Promise<void> {
     const second = role === 'host' ? 2 : 3
     // Trận giải đấu ảo ở máy Host: hai ghế Đỏ mang tên hai đội Đỏ của trận theo lịch bảng.
     const g = role === 'host' ? giaiTran : null
+    // Trận Giải nội bộ qua LAN ở máy Host: hai ghế Đỏ mang tên theo lịch (ghế thật, sau khi dồn bạn có mặt lên ô đầu).
+    const nb = role === 'host' && nbTran?.tren === 'lan' ? nbHienTai() : null
+    const nbTen = nb ? ([nbTenGhe(nb.g, nb.t, nb.coMat, 0, 'lan'), nbTenGhe(nb.g, nb.t, nb.coMat, 2, 'lan')] as const) : null
     return teamInfo({
-      names: g ? [g.ten[0], g.ten[2]] : names,
+      names: g ? [g.ten[0], g.ten[2]] : nbTen ?? names,
       players: players(),
       robots: [cfgOf(0), players() === 2 ? cfgOf(1) : lineupConfig(second)],
       skill: settings.skill,
-      machine: g ? g.ten[2] : TEAMS[second],
+      machine: g ? g.ten[2] : nbTen ? nbTen[1] : TEAMS[second],
       app: tauriConf.version,
     })
   }
@@ -1435,6 +1494,7 @@ async function start(): Promise<void> {
     if (!lan) return { kind: 'choose', desktop: lanNet().desktop, rooms: lanChoose.rooms, addr: lanChoose.addr, note: lanChoose.note, busy: lanChoose.busy, online: lanNet().online }
     const r = lan.room
     const host = r instanceof HostRoom
+    const chan = host ? nbChanSoBan(r) : null
     return {
       kind: 'lobby',
       role: lan.role,
@@ -1443,9 +1503,10 @@ async function start(): Promise<void> {
       guest: host ? r.guest : r.info,
       ready: r.ready,
       addrs: lan.addrs,
-      note: r.note,
+      note: chan ?? r.note,
       rtt: host ? (r.guestOnline ? r.rtt : null) : r.stage === 'waiting' ? null : r.rtt,
       online: lan.net.online,
+      ...(chan ? { khoa: true } : {}),
     }
   }
   const showLan = () => {
@@ -1466,21 +1527,27 @@ async function start(): Promise<void> {
     lanChoose.note = e instanceof Error ? e.message : String(e)
     showLan()
   }
-  const lanCreate = async () => {
+  /** Tên phòng phát qua đèn hiệu: tên bạn 1; trận Giải nội bộ ⇒ «<tên giải> · Trận n» (spec 2026-12-25 §6.2). */
+  let lanTenPhong: string | null = null
+  const lanCreate = async (ten?: string) => {
     if (lan || lanChoose.busy) return
     lanChoose.busy = true
     lanChoose.note = null
     showLan()
     const net = lanNet()
     try {
-      const { open, addrs } = await net.host(names[0])
+      lanTenPhong = ten ?? nbTenPhong() ?? names[0]
+      const { open, addrs } = await net.host(lanTenPhong)
       const room = new HostRoom(await open(), lanInfo('host'))
       const L: Lan = { role: 'host', room, net, open, addrs, host: room.info, guest: null, frame: 0, evSent: 0, snap: null }
       room.onStart = (_seed, guest) => {
         L.guest = guest
         void go('lanmatch')
       }
-      room.onChange = showLan
+      room.onChange = () => {
+        nbGoSanSang(room) // Giải nội bộ: số bạn lệch ⇒ Host thôi Sẵn sàng (trận không bắt đầu được)
+        showLan()
+      }
       lan = L
       lanChoose.busy = false
       showLan()
@@ -1528,12 +1595,22 @@ async function start(): Promise<void> {
     create: () => void lanCreate(),
     join: (addr) => void lanJoin(addr),
     setAddr: (a) => void (lanChoose.addr = a),
-    ready: (on) => lan?.room.setReady(on),
+    ready: (on) => {
+      if (on && lan?.room instanceof HostRoom && nbChanSoBan(lan.room)) return showLan()
+      lan?.room.setReady(on)
+    },
     leave: () => {
       closeLan(null)
+      // Phòng của một trận Giải nội bộ: rời phòng = bỏ trận, về màn giải.
+      if (nbTran) return void go('noiBo')
       showLan()
     },
     home: () => void go('home'),
+    noiBo: () => {
+      nbGiai = null
+      nbLoi = null
+      void go('noiBo')
+    },
   })
   // ---------- Ban tổ chức: giải thật, trọng tài chấm bằng điện thoại (spec 2026-11-18-fanroc-btc-trong-tai-design.md) ----------
   const btcScreen = createBtcScreen(overlay, { home: () => void go('home'), tournament: () => void go('tournament'), sound })
@@ -1639,6 +1716,13 @@ async function start(): Promise<void> {
         const r = await giaiApi.dangNhap(u.trim(), p, maMay(giaiKV))
         luuToken(r.token)
         gh.ten = r.username
+        // Đăng nhập để «Lưu thành tích» Giải nội bộ: quay lại giải đó và gửi luôn.
+        const nbId = nbChoDangNhap
+        if (nbId) {
+          nbChoDangNhap = null
+          void go('noiBo').then(() => nbSauDangNhap(nbId))
+          return
+        }
         gh.buoc = 'chon'
         gh.ds = await giaiApi.danhSach()
       }),
@@ -1697,6 +1781,7 @@ async function start(): Promise<void> {
       const ten = gheDoi(t).map((id) => b.doi.find((d) => d.id === id)?.ten ?? id)
       // ten theo ghế [Đỏ0, Xanh0, Đỏ1, Xanh1]
       giaiTran = { giaiId: g.id, bangId: b.id, tran: t, ten: ten as [string, string, string, string], lanThi: (b.ketQua[t.id]?.lanThi ?? 0) + 1 }
+      nbTran = null
       void go('lan').then(() => lanCreate())
     },
     guiLai: () => void giaiViec(async () => {
@@ -1736,6 +1821,304 @@ async function start(): Promise<void> {
       },
     )
   }
+  // ---------- Giải nội bộ (spec 2026-12-25-tifa-giai-noi-bo-design.md) ----------
+  // Nhóm tự tổ chức; giải lưu trên máy này (khoNB, localStorage `tifa.noiBo.v1`). Màn ui/noi-bo.ts chỉ gọi hành động;
+  // phần này lo lưu máy, mở trận (chạy tại chỗ ở màn 'nbmatch', hoặc qua phòng LAN như giaiTran của Giải đấu ảo), ghi kết
+  // quả và «Lưu thành tích» (GiaiApi, chung token / khung đăng nhập với Giải đấu ảo). Ghế thật của trận LAN theo quy ước
+  // LAN [Đỏ0, Xanh0, Đỏ1, Xanh1] (máy một bạn lái ô đầu của liên minh) — `nbViTri` nối ghế thật với ghế của lịch.
+  const NB_LUU_HONG = 'Không lưu được giải — tắt app sẽ mất trận này'
+  const khoNB = taoKhoNoiBo(giaiKV)
+  /** Giải đang mở (bản trong bộ nhớ: vẫn dùng tiếp được khi ghi máy lỗi); null = màn danh sách. */
+  let nbGiai: GiaiNoiBo | null = null
+  /** Lời báo đỏ trên màn giải. */
+  let nbLoi: string | null = null
+  let nbTrangThai: string | undefined
+  let nbLuuBan = false
+  /** Bấm «Lưu thành tích» khi chưa đăng nhập: id giải chờ gửi sau khi đăng nhập ở màn Giải đấu ảo. */
+  let nbChoDangNhap: string | null = null
+  /** Trận của giải đang thi; `tren`: 'mot-may' / 'host' = chạy tại chỗ ('nbmatch'), 'lan' = phòng LAN (máy này là Host). */
+  let nbTran: { giaiId: string; tranId: string; coMat: number[]; tren: 'mot-may' | 'host' | 'lan'; rotMang: string | null } | null = null
+  /** Kết quả trận vừa hết giờ, chờ trọng tài Lưu kết quả / Đá lại. */
+  let nbKq: { tranId: string; kq: Omit<KetQuaTran, 'lanThi'> } | null = null
+  /** Giờ trận lúc máy trạm mất kết nối (null: đang nối). */
+  let nbRotLuc: number | null = null
+  /** Đang ở bước Thử phím (màn Thử phím của Giải đấu) trước trận đầu có hai bạn trên máy. */
+  let nbThuPhim = false
+  const nbDaThuPhim = new Set<string>()
+  type GheChay = { kind: 'nguoi'; p: Player } | { kind: 'ai' } | { kind: 'trong' }
+  const nbHienTai = (): { g: GiaiNoiBo; t: TranNoiBo; coMat: number[] } | null => {
+    const g = nbGiai
+    const x = nbTran
+    if (!g || !x || g.id !== x.giaiId) return null
+    const t = g.lich.find((y) => y.id === x.tranId)
+    return t ? { g, t, coMat: x.coMat } : null
+  }
+  const coMatO = (t: TranNoiBo, coMat: number[], k: number) => {
+    const x = t.ghe[k]
+    return 'nguoi' in x && coMat.includes(x.nguoi)
+  }
+  /** Ghế thật i ⇒ chỉ số ghế trong lịch. LAN: mỗi liên minh dồn bạn có mặt lên ô đầu (ô 0 / ô 1), như phòng LAN một bạn. */
+  const nbViTri = (t: TranNoiBo, coMat: number[], tren: 'mot-may' | 'lan'): number[] => {
+    const v = [0, 1, 2, 3]
+    if (tren === 'lan') {
+      for (const [a, b] of [[0, 2], [1, 3]]) {
+        if (!coMatO(t, coMat, a) && coMatO(t, coMat, b)) [v[a], v[b]] = [b, a]
+      }
+    }
+    return v
+  }
+  /** Ai lái ghế thật i. Tại chỗ: bạn có mặt thứ nhất / thứ hai trên máy = bạn 0 / 1. LAN: ô 0, 1 = bạn 0 của mỗi máy; ô 2, 3 = bạn 1. */
+  const nbGheChay = (t: TranNoiBo, coMat: number[], tren: 'mot-may' | 'lan'): GheChay[] => {
+    let p = 0
+    return nbViTri(t, coMat, tren).map((k, i): GheChay => {
+      const x = t.ghe[k]
+      if (coMatO(t, coMat, k)) {
+        const q = tren === 'lan' ? (i < 2 ? 0 : 1) : p++
+        if (q <= 1) return { kind: 'nguoi', p: q as Player }
+      }
+      return 'ai' in x ? { kind: 'ai' } : { kind: 'trong' }
+    })
+  }
+  /** Tên ghế thật i theo lịch (bạn vắng ghi «(vắng)»: ghế trống). */
+  const nbTenGhe = (g: GiaiNoiBo, t: TranNoiBo, coMat: number[], i: number, tren: 'mot-may' | 'lan' = 'mot-may'): string => {
+    const k = nbViTri(t, coMat, tren)[i]
+    const x = t.ghe[k]
+    return 'nguoi' in x && !coMat.includes(x.nguoi) ? `${g.nguoi[x.nguoi]} (vắng)` : nhanGhe(g, t, k)
+  }
+  const nbSeed = (g: GiaiNoiBo, t: TranNoiBo) => (g.seed * 31 + g.lich.indexOf(t) * 7919) % 2147483647
+  /** Ghế của bạn p ở trận tại chỗ ('nbmatch'); −1: bạn đó không lái. */
+  const nbGheCua = (p: Player): number => {
+    const nb = nbHienTai()
+    return nb ? nbGheChay(nb.t, nb.coMat, 'mot-may').findIndex((x) => x.kind === 'nguoi' && x.p === p) : -1
+  }
+  /** Màn giữ số bạn của trận giải (không theo ⚙ › Hai bạn chơi): trận tại chỗ, và phòng LAN / trận LAN của giải. */
+  const nbGiuSoBan = (s: Screen) => s === 'nbmatch' || ((s === 'lan' || s === 'lanmatch') && nbTran?.tren === 'lan')
+  const nbTenPhong = (): string | null => {
+    const nb = nbTran?.tren === 'lan' ? nbHienTai() : null
+    return nb ? `${nb.g.ten} · Trận ${nb.g.lich.indexOf(nb.t) + 1}` : null
+  }
+  /** Lời nhắc khi số bạn hai máy lệch với trận LAN của giải (null: khớp / không phải giải nội bộ). */
+  const nbChanSoBan = (r: HostRoom): string | null => {
+    const nb = nbTran?.tren === 'lan' ? nbHienTai() : null
+    return nb ? kiemSoBan(nb.g, nb.t, nb.coMat, r.info.players, r.guest?.players ?? null) : null
+  }
+  /** Lệch số bạn mà Host đã Sẵn sàng (máy trạm vào sau) ⇒ thôi Sẵn sàng, trận không bắt đầu được. */
+  const nbGoSanSang = (r: HostRoom) => {
+    if (r.stage === 'lobby' && r.ready[0] && nbChanSoBan(r)) r.setReady(false)
+  }
+  const phutGiay = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+  /** Mỗi khung ở trận LAN của giải: máy trạm rớt quá REJOIN_MS ⇒ ghi lúc rớt (giờ trận) để trọng tài thấy ở khung Kết quả. */
+  const nbTheoDoiRot = (r: HostRoom) => {
+    const x = nbTran
+    if (!x || x.tren !== 'lan' || (r.stage !== 'playing' && r.stage !== 'countdown')) return
+    if (r.guestOnline) return void (nbRotLuc = null)
+    if (nbRotLuc === null) nbRotLuc = Math.max(0, game.match.t)
+    if (r.guestGone && !x.rotMang) x.rotMang = `máy trạm rớt mạng lúc ${phutGiay(nbRotLuc)}`
+  }
+  const nbState = (): NoiBoState => ({
+    ds: khoNB.ds(),
+    ...(nbGiai ? { giai: nbGiai } : {}),
+    ...(nbLoi ? { loi: nbLoi } : {}),
+    ...(nbTrangThai ? { trangThaiLuu: nbTrangThai } : {}),
+  })
+  /** Vẽ màn Giải nội bộ: màn giải nếu đang mở một giải, không thì danh sách. */
+  const nbHien = () => {
+    if (screen === 'noiBo' && !nbThuPhim) nbScreen.show(nbGiai ? 'giai' : 'ds', nbState())
+  }
+  /** Ghi giải (bản mới) xuống máy; lỗi ⇒ báo đỏ, bản trong bộ nhớ vẫn dùng tiếp. */
+  const nbLuu = (g: GiaiNoiBo) => {
+    nbGiai = g
+    nbLoi = khoNB.luu(g) ? null : NB_LUU_HONG
+  }
+  const nbTimTrongKho = (id: string): GiaiNoiBo | null => {
+    const m = khoNB.ds().find((x) => x.id === id)
+    return m && 'giai' in m ? m.giai : null
+  }
+  /** Sau điểm danh: vắng cả trận ⇒ ghi 0; còn lại mở trận tại chỗ (Thử phím trước nếu cần) hoặc phòng LAN. */
+  const nbThi = (tranId: string, coMat: number[]) => {
+    const g = nbGiai
+    const t = g?.lich.find((x) => x.id === tranId)
+    if (!g || !t || g.ketThuc !== null) return
+    if (!coMat.length) {
+      nbLuu(ghiVangCa(g, tranId, Date.now()))
+      return nbHien()
+    }
+    nbLoi = null
+    const tren = g.cach === 'mot-may' ? 'mot-may' : chayTrenHost(g, t, coMat) ? 'host' : 'lan'
+    nbTran = { giaiId: g.id, tranId, coMat: [...coMat], tren, rotMang: null }
+    nbKq = null
+    nbRotLuc = null
+    giaiTran = null
+    if (tren === 'lan') {
+      // Host đặt sẵn số bạn theo trận (không cần vào ⚙); máy trạm tự đặt, phòng chờ nhắc nếu lệch.
+      setPlayersCount(coMatO(t, coMat, 0) && coMatO(t, coMat, 2) ? 2 : 1)
+      return void go('lan').then(() => lanCreate(nbTenPhong() ?? undefined))
+    }
+    const ghe = nbGheChay(t, coMat, 'mot-may')
+    const ten = ([0, 1] as const).map((p) => {
+      const i = ghe.findIndex((x) => x.kind === 'nguoi' && x.p === p)
+      return i < 0 ? names[p] : nbTenGhe(g, t, coMat, i)
+    }) as [string, string]
+    const n = ghe.filter((x) => x.kind === 'nguoi').length
+    setPlayersCount(n === 2 ? 2 : 1)
+    if (n === 2 && !nbDaThuPhim.has(g.id)) {
+      // Trận đầu có hai bạn trên máy của giải (trong lần mở app này): Thử phím như màn Giải đấu.
+      nbThuPhim = true
+      nbScreen.hide()
+      const st = seats.read().status
+      tScreen.keytest(ten, [padText(st[0], 1), padText(st[1], 2)], 'Vào trận')
+      return
+    }
+    void go('nbmatch')
+  }
+  const nbSauThuPhim = () => {
+    nbThuPhim = false
+    if (nbTran) nbDaThuPhim.add(nbTran.giaiId)
+    tScreen.hide()
+    void go('nbmatch')
+  }
+  /** Hết giờ trận của giải (tại chỗ, hoặc LAN ở máy Host): điểm theo ghế của lịch, như giaiXacNhan; hiện khung Kết quả. */
+  const nbHetTran = (m: GameSession['match']) => {
+    const nb = nbHienTai()
+    const x = nbTran
+    if (!nb || !x || game === replacing || m !== game.match) return
+    const r = m.result()
+    const v = nbViTri(nb.t, nb.coMat, x.tren === 'lan' ? 'lan' : 'mot-may')
+    const ghe = [0, 1, 2, 3].map((k) => {
+      const i = v.indexOf(k)
+      return { diem: r.teams[i].score, phat: penaltyPoints(m.pens[i], r.score.total) }
+    }) as KetQuaTran['ghe']
+    const vang = nguoiCua(nb.t).filter((p) => !nb.coMat.includes(p))
+    nbKq = { tranId: nb.t.id, kq: { ghe, diemTran: r.score.total, heSo: r.score.multPct, vang, luc: Date.now() } }
+    nbHienKq()
+  }
+  const nbHienKq = () => {
+    const nb = nbHienTai()
+    const k = nbKq
+    if (!nb || !k) return
+    nbScreen.show('ket-qua', {
+      giai: nb.g,
+      tranId: k.tranId,
+      ketQua: { kq: { ...k.kq, lanThi: (nb.g.ketQua[k.tranId]?.lanThi ?? 0) + 1 }, ...(nbTran?.rotMang ? { rotMang: nbTran.rotMang } : {}) },
+      ...(nbLoi ? { loi: nbLoi } : {}),
+    })
+  }
+  const nbLuuKetQua = () => {
+    const nb = nbHienTai()
+    const k = nbKq
+    if (!nb || !k) return
+    nbLuu(ghiKetQua(nb.g, k.tranId, nbTran?.rotMang ? { ...k.kq, ghiChu: nbTran.rotMang } : k.kq))
+    nbKq = null
+    nbTran = null
+    if (lan) closeLan(null)
+    void go('noiBo')
+  }
+  /** Đá lại ngay: LAN ⇒ về phòng chờ (hai bên Sẵn sàng lại, như lanAgain); tại chỗ ⇒ dựng lại trận cùng sân. */
+  const nbDaLai = () => {
+    const x = nbTran
+    if (!x) return
+    nbKq = null
+    nbRotLuc = null
+    x.rotMang = null
+    nbScreen.hide()
+    if (x.tren === 'lan') lanAgain()
+    else void restart()
+  }
+  const nbLuuThanhTich = async () => {
+    const g = nbGiai
+    if (!g || nbLuuBan) return
+    if (!giaiApi.token && giaiApi.base !== location.origin) {
+      // Chưa đăng nhập: khung đăng nhập của Giải đấu ảo, xong thì quay lại đây gửi tiếp (nbSauDangNhap).
+      nbChoDangNhap = g.id
+      return void go('giaiHost')
+    }
+    nbLuuBan = true
+    nbLoi = null
+    nbTrangThai = 'Đang lưu…'
+    nbHien()
+    try {
+      const r = await giaiApi.luuNoiBo(g, tauriConf.version)
+      const luc = typeof r?.luc === 'number' ? r.luc : Date.now()
+      const cu = (nbGiai?.id === g.id ? nbGiai : nbTimTrongKho(g.id)) ?? g
+      const moi: GiaiNoiBo = { ...cu, daLuu: { phienBan: Math.max(g.phienBan, cu.daLuu?.phienBan ?? -1), luc } }
+      const ok = khoNB.luu(moi)
+      if (nbGiai?.id === g.id) {
+        nbGiai = moi
+        nbLoi = ok ? null : NB_LUU_HONG
+      }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      if (e instanceof LoiApi && e.status === 401) {
+        luuToken(null)
+        nbLoi = `${msg} — bấm Lưu thành tích để đăng nhập lại`
+      } else nbLoi = msg
+    } finally {
+      nbLuuBan = false
+      nbTrangThai = undefined
+      nbHien()
+    }
+  }
+  const nbSauDangNhap = (id: string) => {
+    if (nbGiai?.id !== id) nbGiai = nbTimTrongKho(id)
+    nbHien()
+    void nbLuuThanhTich()
+  }
+  /** Xem trên web: trình duyệt mở tab mới; app desktop chỉ mở được link trong EXTERNAL_URLS ⇒ hiện địa chỉ để chép. */
+  const nbXemWeb = () => {
+    const g = nbGiai
+    if (!g) return
+    const url = `${mayChu()}/giai/#noi-bo/${g.id}`
+    const invoke = tauriInvoke()
+    const how = linkAction(!!invoke, url, EXTERNAL_URLS)
+    if (how === 'browser') window.open(url, '_blank', 'noopener')
+    else if (how === 'opener' && invoke) void invoke('plugin:opener|open_url', { url }).catch(() => {})
+    else {
+      nbLoi = `Mở trên trình duyệt: ${url}`
+      nbHien()
+    }
+  }
+  const nbScreen = createNoiBoScreen(overlay, {
+    veDs: () => {
+      nbGiai = null
+      nbLoi = null
+      nbHien()
+    },
+    taoGiai: (g) => {
+      if (khoNB.daDay()) {
+        nbGiai = null
+        nbLoi = 'Máy đã có 20 giải — xoá bớt giải cũ rồi tạo giải mới'
+        return nbHien()
+      }
+      nbLuu(g)
+      nbHien()
+    },
+    moGiai: (id) => {
+      // Cùng giải đang mở ⇒ giữ bản trong bộ nhớ (có thể mới hơn bản trên máy nếu lần ghi trước lỗi).
+      if (nbGiai?.id !== id) {
+        nbGiai = nbTimTrongKho(id)
+        nbLoi = null
+      }
+      nbHien()
+    },
+    xoaGiai: (id) => {
+      const ok = khoNB.xoa(id)
+      if (nbGiai?.id === id) nbGiai = null
+      nbLoi = ok || !khoNB.ds().some((m) => m.id === id) ? null : 'Không xoá được giải này'
+      nbHien()
+    },
+    ve: () => void go('home'),
+    thi: nbThi,
+    luuKetQua: nbLuuKetQua,
+    daLai: nbDaLai,
+    ketThuc: () => {
+      const g = nbGiai
+      if (!g || g.ketThuc !== null) return
+      nbLuu(ketThucGiai(g, Date.now()))
+      nbHien()
+    },
+    luuThanhTich: () => void nbLuuThanhTich(),
+    xemWeb: nbXemWeb,
+  })
   // ---------- Thi nhiệm vụ ----------
   // Máy trạm của đội (spec 2026-12-21-tifa-thi-nhiem-vu-online-design.md §5.4–5.8): mentor đăng nhập (chung phiên với
   // Giải đấu ảo), chọn lượt thi + đội, nhận đội về máy này; nhịp 5 s giữ đồng hồ theo giờ máy chủ, tải đề khi Ban tổ chức
@@ -2288,6 +2671,7 @@ async function start(): Promise<void> {
     }
     const ours = screen === 'lanmatch' && game.seed === r.seed && game !== replacing
     if (r instanceof HostRoom) {
+      if (ours) nbTheoDoiRot(r)
       if (ours && r.stage === 'playing') {
         game.advance(dt, 1, { steps: MAX_STEPS, ms: STEP_BUDGET_MS })
         const from = r.resync ? 0 : L.evSent
@@ -2320,7 +2704,8 @@ async function start(): Promise<void> {
   }
 
   // ---------- Bàn phím ----------
-  const driving = () => isMatch() || screen === 'tmatch' || screen === 'lanmatch' || screen === 'workshop' || screen === 'mission' || (screen === 'tournament' && tScreen.view === 'keytest')
+  const driving = () =>
+    isMatch() || screen === 'tmatch' || screen === 'nbmatch' || screen === 'lanmatch' || screen === 'workshop' || screen === 'mission' || ((screen === 'tournament' || nbThuPhim) && tScreen.view === 'keytest')
   document.addEventListener('keydown', (e) => {
     // Esc khi ⚙ đang mở: settings.ts (đăng ký trước) đóng ⚙ và chặn sự kiện bằng stopImmediatePropagation (R128).
     if (popover.shown) return
@@ -2381,7 +2766,7 @@ async function start(): Promise<void> {
   }
 
   const showCards = (status: SeatStatus[]) => {
-    if (!(isMatch() || screen === 'workshop' || screen === 'tmatch' || screen === 'lanmatch')) return
+    if (!(isMatch() || screen === 'workshop' || screen === 'tmatch' || screen === 'lanmatch' || screen === 'nbmatch')) return
     const list: CardInfo[] = []
     for (const p of PLAYERS) {
       const seat = seatOfPlayer(p)
@@ -2449,6 +2834,7 @@ async function start(): Promise<void> {
           finishTourMatch(m)
           board.result(view, { home: () => void go('home'), next: () => void go('tournament') })
         } else if (screen === 'treplay') board.result(view, { home: () => void go('home'), next: () => void go('tournament'), nextLabel: 'Về Pit' })
+        else if (screen === 'nbmatch' || (screen === 'lanmatch' && nbTran?.tren === 'lan' && lan?.role === 'host')) nbHetTran(m)
         else if (screen === 'lanmatch' && giaiTran && lan?.role === 'host') giaiXacNhan(m)
         else if (screen === 'lanmatch') board.result(view, { home: () => void go('home'), next: () => lanAgain(), nextLabel: 'Về phòng chờ' })
         else
@@ -2500,7 +2886,7 @@ async function start(): Promise<void> {
       editors.input(p, pd)
       if (p === 0) thiPad = pd // bản ghi thao tác lượt lái thi
     }
-    if (screen === 'tournament' && tScreen.view === 'keytest') {
+    if ((screen === 'tournament' || nbThuPhim) && tScreen.view === 'keytest') {
       const live = (p: Player) => keypads[p]?.active() || (!!pads[p] && mergePad(pads[p], PS2_NEUTRAL) === pads[p])
       tScreen.lit([live(0), live(1)], [padText(status[0], 1), padText(status[1], 2)])
     }
