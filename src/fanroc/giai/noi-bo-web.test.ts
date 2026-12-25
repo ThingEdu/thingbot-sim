@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { ghiKetQua, taoGiaiNoiBo, xepHangNoiBo, type KetQuaTran } from './noi-bo-giai.ts'
-import { dongLichWeb, dongXepHangWeb, idTuHash, ghiChuGiai } from './noi-bo-web.ts'
+import { ghiKetQua, taoGiaiNoiBo, type KetQuaTran } from './noi-bo-giai.ts'
+import { dongLichWeb, dongXepHangWeb, idTuHash } from './noi-bo-web.ts'
 
 const g0 = taoGiaiNoiBo({ ten: 'Giải', cach: 'lan', kieu: '1v1', ai: { bat: true, muc: 'medium' }, nguoi: ['An', 'Bình', 'Chi', 'Dũng'], tranMoiNguoi: 2, seed: 3, id: 'abcdefghij', now: 1 })
 const kq = (vang: number[]): Omit<KetQuaTran, 'lanThi'> => ({ ghe: [{ diem: 10, phat: 0 }, { diem: 20, phat: 0 }, { diem: 0, phat: 0 }, { diem: 0, phat: 0 }], diemTran: 20, heSo: 100, vang, luc: 5 })
@@ -37,9 +37,10 @@ test('dongXepHangWeb: giữ nguyên số của máy chủ, đúng thứ tự c�
   const x = { nguoi: 0, ten: 'An', hang: 1, tong: 55, tran: 3, vang: 1, caoNhat: 30, boc: false }
   assert.deepEqual(dongXepHangWeb(x), ['1', 'An', '55', '3', '1', '30'])
   assert.equal(dongXepHangWeb({ ...x, boc: true })[0], '1*')
-  assert.ok(xepHangNoiBo(g0).length === 4)
+  // Tên có ký tự HTML đi qua nguyên văn (phần DOM dùng textContent).
+  assert.equal(dongXepHangWeb({ ...x, ten: '<b>An</b>' })[1], '<b>An</b>')
 })
 
-test('ghiChuGiai: đúng câu cố định', () => {
-  assert.equal(ghiChuGiai, 'Giải do nhóm tự tổ chức, điểm do máy của nhóm ghi.')
+test('idTuHash: từ chối id sai (hoa, ký tự lạ, quá dài, tiền tố khác)', () => {
+  for (const h of ['#noi-bo/ABCDEFGHIJ', '#noi-bo/abcdefghi!', '#noi-bo/abcdefghijk', '#giai/abcdefghij', 'noi-bo/abcdefghij', '#noi-bo/']) assert.equal(idTuHash(h), null, h)
 })

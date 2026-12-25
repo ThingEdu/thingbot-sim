@@ -9,15 +9,10 @@ import { multText } from './tournament.ts'
 
 export type NoiBoView = 'ds' | 'tao' | 'giai' | 'diem-danh' | 'ket-qua'
 
-const MUC: Record<Skill, string> = { easy: 'Dễ', medium: 'Vừa', hard: 'Khó' }
+import { nhanGhe } from '../giai/noi-bo-nhan.ts'
+export { nhanGhe }
 
-/** Nhãn một ghế trong lịch: tên, «🤖 Robot máy · Vừa», «—» (ghế trống); người đá bù thêm « (đá bù)». */
-export function nhanGhe(g: GiaiNoiBo, t: TranNoiBo, k: number): string {
-  const x = t.ghe[k]
-  if ('nguoi' in x) return g.nguoi[x.nguoi] + (t.daBu.includes(x.nguoi) ? ' (đá bù)' : '')
-  if ('ai' in x) return `🤖 Robot máy · ${MUC[g.ai.muc]}`
-  return '—'
-}
+const MUC: Record<Skill, string> = { easy: 'Dễ', medium: 'Vừa', hard: 'Khó' }
 
 /** Số bạn CÓ MẶT ở mỗi bên (Đỏ = ghế 0, 2 trên Host; Xanh = ghế 1, 3 trên máy trạm). */
 function demBen(t: TranNoiBo, coMat: number[]): { host: number; tram: number } {

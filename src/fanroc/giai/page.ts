@@ -111,6 +111,16 @@ async function trangDanhSach() {
   ao.append(card)
   if (toi.kind === 'admin') ao.append(khungGiai())
   chonTab(/^#noi-bo(\/|$)/.test(location.hash))
+  // Nút Back / đổi mã #noi-bo/<id>: vẽ lại tab Giải nội bộ (danh sách hoặc một giải), trả tiêu đề trang.
+  window.addEventListener('hashchange', () => {
+    const noiBo = /^#noi-bo(\/|$)/.test(location.hash)
+    document.title = 'Giải đấu ảo · TiFa'
+    if (noiBo) {
+      nb.dataset.daTai = '1'
+      void tabNoiBo(nb, toi.kind === 'admin')
+    }
+    chonTab(noiBo)
+  })
 }
 
 // ── Tab Giải nội bộ (chỉ đọc): danh sách giải của mình + một giải (lịch, kết quả, xếp hạng do app gửi) ─────────
@@ -160,7 +170,6 @@ async function tabNoiBo(goc: HTMLElement, admin: boolean) {
       for (const g of ds) {
         const tr = document.createElement('tr')
         const a = Object.assign(document.createElement('a'), { href: `#noi-bo/${g.id}`, textContent: g.ten })
-        a.onclick = () => setTimeout(() => void xemNoiBo(goc, g.id, admin), 0)
         const td = document.createElement('td')
         td.append(a)
         tr.append(td, o('td', g.kieu), o('td', String(g.soNguoi), 'n'), o('td', `${g.daThi}/${g.soTran}`, 'n'), o('td', g.ketThuc ? 'Đã kết thúc' : 'Đang thi'))
@@ -184,7 +193,6 @@ async function xemNoiBo(goc: HTMLElement, id: string, admin: boolean) {
     const sub = o('div', undefined, 'sub')
     sub.append(`${r.kieu} · ${r.nguoi.length} bạn · ${r.tranMoiNguoi} trận mỗi bạn · ${r.ketThuc ? 'Đã kết thúc' : 'Đang thi'}${admin && r.chuSoHuu ? ' · chủ giải ' + r.chuSoHuu : ''} · `)
     const ve = Object.assign(document.createElement('a'), { href: '#noi-bo', textContent: 'các giải nội bộ' })
-    ve.onclick = () => setTimeout(() => void tabNoiBo(goc, admin), 0)
     sub.append(ve)
     dau.append(sub, o('div', ghiChuGiai, 'mo'))
     document.title = `${r.ten} · TiFa`

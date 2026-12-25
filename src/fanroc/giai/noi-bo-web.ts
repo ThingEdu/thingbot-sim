@@ -2,7 +2,7 @@
 // phần DOM dùng textContent nên tên người dùng nhập không bao giờ thành HTML.
 import type { DongXepHang, GiaiNoiBo } from './noi-bo-giai.ts'
 import type { TranNoiBo } from './noi-bo.ts'
-import { nhanGhe } from '../ui/noi-bo.ts'
+import { nhanGhe } from './noi-bo-nhan.ts'
 
 export const ghiChuGiai = 'Giải do nhóm tự tổ chức, điểm do máy của nhóm ghi.'
 
