@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { taoGiaiNoiBo, ghiKetQua, type KetQuaTran } from './noi-bo-giai.ts'
-import { KHOA_NOI_BO, TOI_DA_GIAI, hopLeGiai, taoIdGiai, taoKhoNoiBo } from './noi-bo-luu.ts'
+import { KHOA_HONG, KHOA_NOI_BO, TOI_DA_GIAI, hopLeGiai, taoIdGiai, taoKhoNoiBo } from './noi-bo-luu.ts'
 
 const fakeKV = () => {
   const m = new Map<string, string>()
@@ -120,4 +120,40 @@ test('taoIdGiai khớp /^[a-z0-9]{10}$/', () => {
   assert.match(taoIdGiai(), /^[a-z0-9]{10}$/)
   assert.match(taoIdGiai(() => 0.999999), /^[a-z0-9]{10}$/)
   assert.match(taoIdGiai(() => 0), /^[a-z0-9]{10}$/)
+})
+
+test('khoá hỏng JSON / v≠1: sao lưu sang .hong trước khi ghi đè; không đè bản sao lưu cũ', () => {
+  for (const rau of ['{không phải json', JSON.stringify({ v: 2, giai: { x: 1 } })]) {
+    const kv = fakeKV()
+    kv.m.set(KHOA_NOI_BO, rau)
+    assert.deepEqual(taoKhoNoiBo(kv).ds(), [])
+    assert.equal(taoKhoNoiBo(kv).luu(tao('aaaaaaaaaa')), true)
+    assert.equal(kv.m.get(KHOA_HONG), rau)
+    assert.equal(taoKhoNoiBo(kv).ds().length, 1)
+  }
+  const kv = fakeKV()
+  kv.m.set(KHOA_NOI_BO, 'rác mới'); kv.m.set(KHOA_HONG, 'bản cũ')
+  assert.equal(taoKhoNoiBo(kv).luu(tao('aaaaaaaaaa')), true)
+  assert.equal(kv.m.get(KHOA_HONG), 'bản cũ')
+})
+
+test('sao lưu lỗi ⇒ luu false, không ghi đè khoá hỏng', () => {
+  const kv = fakeKV()
+  kv.m.set(KHOA_NOI_BO, '{rác')
+  const k = taoKhoNoiBo({ getItem: kv.getItem, setItem: (key: string, v: string) => { if (key === KHOA_HONG) throw new Error('đầy'); kv.setItem(key, v) } })
+  assert.equal(k.luu(tao('aaaaaaaaaa')), false)
+  assert.equal(kv.m.get(KHOA_NOI_BO), '{rác')
+})
+
+test('xoa("constructor") / id nguyên mẫu ⇒ false; khoá ≠ id trong giải ⇒ hong', () => {
+  const kv = fakeKV()
+  const k = taoKhoNoiBo(kv)
+  k.luu(tao('aaaaaaaaaa'))
+  assert.equal(k.xoa('constructor'), false)
+  assert.equal(k.xoa('toString'), false)
+  assert.equal(k.ds().length, 1)
+  const raw = JSON.parse(kv.m.get(KHOA_NOI_BO)!)
+  raw.giai.bbbbbbbbbb = raw.giai.aaaaaaaaaa // khoá b nhưng giai.id = a
+  kv.m.set(KHOA_NOI_BO, JSON.stringify(raw))
+  assert.deepEqual(taoKhoNoiBo(kv).ds().map((m) => 'hong' in m ? m.id + '!' : m.id), ['aaaaaaaaaa', 'bbbbbbbbbb!'])
 })

@@ -3,6 +3,8 @@
 import type { GiaiNoiBo } from './noi-bo-giai.ts'
 
 export const KHOA_NOI_BO = 'tifa.noiBo.v1'
+/** Nơi cất bản sao chuỗi gốc khi khoá chính hỏng trước lúc bị ghi đè. */
+export const KHOA_HONG = 'tifa.noiBo.v1.hong'
 export const TOI_DA_GIAI = 20
 export type MucLuu = { id: string; giai: GiaiNoiBo } | { id: string; hong: true }
 type KV = Pick<Storage, 'getItem' | 'setItem'>
@@ -48,38 +50,45 @@ export function taoIdGiai(rand: () => number = Math.random): string {
 }
 
 export function taoKhoNoiBo(kv: KV | null): { ds(): MucLuu[]; luu(g: GiaiNoiBo): boolean; xoa(id: string): boolean; daDay(): boolean } {
-  /** Đọc bảng id ⇒ giá trị thô. Khoá thiếu / JSON hỏng / sai dạng ⇒ bảng rỗng (không ném). */
-  const doc = (): Record<string, unknown> => {
+  /** Đọc bảng id ⇒ giá trị thô. `hong` = khoá có dữ liệu nhưng JSON hỏng / v≠1 / sai dạng (giữ chuỗi gốc để sao lưu trước khi ghi đè). */
+  const doc = (): { giai: Record<string, unknown>; hong: string | null } => {
+    let raw: string | null | undefined
+    try { raw = kv?.getItem(KHOA_NOI_BO) } catch { return { giai: {}, hong: null } }
+    if (!raw) return { giai: {}, hong: null }
     try {
-      const raw = kv?.getItem(KHOA_NOI_BO)
-      if (!raw) return {}
       const o: unknown = JSON.parse(raw)
-      return laDoiTuong(o) && o.v === 1 && laDoiTuong(o.giai) ? o.giai : {}
-    } catch { return {} }
+      if (laDoiTuong(o) && o.v === 1 && laDoiTuong(o.giai)) return { giai: o.giai, hong: null }
+    } catch { /* rơi xuống: hỏng */ }
+    return { giai: {}, hong: raw }
   }
-  const ghi = (giai: Record<string, unknown>): boolean => {
+  /** Ghi; nếu khoá hiện tại không đọc được thì sao lưu chuỗi gốc sang KHOA_HONG trước (chỉ khi ô sao lưu đang trống, để không đè bản cũ hơn nhưng có thể quý hơn). Sao lưu lỗi ⇒ không ghi đè, trả false. */
+  const ghi = (giai: Record<string, unknown>, hong: string | null): boolean => {
     if (!kv) return false
-    try { kv.setItem(KHOA_NOI_BO, JSON.stringify({ v: 1, giai })); return true } catch { return false }
+    try {
+      if (hong !== null && !kv.getItem(KHOA_HONG)) kv.setItem(KHOA_HONG, hong)
+      kv.setItem(KHOA_NOI_BO, JSON.stringify({ v: 1, giai }))
+      return true
+    } catch { return false }
   }
   return {
     // Mới nhất trước (theo taoLuc), mục hỏng xếp cuối để không che giải đọc được.
     ds() {
-      const muc = Object.entries(doc()).map(([id, g]): MucLuu => (hopLeGiai(g) ? { id, giai: g } : { id, hong: true }))
+      const muc = Object.entries(doc().giai).map(([id, g]): MucLuu => (hopLeGiai(g) && g.id === id ? { id, giai: g } : { id, hong: true }))
       const tot = muc.filter((m): m is { id: string; giai: GiaiNoiBo } => 'giai' in m).sort((a, b) => b.giai.taoLuc - a.giai.taoLuc)
       return [...tot, ...muc.filter((m) => 'hong' in m)]
     },
     // Giữ nguyên giá trị thô của các giải khác (kể cả hỏng) khi ghi. Giải mới khi đã đủ 20 ⇒ false, không ghi.
     luu(g) {
-      const giai = doc()
-      if (!(g.id in giai) && Object.keys(giai).length >= TOI_DA_GIAI) return false
-      return ghi({ ...giai, [g.id]: g })
+      const { giai, hong } = doc()
+      if (!Object.hasOwn(giai, g.id) && Object.keys(giai).length >= TOI_DA_GIAI) return false
+      return ghi({ ...giai, [g.id]: g }, hong)
     },
     xoa(id) {
-      const giai = doc()
-      if (!(id in giai)) return false
+      const { giai, hong } = doc()
+      if (!Object.hasOwn(giai, id)) return false
       const { [id]: _bo, ...con } = giai
-      return ghi(con)
+      return ghi(con, hong)
     },
-    daDay: () => Object.keys(doc()).length >= TOI_DA_GIAI,
+    daDay: () => Object.keys(doc().giai).length >= TOI_DA_GIAI,
   }
 }
