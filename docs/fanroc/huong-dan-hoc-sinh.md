@@ -174,6 +174,21 @@ Lưu ý:
   Game sẽ báo khi em tải. Muốn nạp robot thật thì dùng khối của em không có ô số, hoặc ghép thẳng các khối.
 - Game hiện **chỉ tải ra** tệp .tb, chưa mở lại được tệp .tb. Chương trình trong game vẫn tự lưu trên máy em.
 
+## 6. Giải nội bộ
+
+Giải nhỏ do thầy cô hoặc CLB tự mở ở trường, không cần Internet.
+
+- Thầy cô tạo giải và gõ tên các em; máy tự xếp lịch, em xem mình ở **trận nào, ghế nào** (Đỏ hay Xanh) trên màn giải.
+- Có thể chơi **một máy** (hai bạn chung một máy, có bước thử phím) hoặc **hai máy cùng LAN**: máy của thầy cô mở phòng
+  «<tên giải> · Trận n», em chỉ cần **Vào phòng** đúng tên đó.
+- Trước mỗi trận thầy cô **điểm danh**: ai **không có mặt lúc điểm danh thì 0 điểm trận đó**. Có mặt rồi thì chơi bình thường.
+- Trận FanRoc là trận **hợp tác**: cả sân cùng một điểm trận, mỗi bạn bị trừ phạt của riêng mình. Robot có trên sân thì có điểm.
+- Giữa trận có bạn thoát hoặc máy rớt mạng thì **trận vẫn tiếp tục**. Hết trận, **thầy cô (trọng tài) quyết định cuối:**
+  giữ kết quả (**Lưu kết quả**) hoặc **Đá lại**.
+- Bảng xếp hạng tính theo từng bạn, cùng luật mục E như Giải đấu. Khi còn trận chưa thi, bảng chỉ là «tạm tính».
+- Thầy cô có thể **Lưu thành tích** lên tifa.thing.io.vn/giai/ (tab Giải nội bộ) để cả lớp xem lại. Đây là giải do nhóm tự
+  tổ chức, điểm do máy của nhóm ghi.
+
 ## Nguồn và giấy phép
 
 Mã nguồn của game theo giấy phép AGPL-3.0, ở kho này (nhánh `feat/fanroc`). Các phần dùng lại (ThingBlock, three.js,

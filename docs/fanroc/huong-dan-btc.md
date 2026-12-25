@@ -111,6 +111,49 @@ nên xuất một lần cho chắc.
   thư mục *Downloads* (tên `giai-loi-<ngày giờ>.json`), rồi mở file sao lưu gần nhất bằng **Mở file giải…**.
 - Báo «lỗi đọc» (ổ đĩa bận): bấm **Thử lại**, không cần tạo giải mới.
 
+## 11. Giải nội bộ: nhóm tự tổ chức, không cần Ban tổ chức
+
+Dành cho thầy cô hoặc CLB muốn mở một giải nhỏ ở trường: các bạn lần lượt lên chơi, không cần Internet, không cần tài
+khoản. Khác với Giải đấu ảo (mục 1–10): không có trọng tài điện thoại, không có màn chiếu, điểm do máy của nhóm tự ghi.
+
+**Tạo giải (dưới một phút).** Ở màn chính bấm **Giải nội bộ** (hoặc nút cùng tên ở màn Thi qua mạng LAN) rồi **Tạo giải
+mới**. Điền tên giải, chọn cách chơi (Một máy hoặc Hai máy cùng LAN), kiểu 1v1 hay 2v2 (2v2 chỉ có khi chơi hai máy),
+bật hay tắt robot máy và mức Dễ / Vừa / Khó, số trận mỗi bạn (1–6), rồi gõ danh sách tên, mỗi dòng một bạn (2–30 bạn;
+tên trùng hoặc dòng trống bị bỏ). Máy tự xếp lịch công bằng và cho biết ước lượng thời gian. Giải được lưu ngay trên máy,
+tắt app mở lại vẫn còn (tối đa 20 giải trên một máy).
+
+**Cách chơi một máy.** Hai bạn của trận ngồi chung một máy, như chế độ hai bạn. Trước trận đầu của giải có bước thử
+phím cho hai bạn. Ghế còn lại là robot máy (hoặc để trống nếu tắt robot máy).
+
+**Cách chơi hai máy LAN.** Máy của thầy cô là máy **Host** (liên minh Đỏ), máy kia là máy trạm (liên minh Xanh). Mỗi trận
+Host tự mở một phòng tên «<tên giải> · Trận n»; máy trạm chỉ cần **Vào phòng** như thường, không cần đăng nhập hay biết gì
+về giải. Phòng chờ báo màu đỏ nếu số bạn ở một máy không khớp trận (ví dụ «Trận này máy trạm cần 2 bạn — vào ⚙ › Hai bạn
+chơi») và chưa cho bắt đầu. Có trận chỉ còn một bạn (nhóm cuối của 2v2) thì Host chạy luôn tại chỗ, không mở phòng.
+
+**Điểm danh.** Bấm **Thi trận này** ⇒ hiện danh sách các bạn của trận, mặc định ai cũng «có mặt». Bỏ chọn bạn vắng:
+ghế đó để trống, bạn vắng nhận **0 điểm trận đó** (vẫn tính là một trận đã thi), các bạn khác chơi và nhận điểm bình thường.
+Lưu ý: bạn không có mặt lúc điểm danh thì không được chơi bù trong trận đó. Trận có thể thi lệch thứ tự nếu một bạn tới muộn.
+
+**Sự cố giữa trận.** Trận **vẫn tiếp tục** dù một bạn thoát hoặc máy trạm rớt mạng. Hết trận, khung Kết quả ghi những gì xảy
+ra (ví dụ «máy trạm rớt mạng lúc 1:23»). **Thầy cô là trọng tài, quyết định cuối:** bấm **Lưu kết quả** để giữ điểm, hoặc
+**Đá lại** để chơi lại (kết quả mới thay kết quả cũ). Robot có trên sân thì có điểm. Thoát trận giữa chừng bằng nút
+Thoát thì trận coi như chưa thi.
+
+**Xếp hạng.** Mỗi bạn một dòng (robot máy không có dòng), theo luật mục E giống Giải đấu: số trận chuẩn là số trận ít nhất,
+bỏ trận thấp nhất cho đủ số chuẩn, rồi hệ số nhân, điểm cao nhất, ít phạt hơn; bằng hết thì bốc thăm. Trận đá bù (khi số
+bạn lẻ) không tính điểm cho người đá bù. Khi còn trận chưa thi bảng ghi «tạm tính». **Kết thúc giải** (bấm hai lần) khoá
+lịch, trận chưa thi ghi 0 cho mọi bạn của trận đó, bảng thành chính thức và hiện bục ba hạng đầu.
+
+**Lưu thành tích.** Bấm **Lưu thành tích** bất cứ lúc nào có ít nhất một kết quả (kể cả sau khi giải xong). Lần đầu
+app hỏi đăng nhập tài khoản mentor (hoặc admin) của Thing Notebook rồi gửi **cả giải một lần** lên tifa.thing.io.vn.
+Gửi lại sau khi có trận mới sẽ ghi đè bản cũ; màn giải ghi «Đã lưu lúc …» hoặc «Có trận mới chưa lưu». Mất mạng hay hết
+phiên thì app báo lý do và giải trên máy không đổi gì, bấm lại sau. Nếu thầy cô vừa đăng nhập web bằng cùng tài khoản,
+app có thể hỏi đăng nhập lại (mỗi tài khoản mentor chỉ giữ một máy đăng nhập).
+
+**Xem trên web.** Sau khi lưu, mở **tifa.thing.io.vn/giai/** rồi vào tab **Giải nội bộ** (cần đăng nhập) để xem lịch, kết quả
+và bảng xếp hạng. Trang ghi rõ «Giải do nhóm tự tổ chức, điểm do máy của nhóm ghi». Trong app desktop, nút «Xem trên web»
+hiện đường dẫn và nút **Sao chép** để dán vào trình duyệt.
+
 ## Bảng kiểm nhanh sáng thi
 
 - [ ] Máy BTC cắm sạc, Wi-Fi riêng, mọi máy cùng mạng
