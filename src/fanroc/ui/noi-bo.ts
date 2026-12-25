@@ -40,7 +40,7 @@ const loiSoBan = (may: string, can: number) => `Trận này ${may} cần ${can} 
  * Chưa có máy trạm (`tram === null`) ⇒ null. Bên Xanh không còn ai có mặt thì không đòi máy trạm (trận chạy trên Host).
  */
 export function kiemSoBan(g: GiaiNoiBo, t: TranNoiBo, coMat: number[], host: 1 | 2, tram: 1 | 2 | null): string | null {
-  void g
+  void g // `g` chưa dùng: số bạn cần chỉ phụ thuộc trận `t` và danh sách có mặt; giữ tham số cho đồng bộ chữ ký các hàm thuần
   if (tram === null) return null
   const d = demBen(t, coMat)
   const canHost = Math.max(1, d.host)
@@ -49,7 +49,17 @@ export function kiemSoBan(g: GiaiNoiBo, t: TranNoiBo, coMat: number[], host: 1 |
   return null
 }
 
+/**
+ * Hành động theo màn gọi:
+ * - ve(): CHỈ ở màn danh sách, nút «Về màn chính» (về trang chủ).
+ * - veDs(): ở màn tạo và màn giải, nút quay về danh sách giải.
+ * - taoGiai: màn tạo; moGiai: danh sách, và «Quay lại» ở điểm danh; xoaGiai: danh sách (giải hỏng) và màn giải.
+ * - thi: màn điểm danh (kể cả «Đá lại», đi qua điểm danh); luuKetQua/daLai: màn kết quả.
+ * - ketThuc, luuThanhTich, xemWeb: màn giải. Màn tự chuyển nội bộ sang 'tao' và 'diem-danh' (không báo ra ngoài).
+ */
 export interface NoiBoActions {
+  /** Về danh sách giải (từ màn tạo hoặc màn giải). */
+  veDs(): void
   taoGiai(g: GiaiNoiBo): void
   moGiai(id: string): void
   xoaGiai(id: string): void
@@ -239,7 +249,7 @@ export function createNoiBoScreen(root: HTMLElement, act: NoiBoActions): NoiBoSc
     aiL.append(muc)
     f.append(lab('Tên giải', ten), lab('Cách chơi', cach), lKieu, aiL, lab('Số trận mỗi bạn (1–6)', tran), lab('Người chơi (mỗi dòng một tên)', nguoi), pre, err, go)
     capNhat()
-    return [el('h1', undefined, 'Tạo giải nội bộ'), ...loi(s), f, acts(btn('Quay lại', () => act.ve(), undefined, 've-ds'))]
+    return [el('h1', undefined, 'Tạo giải nội bộ'), ...loi(s), f, acts(btn('Quay lại', () => act.veDs(), undefined, 've-ds'))]
   }
 
   // ---- Bảng + bục ----
@@ -251,11 +261,11 @@ export function createNoiBoScreen(root: HTMLElement, act: NoiBoActions): NoiBoSc
       const pod = el('div', 'nb-pod')
       pod.dataset.role = 'podium'
       for (const rank of [2, 1, 3]) {
-        const r = rows.find((x) => x.hang === rank) ?? rows[rank - 1]
-        if (!r) continue
+        const rs = rows.filter((x) => x.hang === rank) // đồng hạng chung một bậc
+        if (!rs.length) continue
         const st = el('div', 'nb-step')
         st.dataset.rank = String(rank)
-        st.append(el('b', undefined, String(rank)), el('span', undefined, r.ten), el('small', undefined, `${r.tong} điểm`))
+        st.append(el('b', undefined, String(rank)), el('span', undefined, rs.map((r) => r.ten).join(', ')), el('small', undefined, `${rs[0].tong} điểm`))
         pod.append(st)
       }
       out.push(pod)
@@ -312,16 +322,17 @@ export function createNoiBoScreen(root: HTMLElement, act: NoiBoActions): NoiBoSc
     const xoa = btn('Xoá giải', () => act.xoaGiai(g.id), 'dan', 'xoa-giai')
     xoa.disabled = true
     xoaTen.oninput = () => {
-      xoa.disabled = xoaTen.value !== g.ten
+      xoa.disabled = xoaTen.value.trim() !== g.ten
     }
     const tt = el('div', 'nb-cap', `${g.cach === 'lan' ? 'Hai máy LAN' : 'Một máy'} · ${g.kieu} · Robot máy: ${g.ai.bat ? MUC[g.ai.muc] : 'tắt'} · `)
     tt.append(luu)
-    const hanh = acts(btn('Lưu thành tích', act.luuThanhTich, 'main', 'luu-thanh-tich'), ...(g.daLuu ? [btn('Xem trên web', act.xemWeb, undefined, 'xem-web')] : []))
-    ;(hanh.firstChild as HTMLButtonElement).disabled = Object.keys(g.ketQua).length === 0
+    const luuTT = btn('Lưu thành tích', act.luuThanhTich, 'main', 'luu-thanh-tich')
+    luuTT.disabled = Object.keys(g.ketQua).length === 0
+    const hanh = acts(luuTT, ...(g.daLuu ? [btn('Xem trên web', act.xemWeb, undefined, 'xem-web')] : []))
     const cuoi = el('div', 'nb-row')
     if (g.ketThuc === null) cuoi.append(kt, nhacKt)
     cuoi.append(xoaTen, xoa)
-    return [el('h1', undefined, g.ten), tt, ...loi(s), hanh, tbl, ...bang(g), cuoi, acts(btn('Về danh sách', () => act.ve(), undefined, 've-ds'))]
+    return [el('h1', undefined, g.ten), tt, ...loi(s), hanh, tbl, ...bang(g), cuoi, acts(btn('Về danh sách', () => act.veDs(), undefined, 've-ds'))]
   }
   const thiTran = (g: GiaiNoiBo, tranId: string) => show('diem-danh', { giai: g, tranId })
 
@@ -388,7 +399,7 @@ export function createNoiBoScreen(root: HTMLElement, act: NoiBoActions): NoiBoSc
     if (v === 'ket-qua') {
       // Enter = Lưu kết quả (mặc định).
       const fn = (e: KeyboardEvent) => {
-        if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement)) act.luuKetQua()
+        if (e.key === 'Enter' && !e.repeat && !(e.target instanceof HTMLButtonElement)) act.luuKetQua()
       }
       document.addEventListener('keydown', fn)
       tatPhim = () => document.removeEventListener('keydown', fn)
