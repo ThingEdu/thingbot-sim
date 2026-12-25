@@ -1,0 +1,85 @@
+// Lưu Giải nội bộ trên máy (localStorage). Mọi truy cập bọc try/catch: không bao giờ ném ra ngoài.
+// Dạng lưu: { v: 1, giai: Record<id, unknown> }. Một giải hỏng ⇒ { id, hong: true }, các giải khác vẫn đọc được.
+import type { GiaiNoiBo } from './noi-bo-giai.ts'
+
+export const KHOA_NOI_BO = 'tifa.noiBo.v1'
+export const TOI_DA_GIAI = 20
+export type MucLuu = { id: string; giai: GiaiNoiBo } | { id: string; hong: true }
+type KV = Pick<Storage, 'getItem' | 'setItem'>
+
+const laDoiTuong = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const laSo = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const laChuoi = (v: unknown): v is string => typeof v === 'string'
+const laMangGhe = (v: unknown): boolean => Array.isArray(v) && v.length === 4
+
+/** Kiểm cấu trúc vừa đủ để mã khác không sập khi gặp dữ liệu sửa tay (không kiểm tính công bằng của lịch). */
+export function hopLeGiai(v: unknown): v is GiaiNoiBo {
+  if (!laDoiTuong(v)) return false
+  if (v.v !== 1 || !laChuoi(v.id) || !laChuoi(v.ten)) return false
+  if (v.cach !== 'mot-may' && v.cach !== 'lan') return false
+  if (v.kieu !== '1v1' && v.kieu !== '2v2') return false
+  if (!laDoiTuong(v.ai) || typeof v.ai.bat !== 'boolean' || !['easy', 'medium', 'hard'].includes(v.ai.muc as string)) return false
+  if (!Array.isArray(v.nguoi) || !v.nguoi.every(laChuoi)) return false
+  if (!laSo(v.tranMoiNguoi) || !laSo(v.seed) || !laSo(v.taoLuc) || !laSo(v.phienBan)) return false
+  if (v.ketThuc !== null && !laSo(v.ketThuc)) return false
+  if (v.daLuu !== null && !(laDoiTuong(v.daLuu) && laSo(v.daLuu.phienBan) && laSo(v.daLuu.luc))) return false
+  if (!Array.isArray(v.lich)) return false
+  const soNguoi = v.nguoi.length
+  for (const t of v.lich as unknown[]) {
+    if (!laDoiTuong(t) || !laChuoi(t.id) || !laSo(t.luot) || !laMangGhe(t.ghe) || !Array.isArray(t.daBu)) return false
+    for (const g of t.ghe as unknown[]) {
+      if (!laDoiTuong(g)) return false
+      if ('nguoi' in g && !(Number.isInteger(g.nguoi) && (g.nguoi as number) >= 0 && (g.nguoi as number) < soNguoi)) return false
+    }
+  }
+  if (!laDoiTuong(v.ketQua)) return false
+  for (const k of Object.values(v.ketQua)) {
+    if (!laDoiTuong(k) || !laMangGhe(k.ghe) || !laSo(k.diemTran) || !laSo(k.heSo) || !laSo(k.lanThi) || !laSo(k.luc) || !Array.isArray(k.vang)) return false
+    for (const g of k.ghe as unknown[]) if (!laDoiTuong(g) || !laSo(g.diem) || !laSo(g.phat)) return false
+  }
+  return true
+}
+
+export function taoIdGiai(rand: () => number = Math.random): string {
+  const bang = 'abcdefghijklmnopqrstuvwxyz0123456789'
+  let s = ''
+  for (let i = 0; i < 10; i++) s += bang[Math.min(bang.length - 1, Math.max(0, Math.floor(rand() * bang.length)))]
+  return s
+}
+
+export function taoKhoNoiBo(kv: KV | null): { ds(): MucLuu[]; luu(g: GiaiNoiBo): boolean; xoa(id: string): boolean; daDay(): boolean } {
+  /** Đọc bảng id ⇒ giá trị thô. Khoá thiếu / JSON hỏng / sai dạng ⇒ bảng rỗng (không ném). */
+  const doc = (): Record<string, unknown> => {
+    try {
+      const raw = kv?.getItem(KHOA_NOI_BO)
+      if (!raw) return {}
+      const o: unknown = JSON.parse(raw)
+      return laDoiTuong(o) && o.v === 1 && laDoiTuong(o.giai) ? o.giai : {}
+    } catch { return {} }
+  }
+  const ghi = (giai: Record<string, unknown>): boolean => {
+    if (!kv) return false
+    try { kv.setItem(KHOA_NOI_BO, JSON.stringify({ v: 1, giai })); return true } catch { return false }
+  }
+  return {
+    // Mới nhất trước (theo taoLuc), mục hỏng xếp cuối để không che giải đọc được.
+    ds() {
+      const muc = Object.entries(doc()).map(([id, g]): MucLuu => (hopLeGiai(g) ? { id, giai: g } : { id, hong: true }))
+      const tot = muc.filter((m): m is { id: string; giai: GiaiNoiBo } => 'giai' in m).sort((a, b) => b.giai.taoLuc - a.giai.taoLuc)
+      return [...tot, ...muc.filter((m) => 'hong' in m)]
+    },
+    // Giữ nguyên giá trị thô của các giải khác (kể cả hỏng) khi ghi. Giải mới khi đã đủ 20 ⇒ false, không ghi.
+    luu(g) {
+      const giai = doc()
+      if (!(g.id in giai) && Object.keys(giai).length >= TOI_DA_GIAI) return false
+      return ghi({ ...giai, [g.id]: g })
+    },
+    xoa(id) {
+      const giai = doc()
+      if (!(id in giai)) return false
+      const { [id]: _bo, ...con } = giai
+      return ghi(con)
+    },
+    daDay: () => Object.keys(doc()).length >= TOI_DA_GIAI,
+  }
+}
