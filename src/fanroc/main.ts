@@ -79,10 +79,10 @@ import { LuotLai } from './thi/lai-tay.ts'
 import { diemLan, dungLaiTay, dungNhiemVu } from './thi/dung.ts'
 import type { DeDaDung, LuotCongKhai, LuotLaiGui, TrangThaiDoi, VaoThi } from './thi/types.ts'
 import type { ChoThi } from './thi/hang-cho.ts'
-import { createNoiBoScreen, chayTrenHost, gheChay, ketQuaTheoLich, kiemSoBan, tenGheThat, type NoiBoState } from './ui/noi-bo.ts'
+import { createNoiBoScreen, chayTrenHost, gheChay, ketQuaTheoLich, kiemSoBan, tenGheThat, tenPhongNoiBo, type NoiBoState } from './ui/noi-bo.ts'
 import { ghiKetQua, ghiVangCa, ketThucGiai, type GiaiNoiBo, type KetQuaTran } from './giai/noi-bo-giai.ts'
 import type { TranNoiBo } from './giai/noi-bo.ts'
-import { taoKhoNoiBo } from './giai/noi-bo-luu.ts'
+import { taoKhoGiuChuaGhi, taoKhoNoiBo } from './giai/noi-bo-luu.ts'
 import { EXTERNAL_URLS, linkAction, tauriInvoke } from './ui/external.ts'
 
 const shell = createShell(document.querySelector<HTMLElement>('#app')!, { thingblockUrl: THINGBLOCK_URL })
@@ -1840,12 +1840,16 @@ async function start(): Promise<void> {
   // quả và «Lưu thành tích» (GiaiApi, chung token / khung đăng nhập với Giải đấu ảo). Ghế thật của trận LAN theo quy ước
   // LAN [Đỏ0, Xanh0, Đỏ1, Xanh1] (máy một bạn lái ô đầu của liên minh) — `viTriGhe` (ui/noi-bo.ts) nối ghế thật với ghế của lịch.
   const NB_LUU_HONG = 'Không lưu được giải — tắt app sẽ mất trận này'
-  const khoNB = taoKhoNoiBo(giaiKV)
+  /** Kho trên máy + bản trong bộ nhớ của giải chưa ghi được (lần ghi lỗi): danh sách / mở lại ưu tiên bản trong bộ nhớ. */
+  const khoNB = taoKhoGiuChuaGhi(taoKhoNoiBo(giaiKV))
+  const NB_MAY_CHU_MOI_HON = 'Máy chủ đang giữ bản mới hơn của giải này'
   /** Giải đang mở (bản trong bộ nhớ: vẫn dùng tiếp được khi ghi máy lỗi); null = màn danh sách. */
   let nbGiai: GiaiNoiBo | null = null
   /** Lời báo đỏ trên màn giải. */
   let nbLoi: string | null = null
   let nbTrangThai: string | undefined
+  /** Lời báo trung tính (không đỏ) của một giải, vd. máy chủ đang giữ bản mới hơn. */
+  let nbGhiChu: { id: string; text: string } | null = null
   /** Địa chỉ web của giải hiện để chép (app desktop chưa được mở link này). */
   let nbLienKet: string | null = null
   let nbLuuBan = false
@@ -1884,7 +1888,7 @@ async function start(): Promise<void> {
   const nbGiuSoBan = (s: Screen) => s === 'nbmatch' || ((s === 'lan' || s === 'lanmatch') && nbTran?.tren === 'lan')
   const nbTenPhong = (): string | null => {
     const nb = nbTran?.tren === 'lan' ? nbHienTai() : null
-    return nb ? `${nb.g.ten} · Trận ${nb.g.lich.indexOf(nb.t) + 1}` : null
+    return nb ? tenPhongNoiBo(nb.g.ten, nb.g.lich.indexOf(nb.t) + 1) : null
   }
   /** Lời nhắc khi số bạn hai máy lệch với trận LAN của giải (null: khớp / không phải giải nội bộ). */
   const nbChanSoBan = (r: HostRoom): string | null => {
@@ -1909,6 +1913,7 @@ async function start(): Promise<void> {
     ...(nbGiai ? { giai: nbGiai } : {}),
     ...(nbLoi ? { loi: nbLoi } : {}),
     ...(nbTrangThai ? { trangThaiLuu: nbTrangThai } : {}),
+    ...(nbGiai && nbGhiChu?.id === nbGiai.id ? { ghiChu: nbGhiChu.text } : {}),
     ...(nbGiai && nbLienKet?.endsWith(`/${nbGiai.id}`) ? { lienKet: nbLienKet } : {}),
   })
   /** Vẽ màn Giải nội bộ: màn giải nếu đang mở một giải, không thì danh sách. */
@@ -1920,10 +1925,9 @@ async function start(): Promise<void> {
     nbGiai = g
     nbLoi = khoNB.luu(g) ? null : NB_LUU_HONG
   }
-  const nbTimTrongKho = (id: string): GiaiNoiBo | null => {
-    const m = khoNB.ds().find((x) => x.id === id)
-    return m && 'giai' in m ? m.giai : null
-  }
+  const nbTimTrongKho = (id: string): GiaiNoiBo | null => khoNB.tim(id)
+  /** Lời báo đỏ khi mở lại một giải: còn chưa ghi xuống máy (lần ghi trước lỗi) ⇒ vẫn nhắc. */
+  const nbLoiKhiMo = (id: string): string | null => (khoNB.chuaGhi(id) ? NB_LUU_HONG : null)
   /** Sau điểm danh: vắng cả trận ⇒ ghi 0; còn lại mở trận tại chỗ (Thử phím trước nếu cần) hoặc phòng LAN. */
   const nbThi = (tranId: string, coMat: number[]) => {
     const g = nbGiai
@@ -2020,9 +2024,16 @@ async function start(): Promise<void> {
     nbLuuBan = true
     nbLoi = null
     nbTrangThai = 'Đang lưu…'
+    nbGhiChu = null
     nbHien()
     try {
       const r = await giaiApi.luuNoiBo(g, tauriConf.version)
+      if (typeof r?.phienBan === 'number' && r.phienBan > g.phienBan) {
+        // Máy chủ giữ bản mới hơn (lưu từ máy khác / lần mở app khác): KHÔNG coi bản này là đã lưu, daLuu giữ nguyên.
+        nbGhiChu = { id: g.id, text: NB_MAY_CHU_MOI_HON }
+        if (nbGiai?.id === g.id) nbLoi = nbLoiKhiMo(g.id)
+        return
+      }
       const luc = typeof r?.luc === 'number' ? r.luc : Date.now()
       const cu = (nbGiai?.id === g.id ? nbGiai : nbTimTrongKho(g.id)) ?? g
       const moi: GiaiNoiBo = { ...cu, daLuu: { phienBan: Math.max(g.phienBan, cu.daLuu?.phienBan ?? -1), luc } }
@@ -2044,7 +2055,10 @@ async function start(): Promise<void> {
     }
   }
   const nbSauDangNhap = (id: string) => {
-    if (nbGiai?.id !== id) nbGiai = nbTimTrongKho(id)
+    if (nbGiai?.id !== id) {
+      nbGiai = nbTimTrongKho(id)
+      nbLoi = nbLoiKhiMo(id)
+    }
     nbHien()
     void nbLuuThanhTich()
   }
@@ -2081,7 +2095,7 @@ async function start(): Promise<void> {
       // Cùng giải đang mở ⇒ giữ bản trong bộ nhớ (có thể mới hơn bản trên máy nếu lần ghi trước lỗi).
       if (nbGiai?.id !== id) {
         nbGiai = nbTimTrongKho(id)
-        nbLoi = null
+        nbLoi = nbLoiKhiMo(id)
       }
       nbHien()
     },

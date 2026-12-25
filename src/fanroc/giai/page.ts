@@ -5,8 +5,8 @@ import { brandStrip } from '../ui/brand.ts'
 import { xepHangBang } from './xep-hang.ts'
 import { QUY_MO, type BangCongKhai, type GiaiCongKhai, type GiaiTomTat, type TranDau } from './types.ts'
 import { dongDoi, ghepDoi, type DoiCo } from './sua.ts'
-import { GiaiApi, mayChu, type NoiBoTomTat } from './api.ts'
-import { dongLichWeb, dongXepHangWeb, ghiChuGiai, idTuHash } from './noi-bo-web.ts'
+import type { NoiBoTomTat } from './api.ts'
+import { apiNoiBoWeb, dongLichWeb, dongXepHangWeb, ghiChuGiai, idTuHash } from './noi-bo-web.ts'
 import { xepHangNoiBo, type DongXepHang, type GiaiNoiBo } from './noi-bo-giai.ts'
 import { NHA_KHOA_HOC, CHUNG_KET_MIN, goiYChungKet, laChungKet, soHostGoiY, vongBangXong, xemTruocChia } from './chung-ket.ts'
 
@@ -125,7 +125,7 @@ async function trangDanhSach() {
 
 // ── Tab Giải nội bộ (chỉ đọc): danh sách giải của mình + một giải (lịch, kết quả, xếp hạng do app gửi) ─────────
 
-const apiNb = () => new GiaiApi(mayChu(), null)
+const apiNb = () => apiNoiBoWeb()
 const loiNb = (e: unknown) => {
   const x = e as { status?: number; message?: string }
   if (x.status === 401) {

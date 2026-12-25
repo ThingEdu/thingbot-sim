@@ -3,6 +3,7 @@
 import type { DongXepHang, GiaiNoiBo } from './noi-bo-giai.ts'
 import type { TranNoiBo } from './noi-bo.ts'
 import { nhanGhe } from './noi-bo-nhan.ts'
+import { GiaiApi } from './api.ts'
 
 export const ghiChuGiai = 'Giải do nhóm tự tổ chức, điểm do máy của nhóm ghi.'
 
@@ -26,3 +27,9 @@ export function dongLichWeb(g: GiaiNoiBo, t: TranNoiBo): { luot: number; id: str
 export function dongXepHangWeb(x: DongXepHang): string[] {
   return [`${x.hang}${x.boc ? '*' : ''}`, x.ten, String(x.tong), String(x.tran), String(x.vang), String(x.caoNhat)]
 }
+
+/**
+ * API của tab «Giải nội bộ» trên trang web: cùng nguồn (đường dẫn tương đối, cookie phiên của trang) như tab Giải đấu ảo,
+ * nên chạy được trên bất kỳ máy chủ nào đang phục vụ trang (không gọi sang máy chủ TiFa mặc định).
+ */
+export const apiNoiBoWeb = (f?: typeof fetch): GiaiApi => new GiaiApi('', null, f)

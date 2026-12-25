@@ -92,3 +92,43 @@ export function taoKhoNoiBo(kv: KV | null): { ds(): MucLuu[]; luu(g: GiaiNoiBo):
     daDay: () => Object.keys(doc().giai).length >= TOI_DA_GIAI,
   }
 }
+
+export type KhoNoiBo = ReturnType<typeof taoKhoNoiBo>
+
+/**
+ * Kho trên máy + bản trong bộ nhớ của các giải chưa ghi được (lần ghi lỗi: đầy bộ nhớ trình duyệt, …). Suốt phiên app,
+ * ds() / tim() ưu tiên bản trong bộ nhớ ⇒ «Về danh sách» rồi mở lại không quay về bản cũ trên máy; mỗi lần luu() kế tiếp
+ * thử ghi lại, ghi được thì bỏ bản trong bộ nhớ. chuaGhi(id): giải còn chưa ghi xuống máy (màn giải giữ lời báo đỏ).
+ */
+export function taoKhoGiuChuaGhi(kho: KhoNoiBo): KhoNoiBo & { tim(id: string): GiaiNoiBo | null; chuaGhi(id: string): boolean } {
+  const nho = new Map<string, GiaiNoiBo>()
+  const ds = (): MucLuu[] => {
+    const tren = kho.ds().filter((m) => !nho.has(m.id))
+    const moi = [...nho.values()].map((g) => ({ id: g.id, giai: g }))
+    const tot = [...tren.filter((m): m is { id: string; giai: GiaiNoiBo } => 'giai' in m), ...moi].sort((a, b) => b.giai.taoLuc - a.giai.taoLuc)
+    return [...tot, ...tren.filter((m) => 'hong' in m)]
+  }
+  return {
+    ds,
+    luu(g) {
+      const ok = kho.luu(g)
+      if (ok) nho.delete(g.id)
+      else nho.set(g.id, g)
+      return ok
+    },
+    xoa(id) {
+      const coTren = kho.ds().some((m) => m.id === id)
+      const ok = coTren ? kho.xoa(id) : nho.has(id)
+      if (ok) nho.delete(id)
+      return ok
+    },
+    daDay: () => kho.daDay() || ds().length >= TOI_DA_GIAI,
+    tim(id) {
+      const g = nho.get(id)
+      if (g) return g
+      const m = kho.ds().find((x) => x.id === id)
+      return m && 'giai' in m ? m.giai : null
+    },
+    chuaGhi: (id) => nho.has(id),
+  }
+}

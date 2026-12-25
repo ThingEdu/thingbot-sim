@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chayTrenHost, gheChay, ketQuaTheoLich, kiemSoBan, nhanGhe, tenGheThat, viTriGhe } from './noi-bo.ts'
+import { chayTrenHost, gheChay, ketQuaTheoLich, kiemSoBan, nhanGhe, tenGheThat, tenPhongNoiBo, viTriGhe } from './noi-bo.ts'
 import { taoGiaiNoiBo, type GiaiNoiBo } from '../giai/noi-bo-giai.ts'
 import type { TranNoiBo } from '../giai/noi-bo.ts'
 
@@ -124,4 +124,25 @@ test('LAN mà bên Xanh không còn ai (chạy trên Host, tren mot-may): ghế 
   assert.deepEqual(gheChay(t, coMat, 'mot-may'), [{ kind: 'nguoi', p: 0 }, { kind: 'trong' }, { kind: 'nguoi', p: 1 }, { kind: 'ai' }])
   assert.deepEqual(kq.ghe[2], { diem: 120, phat: 2 })
   assert.deepEqual(kq.vang, [1])
+})
+
+test('tenPhongNoiBo: tên ngắn giữ nguyên; tên 60 ký tự rút gọn «…» để cả chuỗi ≤ 40 ký tự (đèn hiệu LAN cắt ở 40) và còn « · Trận n»', () => {
+  assert.equal(tenPhongNoiBo('Giải lớp 7A', 3), 'Giải lớp 7A · Trận 3')
+  const dai = [...'Giải giao hữu cuối năm học của câu lạc bộ robot trường Tiểu học Đông Hà'].slice(0, 60).join('')
+  assert.equal([...dai].length, 60)
+  for (const n of [1, 12, 120]) {
+    const s = tenPhongNoiBo(dai, n)
+    assert.ok([...s].length <= 40, `${s} dài ${[...s].length}`)
+    assert.ok(s.endsWith(`… · Trận ${n}`), s)
+    assert.ok(dai.startsWith(s.slice(0, s.indexOf('…'))), s)
+  }
+  assert.equal([...tenPhongNoiBo(dai, 12)].length, 40)
+  // Vừa khít 40 ⇒ không rút gọn
+  const vua = 'x'.repeat(40 - ' · Trận 5'.length)
+  assert.equal(tenPhongNoiBo(vua, 5), `${vua} · Trận 5`)
+  // Dấu tổ hợp (NFD) không bị cắt rời khỏi chữ: đếm theo dạng NFC
+  const nfd = 'Ệ'.normalize('NFD').repeat(35)
+  const r = tenPhongNoiBo(nfd, 2)
+  assert.ok([...r].length <= 40)
+  assert.ok(r.startsWith('Ệ'), r)
 })

@@ -6,6 +6,7 @@ import { docTenNguoi, taoGiaiNoiBo, tranKe, xemTruoc, xepHangNoiBo, chuaLuu, typ
 import { nguoiCua, type KieuGiai, type TranNoiBo } from '../giai/noi-bo.ts'
 import { taoIdGiai, type MucLuu } from '../giai/noi-bo-luu.ts'
 import { multText } from './tournament.ts'
+import { chepChu } from './chep.ts'
 
 export type NoiBoView = 'ds' | 'tao' | 'giai' | 'diem-danh' | 'ket-qua'
 
@@ -21,6 +22,22 @@ function demBen(t: TranNoiBo, coMat: number[]): { host: number; tram: number } {
     return 'nguoi' in x && coMat.includes(x.nguoi) ? 1 : 0
   }
   return { host: co(0) + co(2), tram: co(1) + co(3) }
+}
+
+/** Đèn hiệu LAN (src-tauri/src/lan.rs parse_beacon) chỉ giữ 40 ký tự (code point, `chars().take(40)`) của tên phòng. */
+export const TEN_PHONG_TOI_DA = 40
+
+/**
+ * Tên phòng LAN của trận thứ n (1-based, như cột «Trận n» của lịch): «<tên giải> · Trận n», tổng ≤ TEN_PHONG_TOI_DA code
+ * point. Tên giải dài thì rút gọn và thêm «…» để luôn còn « · Trận n» (máy trạm nhận đúng trận). Đếm trên dạng NFC để dấu
+ * tổ hợp không bị cắt rời khỏi chữ.
+ */
+export function tenPhongNoiBo(tenGiai: string, n: number): string {
+  const duoi = ` · Trận ${n}`
+  const ten = [...tenGiai.normalize('NFC')]
+  const conLai = TEN_PHONG_TOI_DA - [...duoi].length
+  if (ten.length <= conLai) return ten.join('') + duoi
+  return ten.slice(0, Math.max(0, conLai - 1)).join('').trimEnd() + '…' + duoi
 }
 
 /** LAN mà bên Xanh không còn ai có mặt ⇒ trận chạy ngay trên máy Host (không mở phòng). Một máy: luôn false. */
@@ -132,6 +149,8 @@ export interface NoiBoState {
   ketQua?: { kq: KetQuaTran; rotMang?: string }
   trangThaiLuu?: string
   loi?: string
+  /** Lời báo trung tính trên màn giải (không phải lỗi), vd. «Máy chủ đang giữ bản mới hơn của giải này». */
+  ghiChu?: string
   /** Địa chỉ trang web của giải để chép (app desktop chưa được mở link này bằng trình duyệt). */
   lienKet?: string
 }
@@ -343,9 +362,11 @@ export function createNoiBoScreen(root: HTMLElement, act: NoiBoActions): NoiBoSc
     const luu = el('span', 'nb-luu', trang)
     luu.dataset.k = trang === 'Có trận mới chưa lưu' ? 'moi' : trang.startsWith('Đã lưu') ? 'xong' : 'chua'
     const tbl = el('table', 'nb-tbl')
-    for (const t of g.lich) {
+    g.lich.forEach((t, i) => {
       const kq = g.ketQua[t.id]
-      const tr = row(`Lượt ${t.luot} · ${t.id}`)
+      // «Trận n» = số trận trong tên phòng LAN (tenPhongNoiBo) để trọng tài đối chiếu phòng.
+      const tr = row(`Trận ${i + 1} · Lượt ${t.luot}`)
+      tr.dataset.tran = String(i + 1)
       const doi = (a: number, b: number, cls: string) => {
         const c = el('td', cls, `${nhanGhe(g, t, a)} + ${nhanGhe(g, t, b)}`)
         return c
@@ -357,7 +378,7 @@ export function createNoiBoScreen(root: HTMLElement, act: NoiBoActions): NoiBoSc
       tr.append(dc, nut)
       if (t.id === ke && g.ketThuc === null) tr.dataset.ke = 'true'
       tbl.append(tr)
-    }
+    })
     // Kết thúc: bấm hai lần; Xoá: gõ lại tên.
     let kt: HTMLButtonElement
     const nhacKt = el('div', 'nb-err')
@@ -393,7 +414,7 @@ export function createNoiBoScreen(root: HTMLElement, act: NoiBoActions): NoiBoSc
       o.onfocus = () => o.select()
       const chep = btn('Sao chép', () => {
         o.select()
-        void navigator.clipboard?.writeText(o.value).catch(() => document.execCommand('copy'))
+        chepChu(o.value, () => document.execCommand('copy'))
       }, undefined, 'sao-chep')
       const r = el('div', 'nb-row')
       r.append(el('span', 'nb-cap', 'Mở trên trình duyệt:'), o, chep)
@@ -402,7 +423,8 @@ export function createNoiBoScreen(root: HTMLElement, act: NoiBoActions): NoiBoSc
     const cuoi = el('div', 'nb-row')
     if (g.ketThuc === null) cuoi.append(kt, nhacKt)
     cuoi.append(xoaTen, xoa)
-    return [el('h1', undefined, g.ten), tt, ...loi(s), hanh, ...lk, tbl, ...bang(g), cuoi, acts(btn('Về danh sách', () => act.veDs(), undefined, 've-ds'))]
+    const ghiChu = s.ghiChu ? [Object.assign(el('div', 'nb-cap', s.ghiChu), { role: 'status' })] : []
+    return [el('h1', undefined, g.ten), tt, ...loi(s), ...ghiChu, hanh, ...lk, tbl, ...bang(g), cuoi, acts(btn('Về danh sách', () => act.veDs(), undefined, 've-ds'))]
   }
   const thiTran = (g: GiaiNoiBo, tranId: string) => show('diem-danh', { giai: g, tranId })
 

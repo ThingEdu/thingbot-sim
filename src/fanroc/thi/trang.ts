@@ -5,6 +5,7 @@
 import { choCongBo, doiChuaXong, dongHang } from './bang.ts'
 import { DIEM_LAI, DIEM_LAP_TRINH, MAU_LAI_TAY, MAU_LAP_TRINH, TEN_MAU, deTuForm, goiYDe, type DeForm, type MauLaiTay, type MauLapTrinh } from './soan.ts'
 import type { LuotCongKhai } from './types.ts'
+import { chepChu } from '../ui/chep.ts'
 
 const app = document.getElementById('app')!
 
@@ -427,7 +428,7 @@ async function trangLuot(id: string): Promise<void> {
     } else if (t.hasAttribute('data-chep')) {
       const u = dieu.querySelector<HTMLInputElement>('[data-url]')!
       u.select()
-      void navigator.clipboard?.writeText(u.value).catch(() => document.execCommand('copy'))
+      chepChu(u.value, () => document.execCommand('copy'))
       t.textContent = 'Đã chép'
       setTimeout(() => { t.textContent = 'Chép' }, 1500)
     }

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { taoGiaiNoiBo, ghiKetQua, type KetQuaTran } from './noi-bo-giai.ts'
-import { KHOA_HONG, KHOA_NOI_BO, TOI_DA_GIAI, hopLeGiai, taoIdGiai, taoKhoNoiBo } from './noi-bo-luu.ts'
+import { KHOA_HONG, KHOA_NOI_BO, TOI_DA_GIAI, hopLeGiai, taoIdGiai, taoKhoNoiBo, taoKhoGiuChuaGhi } from './noi-bo-luu.ts'
 
 const fakeKV = () => {
   const m = new Map<string, string>()
@@ -156,4 +156,34 @@ test('xoa("constructor") / id nguyên mẫu ⇒ false; khoá ≠ id trong giải
   raw.giai.bbbbbbbbbb = raw.giai.aaaaaaaaaa // khoá b nhưng giai.id = a
   kv.m.set(KHOA_NOI_BO, JSON.stringify(raw))
   assert.deepEqual(taoKhoNoiBo(kv).ds().map((m) => 'hong' in m ? m.id + '!' : m.id), ['aaaaaaaaaa', 'bbbbbbbbbb!'])
+})
+
+test('taoKhoGiuChuaGhi: ghi lỗi ⇒ bản trong bộ nhớ thắng bản cũ trên máy (ds, tim) cho tới lần ghi được', () => {
+  const kv = fakeKV()
+  let hong = false
+  const kvHong = { getItem: kv.getItem, setItem: (k: string, v: string) => { if (hong) throw new Error('quota'); kv.setItem(k, v) } }
+  const k = taoKhoGiuChuaGhi(taoKhoNoiBo(kvHong))
+  const g0 = tao('aaaaaaaaaa')
+  assert.equal(k.luu(g0), true)
+  hong = true
+  const g1 = ghiKetQua(g0, T1, kq(9))
+  assert.equal(k.luu(g1), false)
+  assert.equal(k.chuaGhi(g0.id), true)
+  // «Về danh sách» rồi mở lại: vẫn là bản có kết quả trận T1
+  assert.deepEqual(k.tim(g0.id), g1)
+  assert.deepEqual(k.ds(), [{ id: g0.id, giai: g1 }])
+  // Giải mới chưa ghi được cũng hiện trong danh sách (mới nhất trước)
+  const b = tao('bbbbbbbbbb', 2000)
+  assert.equal(k.luu(b), false)
+  assert.deepEqual(k.ds().map((m) => m.id), ['bbbbbbbbbb', 'aaaaaaaaaa'])
+  // Máy ghi lại được: lần thay đổi kế tiếp ghi xuống, hết cờ chưa ghi
+  hong = false
+  const g2 = ghiKetQua(g1, T2, kq(4))
+  assert.equal(k.luu(g2), true)
+  assert.equal(k.chuaGhi(g0.id), false)
+  assert.deepEqual(taoKhoNoiBo(kv).ds().find((m) => m.id === g0.id), { id: g0.id, giai: g2 })
+  // Xoá giải chỉ có trong bộ nhớ ⇒ biến khỏi danh sách
+  k.xoa('bbbbbbbbbb')
+  assert.deepEqual(k.ds().map((m) => m.id), ['aaaaaaaaaa'])
+  assert.equal(k.tim('bbbbbbbbbb'), null)
 })

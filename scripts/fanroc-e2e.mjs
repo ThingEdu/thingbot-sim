@@ -2511,6 +2511,59 @@ async function noiBoTests() {
     for (let i = errors.length - 1; i >= 0; i--) if (/ERR_INTERNET_DISCONNECTED/.test(errors[i])) errors.splice(i, 1)
     return `lỗi mạng ⇒ báo, giải nguyên sau tải lại · trả lời ⇒ Đã lưu, PUT ${sent.url.replace(/^https?:\/\/[^/]+/, '')} (ungDung ${sent.body.ungDung})`
   })
+
+  await test('NB4 Giải nội bộ ghi máy lỗi ⇒ giải trong bộ nhớ còn nguyên qua «Về danh sách» / màn chính, báo đỏ giữ; ghi được lại ⇒ hết báo; máy chủ giữ bản mới hơn ⇒ lời nhắc, không «Đã lưu»; cột «Trận n»', async (page) => {
+    await page.addInitScript(() => localStorage.setItem('fanroc.giai.token', 'e2e-token'))
+    await open(page)
+    const { id } = await nbTao(page, { ten: 'Giải ghi lỗi', cach: 'mot-may', kieu: '1v1', ai: true, tran: 1, nguoi: ['An', 'Bình'] })
+    const so = await nbScr(page).locator('tr[data-tran]').evaluateAll((rs) => rs.map((r) => r.firstElementChild.textContent))
+    expect(so.length >= 1 && so.every((x, i) => x.startsWith(`Trận ${i + 1} · Lượt `)), `cột trận: ${so.join(' | ')}`)
+    // Bộ nhớ trình duyệt từ chối ghi giải nội bộ (đầy, …).
+    await page.evaluate(() => {
+      const goc = Storage.prototype.setItem
+      window.__nbGoc = goc
+      Storage.prototype.setItem = function (k, v) { if (k === 'tifa.noiBo.v1') throw new DOMException('đầy', 'QuotaExceededError'); return goc.call(this, k, v) }
+    })
+    const tranId = await page.evaluate(() => window.__fanroc.noiBo.giai.lich[0].id)
+    await nbScr(page).locator(`button[data-key="thi-${tranId}"]`).click()
+    for (const cb of await nbScr(page).locator('.nb-dd input[type="checkbox"]').all()) await cb.setChecked(false)
+    await nbScr(page).locator('button[data-key="vao-tran"]', { hasText: 'Ghi vắng cả trận' }).click()
+    await nbScr(page).locator('.nb-err', { hasText: 'Không lưu được giải' }).waitFor({ timeout: 5000 })
+    const coKq = () => page.evaluate((t) => !!window.__fanroc.noiBo.giai?.ketQua[t], tranId)
+    const tren = () => page.evaluate(([id, t]) => !!window.__fanroc.noiBo.ds().find((m) => m.id === id)?.giai?.ketQua[t], [id, tranId])
+    // Về danh sách ⇒ mở lại: vẫn có kết quả, vẫn báo đỏ.
+    await nbScr(page).locator('button[data-key="ve-ds"]').click()
+    await nbScr(page).locator(`button[data-key="giai-${id}"]`).click()
+    expect(await coKq(), 'mở lại sau «Về danh sách» mất kết quả vừa ghi')
+    expect(await nbScr(page).locator('.nb-err', { hasText: 'Không lưu được giải' }).isVisible(), 'mở lại không còn báo đỏ «Không lưu được giải»')
+    // Về màn chính ⇒ ô Giải nội bộ ⇒ mở lại: vẫn còn.
+    await nbScr(page).locator('button[data-key="ve-ds"]').click()
+    await nbScr(page).locator('button[data-key="home"]').click()
+    await page.locator('.hm-tile[data-tile="noibo"]').click()
+    await nbScr(page).locator(`button[data-key="giai-${id}"]`).click()
+    expect(await coKq(), 'mở lại từ màn chính mất kết quả vừa ghi')
+    // Máy ghi lại được: thay đổi kế tiếp (Kết thúc giải) ghi cả bản trong bộ nhớ, hết báo đỏ.
+    await page.evaluate(() => (Storage.prototype.setItem = window.__nbGoc))
+    await nbScr(page).locator('button[data-key="ket-thuc"]').click()
+    await nbScr(page).locator('button[data-key="ket-thuc"]').click()
+    await nbScr(page).locator('[data-role="podium"]').waitFor({ timeout: 5000 })
+    expect(await tren(), 'ghi lại được mà bản trên máy chưa có kết quả')
+    expect(!(await nbScr(page).locator('.nb-err', { hasText: 'Không lưu được giải' }).count()), 'ghi được rồi vẫn báo đỏ')
+    // Máy chủ trả phienBan lớn hơn ⇒ lời nhắc trung tính, daLuu không đổi.
+    const API = 'https://tifa.thing.io.vn/api/noi-bo/**'
+    const origin = new URL(URL_).origin
+    const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type, authorization', 'access-control-allow-methods': 'PUT, GET, OPTIONS' }
+    await page.route(API, (r) => {
+      if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors })
+      return r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify({ phienBan: 99, luc: Date.now() }) })
+    })
+    await nbScr(page).locator('button[data-key="luu-thanh-tich"]').click()
+    await nbScr(page).locator('.nb-cap', { hasText: 'Máy chủ đang giữ bản mới hơn của giải này' }).waitFor({ timeout: 10000 })
+    const daLuu = await page.evaluate((id) => [window.__fanroc.noiBo.giai.daLuu, window.__fanroc.noiBo.ds().find((m) => m.id === id)?.giai?.daLuu], id)
+    const chip = await nbScr(page).locator('.nb-luu').innerText()
+    expect(daLuu[0] === null && daLuu[1] === null && chip === 'Chưa lưu', `daLuu ${JSON.stringify(daLuu)} · ${chip}`)
+    return `ghi lỗi ⇒ còn kết quả qua Về danh sách / màn chính · ghi lại được ⇒ hết báo · máy chủ mới hơn ⇒ nhắc, «${chip}» · ${so.join(' | ')}`
+  })
 }
 
 // ---------- Ban tổ chức + trọng tài điện thoại (spec 2026-11-18-fanroc-btc-trong-tai-design.md) ----------

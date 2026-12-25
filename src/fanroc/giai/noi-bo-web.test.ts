@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ghiKetQua, taoGiaiNoiBo, type KetQuaTran } from './noi-bo-giai.ts'
-import { dongLichWeb, dongXepHangWeb, idTuHash } from './noi-bo-web.ts'
+import { apiNoiBoWeb, dongLichWeb, dongXepHangWeb, idTuHash } from './noi-bo-web.ts'
 
 const g0 = taoGiaiNoiBo({ ten: 'Giải', cach: 'lan', kieu: '1v1', ai: { bat: true, muc: 'medium' }, nguoi: ['An', 'Bình', 'Chi', 'Dũng'], tranMoiNguoi: 2, seed: 3, id: 'abcdefghij', now: 1 })
 const kq = (vang: number[]): Omit<KetQuaTran, 'lanThi'> => ({ ghe: [{ diem: 10, phat: 0 }, { diem: 20, phat: 0 }, { diem: 0, phat: 0 }, { diem: 0, phat: 0 }], diemTran: 20, heSo: 100, vang, luc: 5 })
@@ -43,4 +43,17 @@ test('dongXepHangWeb: giữ nguyên số của máy chủ, đúng thứ tự c�
 
 test('idTuHash: từ chối id sai (hoa, ký tự lạ, quá dài, tiền tố khác)', () => {
   for (const h of ['#noi-bo/ABCDEFGHIJ', '#noi-bo/abcdefghi!', '#noi-bo/abcdefghijk', '#giai/abcdefghij', 'noi-bo/abcdefghij', '#noi-bo/']) assert.equal(idTuHash(h), null, h)
+})
+
+test('apiNoiBoWeb: gọi cùng nguồn (đường dẫn tương đối), cookie phiên, không Bearer', async () => {
+  const goi: { url: string; init: RequestInit }[] = []
+  const f = (async (url: string, init: RequestInit) => {
+    goi.push({ url, init })
+    return new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } })
+  }) as unknown as typeof fetch
+  const api = apiNoiBoWeb(f)
+  await api.dsNoiBo()
+  await api.xemNoiBo('abcdefghij')
+  assert.deepEqual(goi.map((x) => x.url), ['/api/noi-bo', '/api/noi-bo/abcdefghij'])
+  assert.ok(goi.every((x) => x.init.credentials === 'include' && !(x.init.headers as Record<string, string>).authorization))
 })
