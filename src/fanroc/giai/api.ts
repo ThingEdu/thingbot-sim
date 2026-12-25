@@ -1,5 +1,6 @@
 // Gọi API giải đấu ảo của máy chủ TiFa từ máy Host (bản desktop dùng Bearer; bản web cùng nguồn dùng cookie).
 import type { GiaiCongKhai, GiaiTomTat, TranDau } from './types.ts'
+import { xepHangNoiBo, type DongXepHang, type GiaiNoiBo } from './noi-bo-giai.ts'
 
 export const MAY_CHU = 'https://tifa.thing.io.vn'
 
@@ -27,6 +28,9 @@ export function maMay(kv: Pick<Storage, 'getItem' | 'setItem'> | null = (() => {
 }
 /** Tình trạng nhận bảng của các bảng tài khoản này làm Host: máy này giữ, máy khác giữ; không có = chưa ai nhận. */
 export type NhanBang = Record<string, 'may-nay' | 'may-khac'>
+
+/** Một dòng trong danh sách giải nội bộ đã lưu trên máy chủ (đúng trường `tomTat` của noi-bo.mjs). */
+export type NoiBoTomTat = { id: string; ten: string; kieu: string; cach: string; soNguoi: number; soTran: number; daThi: number; ketThuc: number | null; luuLuc: number; chuSoHuu: string }
 
 export class LoiApi extends Error {
   readonly status: number
@@ -82,4 +86,11 @@ export class GiaiApi {
   async guiKetQua(id: string, bangId: string, tranId: string, kq: KetQuaGui): Promise<void> {
     await this.goi(`/api/giai/${encodeURIComponent(id)}/bang/${encodeURIComponent(bangId)}/ket-qua/${encodeURIComponent(tranId)}`, { method: 'PUT', body: JSON.stringify(kq) })
   }
+  /** Nộp cả giải nội bộ một lần (máy chủ ghi đè theo phienBan); `daLuu` chỉ có ở máy khách nên bỏ. */
+  luuNoiBo(g: GiaiNoiBo, ungDung: string): Promise<{ phienBan: number; luc: number }> {
+    const { daLuu: _bo, ...than } = g
+    return this.goi(`/api/noi-bo/${encodeURIComponent(g.id)}`, { method: 'PUT', body: JSON.stringify({ ...than, ungDung, xepHang: xepHangNoiBo(g) }) })
+  }
+  dsNoiBo(): Promise<NoiBoTomTat[]> { return this.goi('/api/noi-bo') }
+  xemNoiBo(id: string): Promise<GiaiNoiBo & { xepHang: DongXepHang[]; chuSoHuu: string }> { return this.goi(`/api/noi-bo/${encodeURIComponent(id)}`) }
 }
