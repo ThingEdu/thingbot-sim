@@ -93,24 +93,39 @@ test('xếp hạng: giải 4 người 1v1 xong hết ⇒ tran = tranMoiNguoi, kh
   for (const r of h) { assert.equal(r.tran, 3); assert.equal(r.vang, 0) }
 })
 
-test('xếp hạng: người đá bù không tính; người vắng tính 0 điểm', () => {
-  const g0 = tao({ n: 5 }) // 5 người 1v1 ⇒ có trận đá bù
-  const tb = g0.lich.find((t) => t.daBu.length)!
-  const bu = tb.daBu[0]
-  const tc = g0.lich.find((t) => !t.daBu.length && nguoiCua(t).length)!
-  const vg = nguoiCua(tc)[0]
-  let g = ghiKetQua(g0, tb.id, kqDiem([20, 20, 20, 20]))
-  g = ghiKetQua(g, tc.id, kqDiem([20, 20, 20, 20], { vang: [vg] }))
+test('xếp hạng: người đá bù không tính; người vắng tính 0 điểm (ví dụ cố định seed 1)', () => {
+  const g0 = tao({ n: 5 })
+  // lịch cố định: t1-1 = người 2 (Đỏ) vs người 1 (Xanh); t1-3 = người 4 vs người 2, người 2 đá bù
+  assert.deepEqual(g0.lich[0].ghe.slice(0, 2), [{ nguoi: 2 }, { nguoi: 1 }])
+  assert.deepEqual(g0.lich[2].ghe.slice(0, 2), [{ nguoi: 4 }, { nguoi: 2 }])
+  assert.deepEqual(g0.lich[2].daBu, [2])
+  let g = ghiKetQua(g0, 't1-1', kqDiem([20, 20, 20, 20], { vang: [1] })) // người 1 vắng
+  g = ghiKetQua(g, 't1-3', kqDiem([30, 30, 30, 30]))
   const h = xepHangNoiBo(g)
-  const dong = (i: number) => h.find((r) => r.nguoi === i)!
-  // đếm trận của người đá bù: trận khác (nếu có) không tính; ở đây chỉ kiểm trận tb
-  const dBu = nguoiCua(tb).filter((p) => p !== bu)
-  for (const p of dBu) if (p !== vg) assert.ok(dong(p).tran >= 1)
-  assert.equal(dong(vg).vang, 1)
-  assert.equal(dong(vg).tran, 1)
-  assert.equal(dong(vg).tong, 0)
-  assert.equal(dong(bu).tran, bu === vg ? 1 : 0, 'người đá bù không được tính trận đó')
-  assert.equal(dong(bu).tong, 0)
+  const theoNguoi = (f: (r: (typeof h)[number]) => number) => [0, 1, 2, 3, 4].map((i) => f(h.find((r) => r.nguoi === i)!))
+  assert.deepEqual(theoNguoi((r) => r.tran), [0, 1, 1, 0, 1])
+  assert.deepEqual(theoNguoi((r) => r.vang), [0, 1, 0, 0, 0])
+  assert.deepEqual(theoNguoi((r) => r.tong), [0, 0, 20, 0, 30]) // người 2 chỉ tính t1-1; người 1 vắng = 0
+})
+
+test('xếp hạng: người vắng có hệ số 0 ⇒ thua người cùng tổng, cùng điểm cao nhất', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const g0 = tao({ n: 2, tranMoiNguoi: 2, seed })
+    const [t1, t2] = g0.lich
+    const [x, y] = nguoiCua(t1) // x vắng ở trận 2
+    const gheY = (t: typeof t1) => t.ghe.findIndex((e) => 'nguoi' in e && e.nguoi === y)
+    let g = ghiKetQua(g0, t1.id, kqDiem([20, 20, 20, 20])) // cả hai 20 điểm, hệ số 100
+    const ghe2 = kqDiem([0, 0, 0, 0], { vang: [x], diemTran: 0 })
+    assert.ok(gheY(t2) >= 0)
+    g = ghiKetQua(g, t2.id, ghe2) // y có mặt 0 điểm hệ số 100; x vắng
+    const h = xepHangNoiBo(g)
+    const dx = h.find((r) => r.nguoi === x)!
+    const dy = h.find((r) => r.nguoi === y)!
+    assert.equal(dx.tong, dy.tong)
+    assert.equal(dx.caoNhat, dy.caoNhat)
+    assert.ok(dy.hang < dx.hang, `seed ${seed}: người có mặt phải hơn người vắng`)
+    assert.equal(dx.boc, false)
+  }
 })
 
 test('ghiVangCa + ketThucGiai: trận chưa thi thành vắng, mọi dòng đủ tran', () => {
