@@ -1,4 +1,4 @@
-# Bộ cài TiFa (ThingBot FanRoc Challenge) (Tauri 2) cho macOS (universal: Apple Silicon + Intel) và Windows (.msi + .exe).
+# Bộ cài TiFa (ThingBot FanRoc Challenge) (Tauri 2) cho macOS (universal: Apple Silicon + Intel), Windows (.msi + .exe) và Linux (.deb, .rpm, .AppImage).
 # Chạy khi đẩy tag `fanroc-v*`: dựng trên máy chủ GitHub rồi gắn bộ cài vào bản phát hành cùng tên tag.
 # Trang game cần mã ThingBlock (vite.config.ts, public/media) ở thư mục anh em ../thingblock-editor-sim — tải đúng
 # commit đang dùng khi dựng bản này (THINGBLOCK_REF).
@@ -27,6 +27,10 @@ jobs:
           - os: windows-latest
             args: ''
             rust_targets: ''
+          # Ubuntu 22.04 để bộ cài chạy được trên các bản Linux cũ hơn (glibc 2.35): ra .deb, .rpm, .AppImage.
+          - os: ubuntu-22.04
+            args: ''
+            rust_targets: ''
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -51,6 +55,12 @@ jobs:
         run: |
           rm -f public/media
           cp -r ../thingblock-editor-sim/packages/scratch-blocks/media public/media
+
+      - name: Thư viện dựng (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -99,6 +109,7 @@ jobs:
 
             - macOS: tải `.dmg`, kéo TiFa vào Applications. Bản dựng có chứng chỉ Apple của Rogo thì mở thẳng; bản chưa ký: lần đầu bấm chuột phải › Mở (Open) › Mở.
             - Windows: tải `.msi` hoặc `-setup.exe`. Ứng dụng chưa ký: nếu SmartScreen chặn, bấm "More info" › "Run anyway".
+            - Linux: Ubuntu/Debian tải `.deb` (`sudo apt install ./TiFa_*.deb`); Fedora tải `.rpm`; bản khác tải `.AppImage`, cho phép chạy (`chmod +x`) rồi mở.
           releaseDraft: false
           prerelease: false
           tauriScript: npx tauri
