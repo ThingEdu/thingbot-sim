@@ -49,6 +49,63 @@ export function kiemSoBan(g: GiaiNoiBo, t: TranNoiBo, coMat: number[], host: 1 |
   return null
 }
 
+// ---- Ghế thật của một trận (thuần; main.ts dựng trận và ghi kết quả bằng các hàm này) ----
+export type CachChay = 'mot-may' | 'lan'
+export type GheChay = { kind: 'nguoi'; p: 0 | 1 } | { kind: 'ai' } | { kind: 'trong' }
+const coMatO = (t: TranNoiBo, coMat: number[], k: number) => {
+  const x = t.ghe[k]
+  return 'nguoi' in x && coMat.includes(x.nguoi)
+}
+
+/**
+ * Ghế thật i ⇒ chỉ số ghế k trong lịch. Tại chỗ (Một máy, hoặc trận LAN chạy trên Host): như lịch. LAN: mỗi liên minh
+ * dồn bạn có mặt lên ô đầu (Đỏ0 / Xanh0) khi ô đầu của lịch không có ai mà ô sau có, vì máy một bạn lái ô 0 / ô 1.
+ */
+export function viTriGhe(t: TranNoiBo, coMat: number[], tren: CachChay): number[] {
+  const v = [0, 1, 2, 3]
+  if (tren === 'lan') {
+    for (const [a, b] of [[0, 2], [1, 3]]) {
+      if (!coMatO(t, coMat, a) && coMatO(t, coMat, b)) [v[a], v[b]] = [b, a]
+    }
+  }
+  return v
+}
+
+/** Ai lái ghế thật i. Tại chỗ: bạn có mặt thứ nhất / thứ hai trên máy = bạn 0 / 1. LAN: ô 0, 1 = bạn 0 của mỗi máy; ô 2, 3 = bạn 1. */
+export function gheChay(t: TranNoiBo, coMat: number[], tren: CachChay): GheChay[] {
+  let p = 0
+  return viTriGhe(t, coMat, tren).map((k, i): GheChay => {
+    const x = t.ghe[k]
+    if (coMatO(t, coMat, k)) {
+      const q = tren === 'lan' ? (i < 2 ? 0 : 1) : p++
+      if (q <= 1) return { kind: 'nguoi', p: q as 0 | 1 }
+    }
+    return 'ai' in x ? { kind: 'ai' } : { kind: 'trong' }
+  })
+}
+
+/** Tên ghế thật i theo lịch; bạn vắng ghi «(vắng)» (ghế đó là ghế trống). */
+export function tenGheThat(g: GiaiNoiBo, t: TranNoiBo, coMat: number[], i: number, tren: CachChay = 'mot-may'): string {
+  const k = viTriGhe(t, coMat, tren)[i]
+  const x = t.ghe[k]
+  return 'nguoi' in x && !coMat.includes(x.nguoi) ? `${g.nguoi[x.nguoi]} (vắng)` : nhanGhe(g, t, k)
+}
+
+/**
+ * Kết quả trận theo ghế của lịch từ kết quả theo ghế thật (`gheThat[i]` = điểm / phạt của ghế thật i, như giaiXacNhan):
+ * ghế lịch k nhận ghế thật viTriGhe(...).indexOf(k); bạn vắng 0 điểm 0 phạt; `vang` = người của trận không có mặt.
+ */
+export function ketQuaTheoLich(t: TranNoiBo, coMat: number[], tren: CachChay, gheThat: { diem: number; phat: number }[], diemTran: number, heSo: number, luc: number): Omit<KetQuaTran, 'lanThi'> {
+  const v = viTriGhe(t, coMat, tren)
+  const ghe = [0, 1, 2, 3].map((k) => {
+    const x = t.ghe[k]
+    if ('nguoi' in x && !coMat.includes(x.nguoi)) return { diem: 0, phat: 0 }
+    const r = gheThat[v.indexOf(k)]
+    return { diem: r.diem, phat: r.phat }
+  }) as KetQuaTran['ghe']
+  return { ghe, diemTran, heSo, vang: nguoiCua(t).filter((p) => !coMat.includes(p)), luc }
+}
+
 /**
  * Hành động theo màn gọi:
  * - ve(): CHỈ ở màn danh sách, nút «Về màn chính» (về trang chủ).
@@ -80,6 +137,8 @@ export interface NoiBoState {
   ketQua?: { kq: KetQuaTran; rotMang?: string }
   trangThaiLuu?: string
   loi?: string
+  /** Địa chỉ trang web của giải để chép (app desktop chưa được mở link này bằng trình duyệt). */
+  lienKet?: string
 }
 
 const CSS = `
@@ -96,6 +155,7 @@ const CSS = `
 .nb-pod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;max-width:620px;margin:10px 0}
 .nb-step{text-align:center;border-radius:10px 10px 0 0;padding:10px 6px;display:grid;gap:4px;color:#221}.nb-step b{font:900 28px/1 var(--font)}
 .nb-step[data-rank="1"]{background:linear-gradient(180deg,#ffd23f,#c98a00);min-height:160px}.nb-step[data-rank="2"]{background:linear-gradient(180deg,#e4e8f0,#8f97a8);min-height:120px}.nb-step[data-rank="3"]{background:linear-gradient(180deg,#f0a46a,#9a5524);min-height:90px}
+.nb-in input.nb-lk{min-width:320px;flex:1;max-width:560px}
 .nb-dd{display:grid;gap:6px;margin:10px 0}.nb-dd label{display:flex;gap:8px;align-items:center;font-weight:700}
 `
 
@@ -329,10 +389,25 @@ export function createNoiBoScreen(root: HTMLElement, act: NoiBoActions): NoiBoSc
     const luuTT = btn('Lưu thành tích', act.luuThanhTich, 'main', 'luu-thanh-tich')
     luuTT.disabled = Object.keys(g.ketQua).length === 0
     const hanh = acts(luuTT, ...(g.daLuu ? [btn('Xem trên web', act.xemWeb, undefined, 'xem-web')] : []))
+    const lk: HTMLElement[] = []
+    if (s.lienKet) {
+      const o = el('input', 'nb-lk')
+      o.readOnly = true
+      o.value = s.lienKet
+      o.setAttribute('aria-label', 'Địa chỉ trang web của giải')
+      o.onfocus = () => o.select()
+      const chep = btn('Sao chép', () => {
+        o.select()
+        void navigator.clipboard?.writeText(o.value).catch(() => document.execCommand('copy'))
+      }, undefined, 'sao-chep')
+      const r = el('div', 'nb-row')
+      r.append(el('span', 'nb-cap', 'Mở trên trình duyệt:'), o, chep)
+      lk.push(r)
+    }
     const cuoi = el('div', 'nb-row')
     if (g.ketThuc === null) cuoi.append(kt, nhacKt)
     cuoi.append(xoaTen, xoa)
-    return [el('h1', undefined, g.ten), tt, ...loi(s), hanh, tbl, ...bang(g), cuoi, acts(btn('Về danh sách', () => act.veDs(), undefined, 've-ds'))]
+    return [el('h1', undefined, g.ten), tt, ...loi(s), hanh, ...lk, tbl, ...bang(g), cuoi, acts(btn('Về danh sách', () => act.veDs(), undefined, 've-ds'))]
   }
   const thiTran = (g: GiaiNoiBo, tranId: string) => show('diem-danh', { giai: g, tranId })
 

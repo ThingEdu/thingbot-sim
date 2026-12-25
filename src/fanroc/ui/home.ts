@@ -21,19 +21,19 @@ export const LINKS: readonly HomeLink[] = ['rules', 'robots']
 export type HomeItem = TileId | HomeLink
 
 /**
- * Lưới ô của màn chính (máy tính): Giải đấu chiếm cột trái hai hàng; hàng trên Trận lẻ · Đấu tập rồi Nhiệm vụ; hàng
- * dưới Xưởng lập trình rồi Thi qua mạng LAN. Phím mũi tên đi theo lưới đó; đi ra ngoài lưới thì đứng yên.
+ * Lưới ô của màn chính (máy tính), 3 cột: Giải đấu chiếm cột trái hai hàng; hàng trên Trận lẻ · Đấu tập rồi Nhiệm vụ;
+ * hàng giữa Xưởng lập trình rồi Thi qua mạng LAN; hàng cuối Giải đấu ảo · Thi online, Thi nhiệm vụ, Giải nội bộ; dưới
+ * cùng hàng mục nhỏ Luật chơi · Robot mẫu. Phím mũi tên đi theo lưới đó; đi ra ngoài lưới thì đứng yên.
  */
 const MOVES: Record<HomeItem, Partial<Record<'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight', HomeItem>>> = {
   tournament: { ArrowRight: 'match', ArrowDown: 'online' },
   match: { ArrowLeft: 'tournament', ArrowRight: 'missions', ArrowDown: 'workshop' },
   missions: { ArrowLeft: 'match', ArrowDown: 'lan' },
-  workshop: { ArrowUp: 'match', ArrowLeft: 'tournament', ArrowRight: 'lan', ArrowDown: 'online' },
-  lan: { ArrowUp: 'missions', ArrowLeft: 'workshop', ArrowDown: 'online' },
-  online: { ArrowUp: 'workshop', ArrowRight: 'thi', ArrowDown: 'rules' },
-  // Thi nhiệm vụ: ô cạnh "Giải đấu ảo · Thi online" (cột phải của hàng cuối).
-  thi: { ArrowUp: 'lan', ArrowLeft: 'online', ArrowRight: 'noibo', ArrowDown: 'robots' },
-  // Giải nội bộ: ô cuối hàng cuối, bên phải Thi nhiệm vụ (spec 2026-12-25 §6.1).
+  workshop: { ArrowUp: 'match', ArrowLeft: 'tournament', ArrowRight: 'lan', ArrowDown: 'thi' },
+  lan: { ArrowUp: 'missions', ArrowLeft: 'workshop', ArrowDown: 'noibo' },
+  online: { ArrowUp: 'tournament', ArrowRight: 'thi', ArrowDown: 'rules' },
+  thi: { ArrowUp: 'workshop', ArrowLeft: 'online', ArrowRight: 'noibo', ArrowDown: 'robots' },
+  // Giải nội bộ (spec 2026-12-25 §6.1): ô cuối hàng cuối, dưới Thi qua mạng LAN.
   noibo: { ArrowUp: 'lan', ArrowLeft: 'thi', ArrowDown: 'robots' },
   // Hàng mục nhỏ nằm dưới cả lưới ô.
   rules: { ArrowUp: 'online', ArrowRight: 'robots' },

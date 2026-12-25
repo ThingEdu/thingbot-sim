@@ -79,9 +79,9 @@ import { LuotLai } from './thi/lai-tay.ts'
 import { diemLan, dungLaiTay, dungNhiemVu } from './thi/dung.ts'
 import type { DeDaDung, LuotCongKhai, LuotLaiGui, TrangThaiDoi, VaoThi } from './thi/types.ts'
 import type { ChoThi } from './thi/hang-cho.ts'
-import { createNoiBoScreen, chayTrenHost, kiemSoBan, nhanGhe, type NoiBoState } from './ui/noi-bo.ts'
+import { createNoiBoScreen, chayTrenHost, gheChay, ketQuaTheoLich, kiemSoBan, tenGheThat, type NoiBoState } from './ui/noi-bo.ts'
 import { ghiKetQua, ghiVangCa, ketThucGiai, type GiaiNoiBo, type KetQuaTran } from './giai/noi-bo-giai.ts'
-import { nguoiCua, type TranNoiBo } from './giai/noi-bo.ts'
+import type { TranNoiBo } from './giai/noi-bo.ts'
 import { taoKhoNoiBo } from './giai/noi-bo-luu.ts'
 import { EXTERNAL_URLS, linkAction, tauriInvoke } from './ui/external.ts'
 
@@ -1109,7 +1109,7 @@ async function start(): Promise<void> {
         swapPads: () => (seats.swap(), reopen()),
       }
     })(),
-    layoutLocked: tourLocksLayout() ? TOUR_LAYOUT_LOCKED : undefined,
+    layoutLocked: nbGiuSoBan(screen) ? 'Giải nội bộ: số bạn theo trận' : tourLocksLayout() ? TOUR_LAYOUT_LOCKED : undefined,
     setLayout2p: (v) => {
       // Giải đấu: số bạn (bố cục bàn phím) chốt lúc ghi danh — đổi giữa giải thì trận ghi với tay lái sai.
       if (tourLocksLayout()) return reopen()
@@ -1495,12 +1495,15 @@ async function start(): Promise<void> {
     const r = lan.room
     const host = r instanceof HostRoom
     const chan = host ? nbChanSoBan(r) : null
+    // Trận Giải nội bộ: phòng chờ máy Host hiện tên theo lịch cả hai ghế Xanh (chỉ phần hiện; thư gửi máy trạm không đổi).
+    const nbL = host && nbTran?.tren === 'lan' ? nbHienTai() : null
+    const guest = host && r.guest && nbL ? { ...r.guest, team: nbTenGhe(nbL.g, nbL.t, nbL.coMat, 1, 'lan'), team2: nbTenGhe(nbL.g, nbL.t, nbL.coMat, 3, 'lan') } : host ? r.guest : r.info
     return {
       kind: 'lobby',
       role: lan.role,
       stage: r.stage,
       host: host ? r.info : r.host,
-      guest: host ? r.guest : r.info,
+      guest,
       ready: r.ready,
       addrs: lan.addrs,
       note: chan ?? r.note,
@@ -1519,6 +1522,15 @@ async function start(): Promise<void> {
     lanChoose.note = note
     lanChoose.busy = false
     if (!L) return
+    // Phòng của trận Giải nội bộ đóng ⇒ trận đó thôi (phòng tạo sau đó là LAN thường), nhả khoá số bạn.
+    if (nbTran?.tren === 'lan') {
+      nbTran = null
+      if (tourLayout !== null && !tourLocksLayout()) {
+        tourLayout = null
+        makePads()
+        showTabs()
+      }
+    }
     if (L.room.stage !== 'closed') L.room.leave()
     void (L.role === 'host' ? L.net.stopHost() : L.net.leave()).catch(() => {})
   }
@@ -1600,9 +1612,10 @@ async function start(): Promise<void> {
       lan?.room.setReady(on)
     },
     leave: () => {
+      const nb = nbTran?.tren === 'lan'
       closeLan(null)
       // Phòng của một trận Giải nội bộ: rời phòng = bỏ trận, về màn giải.
-      if (nbTran) return void go('noiBo')
+      if (nb) return void go('noiBo')
       showLan()
     },
     home: () => void go('home'),
@@ -1825,7 +1838,7 @@ async function start(): Promise<void> {
   // Nhóm tự tổ chức; giải lưu trên máy này (khoNB, localStorage `tifa.noiBo.v1`). Màn ui/noi-bo.ts chỉ gọi hành động;
   // phần này lo lưu máy, mở trận (chạy tại chỗ ở màn 'nbmatch', hoặc qua phòng LAN như giaiTran của Giải đấu ảo), ghi kết
   // quả và «Lưu thành tích» (GiaiApi, chung token / khung đăng nhập với Giải đấu ảo). Ghế thật của trận LAN theo quy ước
-  // LAN [Đỏ0, Xanh0, Đỏ1, Xanh1] (máy một bạn lái ô đầu của liên minh) — `nbViTri` nối ghế thật với ghế của lịch.
+  // LAN [Đỏ0, Xanh0, Đỏ1, Xanh1] (máy một bạn lái ô đầu của liên minh) — `viTriGhe` (ui/noi-bo.ts) nối ghế thật với ghế của lịch.
   const NB_LUU_HONG = 'Không lưu được giải — tắt app sẽ mất trận này'
   const khoNB = taoKhoNoiBo(giaiKV)
   /** Giải đang mở (bản trong bộ nhớ: vẫn dùng tiếp được khi ghi máy lỗi); null = màn danh sách. */
@@ -1833,6 +1846,8 @@ async function start(): Promise<void> {
   /** Lời báo đỏ trên màn giải. */
   let nbLoi: string | null = null
   let nbTrangThai: string | undefined
+  /** Địa chỉ web của giải hiện để chép (app desktop chưa được mở link này). */
+  let nbLienKet: string | null = null
   let nbLuuBan = false
   /** Bấm «Lưu thành tích» khi chưa đăng nhập: id giải chờ gửi sau khi đăng nhập ở màn Giải đấu ảo. */
   let nbChoDangNhap: string | null = null
@@ -1845,7 +1860,6 @@ async function start(): Promise<void> {
   /** Đang ở bước Thử phím (màn Thử phím của Giải đấu) trước trận đầu có hai bạn trên máy. */
   let nbThuPhim = false
   const nbDaThuPhim = new Set<string>()
-  type GheChay = { kind: 'nguoi'; p: Player } | { kind: 'ai' } | { kind: 'trong' }
   const nbHienTai = (): { g: GiaiNoiBo; t: TranNoiBo; coMat: number[] } | null => {
     const g = nbGiai
     const x = nbTran
@@ -1857,34 +1871,9 @@ async function start(): Promise<void> {
     const x = t.ghe[k]
     return 'nguoi' in x && coMat.includes(x.nguoi)
   }
-  /** Ghế thật i ⇒ chỉ số ghế trong lịch. LAN: mỗi liên minh dồn bạn có mặt lên ô đầu (ô 0 / ô 1), như phòng LAN một bạn. */
-  const nbViTri = (t: TranNoiBo, coMat: number[], tren: 'mot-may' | 'lan'): number[] => {
-    const v = [0, 1, 2, 3]
-    if (tren === 'lan') {
-      for (const [a, b] of [[0, 2], [1, 3]]) {
-        if (!coMatO(t, coMat, a) && coMatO(t, coMat, b)) [v[a], v[b]] = [b, a]
-      }
-    }
-    return v
-  }
-  /** Ai lái ghế thật i. Tại chỗ: bạn có mặt thứ nhất / thứ hai trên máy = bạn 0 / 1. LAN: ô 0, 1 = bạn 0 của mỗi máy; ô 2, 3 = bạn 1. */
-  const nbGheChay = (t: TranNoiBo, coMat: number[], tren: 'mot-may' | 'lan'): GheChay[] => {
-    let p = 0
-    return nbViTri(t, coMat, tren).map((k, i): GheChay => {
-      const x = t.ghe[k]
-      if (coMatO(t, coMat, k)) {
-        const q = tren === 'lan' ? (i < 2 ? 0 : 1) : p++
-        if (q <= 1) return { kind: 'nguoi', p: q as Player }
-      }
-      return 'ai' in x ? { kind: 'ai' } : { kind: 'trong' }
-    })
-  }
-  /** Tên ghế thật i theo lịch (bạn vắng ghi «(vắng)»: ghế trống). */
-  const nbTenGhe = (g: GiaiNoiBo, t: TranNoiBo, coMat: number[], i: number, tren: 'mot-may' | 'lan' = 'mot-may'): string => {
-    const k = nbViTri(t, coMat, tren)[i]
-    const x = t.ghe[k]
-    return 'nguoi' in x && !coMat.includes(x.nguoi) ? `${g.nguoi[x.nguoi]} (vắng)` : nhanGhe(g, t, k)
-  }
+  // Ghế thật / kết quả theo lịch: hàm thuần ở ui/noi-bo.ts (test ở noi-bo.test.ts).
+  const nbGheChay = gheChay
+  const nbTenGhe = tenGheThat
   const nbSeed = (g: GiaiNoiBo, t: TranNoiBo) => (g.seed * 31 + g.lich.indexOf(t) * 7919) % 2147483647
   /** Ghế của bạn p ở trận tại chỗ ('nbmatch'); −1: bạn đó không lái. */
   const nbGheCua = (p: Player): number => {
@@ -1920,6 +1909,7 @@ async function start(): Promise<void> {
     ...(nbGiai ? { giai: nbGiai } : {}),
     ...(nbLoi ? { loi: nbLoi } : {}),
     ...(nbTrangThai ? { trangThaiLuu: nbTrangThai } : {}),
+    ...(nbGiai && nbLienKet?.endsWith(`/${nbGiai.id}`) ? { lienKet: nbLienKet } : {}),
   })
   /** Vẽ màn Giải nội bộ: màn giải nếu đang mở một giải, không thì danh sách. */
   const nbHien = () => {
@@ -1983,13 +1973,8 @@ async function start(): Promise<void> {
     const x = nbTran
     if (!nb || !x || game === replacing || m !== game.match) return
     const r = m.result()
-    const v = nbViTri(nb.t, nb.coMat, x.tren === 'lan' ? 'lan' : 'mot-may')
-    const ghe = [0, 1, 2, 3].map((k) => {
-      const i = v.indexOf(k)
-      return { diem: r.teams[i].score, phat: penaltyPoints(m.pens[i], r.score.total) }
-    }) as KetQuaTran['ghe']
-    const vang = nguoiCua(nb.t).filter((p) => !nb.coMat.includes(p))
-    nbKq = { tranId: nb.t.id, kq: { ghe, diemTran: r.score.total, heSo: r.score.multPct, vang, luc: Date.now() } }
+    const gheThat = r.teams.map((t, i) => ({ diem: t.score, phat: penaltyPoints(m.pens[i], r.score.total) }))
+    nbKq = { tranId: nb.t.id, kq: ketQuaTheoLich(nb.t, nb.coMat, x.tren === 'lan' ? 'lan' : 'mot-may', gheThat, r.score.total, r.score.multPct, Date.now()) }
     nbHienKq()
   }
   const nbHienKq = () => {
@@ -2073,7 +2058,7 @@ async function start(): Promise<void> {
     if (how === 'browser') window.open(url, '_blank', 'noopener')
     else if (how === 'opener' && invoke) void invoke('plugin:opener|open_url', { url }).catch(() => {})
     else {
-      nbLoi = `Mở trên trình duyệt: ${url}`
+      nbLienKet = url
       nbHien()
     }
   }
@@ -2664,7 +2649,13 @@ async function start(): Promise<void> {
     r.tick()
     if (r.stage === 'closed') {
       const note = (r instanceof GuestRoom ? r.rejected : null) ?? r.note ?? 'Phòng đã đóng'
+      const nb = nbTran?.tren === 'lan' && r instanceof HostRoom
       closeLan(note)
+      if (nb) {
+        // Phòng trận Giải nội bộ đóng giữa chừng ⇒ về màn giải, trận chưa thi.
+        nbLoi = `${note} — trận chưa ghi, bấm Thi lại`
+        return void go('noiBo')
+      }
       if (screen !== 'lan') void go('lan')
       else showLan()
       return

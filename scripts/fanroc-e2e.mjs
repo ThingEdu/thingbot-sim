@@ -958,14 +958,15 @@ async function gameTests() {
       moves.push(await sel())
     }
     expect(JSON.stringify(moves) === '["match","missions","lan","workshop","match","tournament"]', `mũi tên: ${moves.join(' → ')}`)
-    // Hàng cuối: Giải đấu ảo · Thi online → Thi nhiệm vụ → Giải nội bộ, rồi quay lại Thi nhiệm vụ.
-    await page.locator('.hm-tile[data-tile="online"]').focus()
+    // Hàng cuối (lưới 3 cột): Xưởng ↓ Thi nhiệm vụ → Giải nội bộ ↑ Thi qua mạng LAN ↓ Giải nội bộ ← Thi nhiệm vụ ←
+    // Giải đấu ảo · Thi online ↑ Giải đấu.
+    await page.locator('.hm-tile[data-tile="workshop"]').focus()
     const row3 = []
-    for (const k of ['ArrowRight', 'ArrowRight', 'ArrowLeft']) {
+    for (const k of ['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowLeft', 'ArrowUp']) {
       await page.keyboard.press(k)
       row3.push(await sel())
     }
-    expect(JSON.stringify(row3) === '["thi","noibo","thi"]', `hàng cuối: ${row3.join(' → ')}`)
+    expect(JSON.stringify(row3) === '["thi","noibo","lan","noibo","thi","online","tournament"]', `hàng cuối: ${row3.join(' → ')}`)
     await page.locator('.hm-tile[data-tile="match"]').focus()
     await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('ArrowRight')
@@ -2431,6 +2432,10 @@ async function noiBoTests() {
           for (const p of [host, guest]) await p.waitForFunction(() => window.__fanroc.lan.stage === 'lobby', null, { timeout: 10000 })
           await host.waitForFunction(() => !document.querySelector('.hm[data-screen="lan"] button[data-key="ready"]')?.disabled, null, { timeout: 5000 })
         }
+        // Phòng chờ máy Host: cả hai ghế Xanh mang tên theo lịch (máy trạm vẫn đặt tên của nó).
+        const xanh = await host.locator('.ln-side[data-side="guest"] .who').innerText()
+        const canXanh = [1, 3].map((k) => g0.nguoi[g0.lich[n - 1].ghe[k].nguoi])
+        expect(canXanh.every((x) => xanh.includes(x)) && !/Bạn 1/.test(xanh), `Xanh ở phòng chờ Host trận ${n}: ${xanh.replace(/\n/g, ' / ')} (cần ${canXanh.join(', ')})`)
         for (const p of [host, guest]) await p.locator('button[data-key="ready"]').click()
         for (const p of [host, guest]) await p.waitForFunction(() => window.__fanroc.screen === 'lanmatch' && window.__fanroc.lan.stage === 'playing', null, { timeout: 30000 })
         if (n === 2) {
