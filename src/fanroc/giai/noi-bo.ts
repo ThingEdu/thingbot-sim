@@ -1,5 +1,5 @@
 // Bộ xếp lịch Giải nội bộ (thuần, không DOM). Trận FanRoc là hợp tác: cả 4 ghế chung một điểm trận,
-// nên lịch cân «trận lệch» (cùng sân với robot máy / ghế trống / đá bù) và tránh lặp người cùng sân.
+// nên lịch cân «trận lệch» (cùng sân với robot máy / ghế trống; đá bù tính riêng) và tránh lặp người cùng sân.
 import { mulberry32 } from '../rng.ts'
 
 export type KieuGiai = '1v1' | '2v2'
@@ -145,6 +145,7 @@ function xep2v2(perm: number[], ai: boolean, st: TrangThai): Nhap[] {
   const coBu = !ai && n >= 4 // tắt robot máy mà đủ người ⇒ lấp ghế thiếu bằng bạn đá bù
   // Nhóm thiếu người: những bạn ít ở trận lệch nhất (cứng); hoà thì ưu tiên bạn đã đá bù nhiều
   // (vì họ không đá bù được ở trận này), rồi theo thứ tự trộn.
+  // Khi coBu, ghế thiếu là bạn đá bù nên lech luôn 0 ⇒ chính bu quyết định thứ tự ở đây.
   const ngan = [...perm]
     .sort((a, b) => st.lech[a] - st.lech[b] || (coBu ? st.bu[b] - st.bu[a] : 0) || rank.get(a)! - rank.get(b)!)
     .slice(0, r)

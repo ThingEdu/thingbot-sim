@@ -76,3 +76,13 @@ test('2v2 có 2–3 bạn, tắt robot ⇒ ghế thiếu là ghế trống', () 
   assert.equal(l.length, 2)
   assert.deepEqual(l[0].ghe.map((g) => ('trong' in g ? 'T' : 'N')), ['N', 'N', 'N', 'T'])
 })
+
+test('2v2 có robot: hình ghế của trận nhóm thiếu (r=1,2,3)', () => {
+  const hinh = (n: number) => {
+    const l = lichNoiBo({ soNguoi: n, kieu: '2v2', ai: true, tranMoiNguoi: 1, seed: 3 })
+    return l[l.length - 1].ghe.map((g) => ('nguoi' in g ? 'N' : 'A'))
+  }
+  assert.deepEqual(hinh(5), ['N', 'A', 'A', 'A'])
+  assert.deepEqual(hinh(6), ['N', 'N', 'A', 'A'])
+  assert.deepEqual(hinh(7), ['N', 'N', 'N', 'A'])
+})
