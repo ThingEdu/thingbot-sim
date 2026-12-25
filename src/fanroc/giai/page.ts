@@ -5,6 +5,9 @@ import { brandStrip } from '../ui/brand.ts'
 import { xepHangBang } from './xep-hang.ts'
 import { QUY_MO, type BangCongKhai, type GiaiCongKhai, type GiaiTomTat, type TranDau } from './types.ts'
 import { dongDoi, ghepDoi, type DoiCo } from './sua.ts'
+import { GiaiApi, mayChu, type NoiBoTomTat } from './api.ts'
+import { dongLichWeb, dongXepHangWeb, ghiChuGiai, idTuHash } from './noi-bo-web.ts'
+import { xepHangNoiBo, type DongXepHang, type GiaiNoiBo } from './noi-bo-giai.ts'
 import { NHA_KHOA_HOC, CHUNG_KET_MIN, goiYChungKet, laChungKet, soHostGoiY, vongBangXong, xemTruocChia } from './chung-ket.ts'
 
 const FPT = new URL('../assets/brand/fpt-schools.png', import.meta.url).href
@@ -77,13 +80,132 @@ async function layJson<T>(url: string, init?: RequestInit): Promise<T> {
 async function trangDanhSach() {
   const main = khung('Giải đấu ảo')
   const [ds, toi] = await Promise.all([layJson<GiaiTomTat[]>('/api/giai'), layJson<{ kind: string }>('/api/toi')])
+  // Hai tab: Giải đấu ảo (như cũ) và Giải nội bộ (chỉ đọc, #noi-bo/<id> mở thẳng một giải).
+  const tabs = document.createElement('div')
+  tabs.className = 'tabs'
+  const ao = document.createElement('div')
+  const nb = document.createElement('div')
+  const nutAo = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Giải đấu ảo' })
+  const nutNb = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Giải nội bộ' })
+  nutAo.dataset.key = 'tab-ao'
+  nutNb.dataset.key = 'tab-noi-bo'
+  tabs.append(nutAo, nutNb)
+  main.append(tabs, ao, nb)
+  const chonTab = (noiBo: boolean) => {
+    nutAo.className = noiBo ? '' : 'on'
+    nutNb.className = noiBo ? 'on' : ''
+    ao.hidden = noiBo
+    nb.hidden = !noiBo
+    if (noiBo && !nb.dataset.daTai) {
+      nb.dataset.daTai = '1'
+      void tabNoiBo(nb, toi.kind === 'admin')
+    }
+  }
+  nutAo.onclick = () => { if (location.hash) history.replaceState(null, '', location.pathname); chonTab(false) }
+  nutNb.onclick = () => chonTab(true)
   const card = document.createElement('div')
   card.className = 'card'
   card.innerHTML = `<h2>Các giải</h2>` + (ds.length
     ? `<table><tr><th>Giải</th><th>Khu vực</th><th>Ngày</th><th>Trạng thái</th></tr>${ds.map((g) => `<tr><td><a href="/giai/${esc(g.id)}">${esc(g.ten)}</a></td><td>${esc(g.vung)}</td><td>${esc(g.ngay)}</td><td>${esc(TRANG_THAI[g.trangThai])}</td></tr>`).join('')}</table>`
     : `<div class="mo">Chưa có giải nào.</div>`)
-  main.append(card)
-  if (toi.kind === 'admin') main.append(khungGiai())
+  ao.append(card)
+  if (toi.kind === 'admin') ao.append(khungGiai())
+  chonTab(/^#noi-bo(\/|$)/.test(location.hash))
+}
+
+// ── Tab Giải nội bộ (chỉ đọc): danh sách giải của mình + một giải (lịch, kết quả, xếp hạng do app gửi) ─────────
+
+const apiNb = () => new GiaiApi(mayChu(), null)
+const loiNb = (e: unknown) => {
+  const x = e as { status?: number; message?: string }
+  if (x.status === 401) {
+    location.href = `/dang-nhap?tiep=${encodeURIComponent(location.pathname + location.hash)}`
+    return 'Cần đăng nhập'
+  }
+  return x.message || 'Lỗi không rõ'
+}
+const o = (tag: string, text?: string, cls?: string): HTMLElement => {
+  const e = document.createElement(tag)
+  if (text !== undefined) e.textContent = text
+  if (cls) e.className = cls
+  return e
+}
+function bang(dau: string[], hang: string[][], soCot: number[] = []): HTMLElement {
+  const t = document.createElement('table')
+  const h = document.createElement('tr')
+  dau.forEach((d, i) => h.append(o('th', d, soCot.includes(i) ? 'n' : undefined)))
+  t.append(h)
+  for (const r of hang) {
+    const tr = document.createElement('tr')
+    r.forEach((c, i) => tr.append(o('td', c, soCot.includes(i) ? 'n' : undefined)))
+    t.append(tr)
+  }
+  return t
+}
+
+async function tabNoiBo(goc: HTMLElement, admin: boolean) {
+  const id = idTuHash(location.hash)
+  if (id) return xemNoiBo(goc, id, admin)
+  goc.replaceChildren(o('div', 'Đang tải…', 'mo'))
+  try {
+    const ds: NoiBoTomTat[] = await apiNb().dsNoiBo()
+    const card = o('div', undefined, 'card')
+    card.append(o('h2', 'Giải nội bộ của tôi'))
+    if (!ds.length) card.append(o('div', 'Chưa có giải nội bộ nào được lưu lên máy chủ.', 'mo'))
+    else {
+      const t = document.createElement('table')
+      const h = document.createElement('tr')
+      ;['Giải', 'Kiểu', 'Số bạn', 'Đã thi', 'Trạng thái', ...(admin ? ['Chủ giải'] : [])].forEach((d) => h.append(o('th', d)))
+      t.append(h)
+      for (const g of ds) {
+        const tr = document.createElement('tr')
+        const a = Object.assign(document.createElement('a'), { href: `#noi-bo/${g.id}`, textContent: g.ten })
+        a.onclick = () => setTimeout(() => void xemNoiBo(goc, g.id, admin), 0)
+        const td = document.createElement('td')
+        td.append(a)
+        tr.append(td, o('td', g.kieu), o('td', String(g.soNguoi), 'n'), o('td', `${g.daThi}/${g.soTran}`, 'n'), o('td', g.ketThuc ? 'Đã kết thúc' : 'Đang thi'))
+        if (admin) tr.append(o('td', g.chuSoHuu))
+        t.append(tr)
+      }
+      card.append(t)
+    }
+    goc.replaceChildren(card)
+  } catch (e) {
+    goc.replaceChildren(o('div', loiNb(e), 'card err'))
+  }
+}
+
+async function xemNoiBo(goc: HTMLElement, id: string, admin: boolean) {
+  goc.replaceChildren(o('div', 'Đang tải…', 'mo'))
+  try {
+    const r: GiaiNoiBo & { xepHang?: DongXepHang[]; chuSoHuu?: string } = await apiNb().xemNoiBo(id)
+    const dau = o('div', undefined, 'card')
+    dau.append(o('div', r.ten, 'luot'))
+    const sub = o('div', undefined, 'sub')
+    sub.append(`${r.kieu} · ${r.nguoi.length} bạn · ${r.tranMoiNguoi} trận mỗi bạn · ${r.ketThuc ? 'Đã kết thúc' : 'Đang thi'}${admin && r.chuSoHuu ? ' · chủ giải ' + r.chuSoHuu : ''} · `)
+    const ve = Object.assign(document.createElement('a'), { href: '#noi-bo', textContent: 'các giải nội bộ' })
+    ve.onclick = () => setTimeout(() => void tabNoiBo(goc, admin), 0)
+    sub.append(ve)
+    dau.append(sub, o('div', ghiChuGiai, 'mo'))
+    document.title = `${r.ten} · TiFa`
+    const bxh = o('div', undefined, 'card')
+    bxh.append(o('h2', 'Bảng xếp hạng'), bang(['Hạng', 'Tên', 'Tổng', 'Trận', 'Vắng', 'Cao nhất'], (r.xepHang ?? xepHangNoiBo(r)).map(dongXepHangWeb), [2, 3, 4, 5]))
+    const lich = o('div', undefined, 'card')
+    const daThi = r.lich.filter((t) => r.ketQua[t.id]).length
+    lich.append(o('h2', `Lịch thi đấu (${daThi}/${r.lich.length} trận)`))
+    let luotCu = -1
+    let rows: string[][] = []
+    const xa = () => { if (rows.length) lich.append(bang(['Trận', 'Đỏ 0', 'Xanh 0', 'Đỏ 1', 'Xanh 1', 'Kết quả'], rows)); rows = [] }
+    for (const t of r.lich) {
+      const d = dongLichWeb(r, t)
+      if (d.luot !== luotCu) { xa(); lich.append(o('div', `Lượt ${d.luot}`, 'luot')); luotCu = d.luot }
+      rows.push([d.id, ...d.ghe, d.ketQua ?? 'chưa thi'])
+    }
+    xa()
+    goc.replaceChildren(dau, bxh, lich)
+  } catch (e) {
+    goc.replaceChildren(o('div', loiNb(e), 'card err'))
+  }
 }
 
 /** Dòng `Tên đội; Trường; Tỉnh` → đội. */

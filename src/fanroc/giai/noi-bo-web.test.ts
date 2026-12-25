@@ -1,0 +1,45 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { ghiKetQua, taoGiaiNoiBo, xepHangNoiBo, type KetQuaTran } from './noi-bo-giai.ts'
+import { dongLichWeb, dongXepHangWeb, idTuHash, ghiChuGiai } from './noi-bo-web.ts'
+
+const g0 = taoGiaiNoiBo({ ten: 'Giải', cach: 'lan', kieu: '1v1', ai: { bat: true, muc: 'medium' }, nguoi: ['An', 'Bình', 'Chi', 'Dũng'], tranMoiNguoi: 2, seed: 3, id: 'abcdefghij', now: 1 })
+const kq = (vang: number[]): Omit<KetQuaTran, 'lanThi'> => ({ ghe: [{ diem: 10, phat: 0 }, { diem: 20, phat: 0 }, { diem: 0, phat: 0 }, { diem: 0, phat: 0 }], diemTran: 20, heSo: 100, vang, luc: 5 })
+
+test('idTuHash: chỉ nhận #noi-bo/<10 ký tự a-z0-9>', () => {
+  assert.equal(idTuHash('#noi-bo/abcdefghij'), 'abcdefghij')
+  assert.equal(idTuHash('#noi-bo/abc'), null)
+  assert.equal(idTuHash('#noi-bo/abcdefghij/x'), null)
+  assert.equal(idTuHash(''), null)
+})
+
+test('dongLichWeb: chưa thi ⇒ không có kết quả, ghế có nhãn', () => {
+  const t = g0.lich[0]
+  const d = dongLichWeb(g0, t)
+  assert.equal(d.luot, t.luot)
+  assert.equal(d.ghe.length, 4)
+  assert.equal(d.ketQua, null)
+  assert.ok(d.ghe.some((s) => s.includes('An') || s.includes('Robot') || s === '—'))
+})
+
+test('dongLichWeb: có kết quả ⇒ điểm trận + dấu vắng', () => {
+  const t = g0.lich[0]
+  const g = ghiKetQua(g0, t.id, kq([1]))
+  const d = dongLichWeb(g, g.lich[0])
+  assert.match(d.ketQua!, /20/)
+  assert.match(d.ketQua!, /vắng/)
+  assert.ok(d.ketQua!.includes(g.nguoi[1]))
+  const khong = dongLichWeb(ghiKetQua(g0, t.id, kq([])), t)
+  assert.doesNotMatch(khong.ketQua!, /vắng/)
+})
+
+test('dongXepHangWeb: giữ nguyên số của máy chủ, đúng thứ tự cột', () => {
+  const x = { nguoi: 0, ten: 'An', hang: 1, tong: 55, tran: 3, vang: 1, caoNhat: 30, boc: false }
+  assert.deepEqual(dongXepHangWeb(x), ['1', 'An', '55', '3', '1', '30'])
+  assert.equal(dongXepHangWeb({ ...x, boc: true })[0], '1*')
+  assert.ok(xepHangNoiBo(g0).length === 4)
+})
+
+test('ghiChuGiai: đúng câu cố định', () => {
+  assert.equal(ghiChuGiai, 'Giải do nhóm tự tổ chức, điểm do máy của nhóm ghi.')
+})
