@@ -133,7 +133,8 @@ function check(g: Goal, r: RunRecord): Check {
     case 'turn': {
       const off = angleDiff(r.end.yaw, r.start.yaw + toRad(g.deg)) // > 0: quay trái quá đích
       if (Math.abs(off) <= g.tol) return ok(true)
-      const over = g.deg >= 0 ? off > 0 : off < 0
+      // Lệch đúng nửa vòng (vd. đích 180° mà robot chưa quay) thì dấu của `off` vô nghĩa: xét góc đã quay thật.
+      const over = Math.abs(off) > 179 ? r.trail.turned > Math.abs(g.deg) : g.deg >= 0 ? off > 0 : off < 0
       return { ok: false, when: over ? 'turnOver' : 'turnUnder', d: Math.round(Math.abs(off)) }
     }
     case 'time':
