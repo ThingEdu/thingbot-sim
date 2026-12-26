@@ -248,6 +248,6 @@
 **Files:**
 - Modify: `docs/fanroc/quyet-dinh.md` (R198 trở đi: id 10 ký tự; luật sự cố/điểm danh 25/12; trận r=1 chạy trên Host; chỉ Host hiện tên theo lịch; `phienBan` tăng mỗi lần đổi; một máy cho mỗi mentor giữ nguyên; tên phòng chỉ cho Giải nội bộ)
 - Modify: hướng dẫn mentor/học sinh trong `docs/fanroc/` (mục Giải nội bộ: tạo giải, điểm danh, sự cố, Lưu thành tích)
-- Modify: `src-tauri/tauri.conf.json` `"version": "0.10.0"` (và `Cargo.toml` nếu cùng số)
+- Modify: `src-tauri/tauri.conf.json` `"version": "0.9.10"` (và `Cargo.toml` nếu cùng số)
 - Modify: `~/Ai-Code/tifa-server/README.md` (biến `NOI_BO_DIR`)
 - [ ] **Step 1:** Viết tài liệu. **Step 2:** `npm run test:unit`, `npm run typecheck`, `npm run build:game`, bên máy chủ `node --test *.test.mjs` — PASS. **Step 3: Commit** mỗi kho một commit `docs(noi-bo): …`.

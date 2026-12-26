@@ -229,5 +229,5 @@ cách chia mã giữa `ui/noi-bo.ts` và `main.ts`; câu chữ báo lỗi (tiế
 
 ## 9. Phát hành
 
-Bản **0.10.0** (theo PR #3). Hướng dẫn mentor thêm mục Giải nội bộ; `docs/fanroc/quyet-dinh.md` ghi các quyết định ở đây.
+Bản **0.9.10** (theo PR #3). Hướng dẫn mentor thêm mục Giải nội bộ; `docs/fanroc/quyet-dinh.md` ghi các quyết định ở đây.
 Không push, deploy, phát hành khi anh chưa duyệt riêng.
