@@ -6,6 +6,7 @@ import { choCongBo, doiChuaXong, dongHang } from './bang.ts'
 import { DIEM_LAI, DIEM_LAP_TRINH, MAU_LAI_TAY, MAU_LAP_TRINH, TEN_MAU, deTuForm, goiYDe, type DeForm, type MauLaiTay, type MauLapTrinh } from './soan.ts'
 import type { LuotCongKhai } from './types.ts'
 import { chepChu } from '../ui/chep.ts'
+import { docXlsx, doiTuTrang, dongDoi, ghiXlsx, tepMau } from './excel.ts'
 
 const app = document.getElementById('app')!
 
@@ -42,6 +43,11 @@ button:disabled{opacity:.45;cursor:not-allowed}.thanh{display:flex;flex-wrap:wra
 @media(max-width:700px){main{padding:10px}.card{padding:10px}th,td{padding:7px 6px}.dt{display:table-cell}span.dt{display:block;white-space:normal;font-size:12px;font-weight:400}
 .mt{display:none}.bxh td.ten{white-space:normal;min-width:110px}}
 .goiy{color:#ffd08a;font-size:13px;margin:6px 0}.err{color:#ff8f8f;margin-top:8px}.ok{color:#9ff0c2;margin-top:8px}
+.the-ds{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:700px){.the-ds{grid-template-columns:1fr}}
+.the{background:#fff;color:#111;border:1px solid #999;border-radius:8px;padding:14px 16px;break-inside:avoid;font-size:14px;line-height:1.4}
+.the .td{font-size:20px;font-weight:800;overflow-wrap:anywhere}.the .mk{display:flex;gap:24px;margin:10px 0}.the .mk span{display:block;font-size:12px;color:#444}
+.the .mk b{font:700 24px ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px}.the button{margin-top:8px}
+@media print{@page{size:A4;margin:12mm}body{background:#fff}header,.khong-in{display:none!important}main{max-width:none;padding:0}.the-ds{grid-template-columns:1fr 1fr;gap:6mm}}
 .lien{display:flex;gap:8px}.lien input{flex:1}.lien button{margin-top:0}
 `
 
@@ -218,8 +224,11 @@ function khungTaoLuot(deDau: DeTomTat[], sua?: { id: string; cu: BanSua; xong: (
     <div><label>Giờ hẹn (không bắt buộc)</label><input name="gioHen" type="datetime-local"></div></div>
     <label>Đề</label><select name="deId" required>${tuyChon}</select>
     <div class="goiy" data-da-dung hidden>Đề này đã dùng cho một lượt thi thật nên nội dung đã lộ: lượt thật khác không bắt đầu được với đề này (chỉ người soạn đề được). Hãy chọn đề chưa dùng.</div>
-    <label>Đội, mỗi dòng: Tên đội; Trường; Tỉnh; tài khoản mentor</label>
-    <textarea name="doi" placeholder="Rồng Lửa; THCS Lê Lợi; Hà Nội; mentor1"></textarea><div class="mo" data-dem></div>
+    <label>Danh sách đội</label>
+    <div class="thanh"><button type="button" class="phu" data-excel style="margin:0">Tải danh sách từ Excel</button><button type="button" class="phu" data-mau-excel style="margin:0">Tải tệp mẫu</button><input type="file" accept=".xlsx" data-tep hidden></div>
+    <div class="sub">Mỗi dòng một đội: Tên đội; Trường; Tỉnh; email mentor. Bỏ trống email mentor thì TiFa cấp mã đội và PIN cho đội đó, in thẻ dự thi sau khi ${sua ? 'lưu' : 'tạo lượt thi'}.</div>
+    <div data-ket-excel></div>
+    <textarea name="doi" placeholder="Rồng Lửa; THCS Lê Lợi; Hà Nội"></textarea><div class="mo" data-dem></div>
     <button class="chinh" type="submit">${sua ? 'Lưu thay đổi' : 'Tạo lượt thi (kèm lượt đấu thử)'}</button>${sua ? ' <button class="nguy" type="button" data-xoa-luot>Xoá lượt thi</button>' : ''}<div class="err" data-loi></div>
   </form>`
   const form = the.querySelector('form')!
@@ -234,7 +243,31 @@ function khungTaoLuot(deDau: DeTomTat[], sua?: { id: string; cu: BanSua; xong: (
     ta.value = sua.cu.doi
   }
   const canh = () => { the.querySelector<HTMLElement>('[data-da-dung]')!.hidden = !de.find((d) => d.id === sel.value)?.daDung }
-  const dem = () => { the.querySelector('[data-dem]')!.textContent = `${ta.value.split(/\r?\n/).filter((x) => x.trim()).length} đội` }
+  const dem = () => {
+    const ds = ta.value.split(/\r?\n/).filter((x) => x.trim())
+    const ma = ds.filter((x) => { const m = x.split(';')[3]?.trim() ?? ''; return !m || /^fr-/i.test(m) }).length
+    the.querySelector('[data-dem]')!.textContent = `${ds.length} đội${ds.length ? ` · ${ma} đội dùng mã đội + PIN, ${ds.length - ma} đội dùng tài khoản mentor` : ''}`
+  }
+  const tep = the.querySelector<HTMLInputElement>('[data-tep]')!
+  const ketExcel = the.querySelector<HTMLElement>('[data-ket-excel]')!
+  the.querySelector('[data-excel]')!.addEventListener('click', () => tep.click())
+  the.querySelector('[data-mau-excel]')!.addEventListener('click', async () => taiVe(await tepMau(), 'danh-sach-doi-mau.xlsx'))
+  tep.addEventListener('change', async () => {
+    const f = tep.files?.[0]
+    tep.value = '' // chọn lại đúng tệp vừa sửa vẫn được
+    if (!f) return
+    try {
+      const ds = doiTuTrang(await docXlsx(await f.arrayBuffer()))
+      if (ta.value.trim() && !confirm(`Thay danh sách đang có bằng ${ds.length} đội trong «${f.name}»?`)) return
+      ta.value = ds.map(dongDoi).join('\n')
+      ketExcel.className = 'ok'
+      ketExcel.textContent = `Đã đọc ${ds.length} đội từ «${f.name}». Kiểm tra lại danh sách rồi bấm ${sua ? '«Lưu thay đổi»' : '«Tạo lượt thi»'}.`
+      dem()
+    } catch (x) {
+      ketExcel.className = 'err'
+      ketExcel.textContent = (x as Error).message
+    }
+  })
   sel.addEventListener('change', canh)
   // Soạn đề lưu xong ⇒ làm mới danh sách đề ở đây (giữ lựa chọn nếu đề còn).
   document.addEventListener('thi-de-doi', (e) => {
@@ -263,6 +296,8 @@ function khungTaoLuot(deDau: DeTomTat[], sua?: { id: string; cu: BanSua; xong: (
         await gui(`/api/thi/${sua.id}`, 'PUT', than)
         loi.className = 'ok'
         loi.textContent = 'Đã lưu thay đổi.'
+        // Lấy lại danh sách kèm mã đội vừa cấp, để lần lưu sau (đổi tên, đổi trường) đội vẫn giữ mã.
+        await get<BanSua>(`/api/thi/${sua.id}/sua`).then((x) => { ta.value = x.doi; dem() }).catch(() => {})
         nut.disabled = false
         sua.xong()
       } else location.href = `/thi/${(await gui('/api/thi', 'POST', than)).id}`
@@ -283,6 +318,56 @@ function khungTaoLuot(deDau: DeTomTat[], sua?: { id: string; cu: BanSua; xong: (
     }
   })
   return the
+}
+
+/** Lưu tệp Excel xuống máy đang mở trang. */
+function taiVe(du: Uint8Array, ten: string): void {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([du as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
+  a.download = ten
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+}
+
+// ── Thẻ dự thi (mã đội + PIN) ─────────────────────────────────────────────────────────────────────────────────
+interface The { id: string; ten: string; truong: string; tinh: string; ma: string; pin: string }
+
+async function trangThe(id: string): Promise<void> {
+  const main = khung('Thẻ dự thi', 'Thi nhiệm vụ · Ban tổ chức')
+  const d = await get<{ ten: string; vung: string; gioHen?: number; daCongBo: boolean; the: The[] }>(`/api/thi/${id}/the`)
+  const dau = document.createElement('div')
+  dau.className = 'khong-in'
+  dau.innerHTML = `<h2 style="margin:0">Thẻ dự thi · ${esc(d.ten)}</h2><div class="sub">${d.the.length} đội dùng mã đội · <a href="/thi/${esc(id)}">về lượt thi</a></div>
+    ${d.the.length ? `<div class="thanh"><button class="chinh" data-in style="margin:0">In thẻ</button><button class="phu" data-xuat style="margin:0">Tải Excel mã đội</button></div>
+    <p class="sub">Ai có thẻ thì vào thi được bằng tên đội: đưa thẻ tận tay, không đăng lên nhóm chung. Thẻ mất thì bấm «Đổi PIN» ở thẻ đó rồi in lại.</p>` : '<p class="sub">Lượt thi này không có đội nào dùng mã đội: mọi đội đăng nhập bằng tài khoản mentor.</p>'}
+    ${d.daCongBo ? '<div class="goiy">Lượt thi đã công bố kết quả, các mã này không còn dùng được.</div>' : ''}<div class="err" data-loi></div>`
+  const luoi = document.createElement('div')
+  luoi.className = 'the-ds'
+  const ve = () => {
+    luoi.innerHTML = d.the.map((t) => `<div class="the"><div>${esc(d.ten)}${d.gioHen ? ` · ${esc(new Date(d.gioHen).toLocaleString('vi-VN', { dateStyle: 'short', timeStyle: 'short' }))}` : ''}</div>
+      <div class="td">${esc(t.ten)}</div><div>${esc([t.truong, t.tinh].filter(Boolean).join(' · ')) || '&nbsp;'}</div>
+      <div class="mk"><div><span>Mã đội</span><b>${esc(t.ma)}</b></div><div><span>PIN</span><b>${esc(t.pin)}</b></div></div>
+      <div>Mở TiFa, chọn «Thi nhiệm vụ», nhập mã đội ở ô tài khoản và PIN ở ô mật khẩu. Mỗi mã dùng trên một máy.</div>
+      ${d.daCongBo ? '' : `<button class="khong-in" data-pin="${esc(t.id)}">Đổi PIN</button>`}</div>`).join('')
+  }
+  ve()
+  main.append(dau, luoi)
+  dau.querySelector('[data-in]')?.addEventListener('click', () => print())
+  dau.querySelector('[data-xuat]')?.addEventListener('click', async () => taiVe(await ghiXlsx([{
+    ten: 'Mã đội', rong: [28, 36, 20, 16, 12], dong: [['Tên đội', 'Trường', 'Tỉnh', 'Mã đội', 'PIN'], ...d.the.map((t) => [t.ten, t.truong, t.tinh, t.ma, t.pin])],
+  }]), `ma-doi-${id}.xlsx`))
+  luoi.addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pin]')
+    const t = b && d.the.find((x) => x.id === b.dataset.pin)
+    if (!b || !t || !confirm(`Đổi PIN của đội «${t.ten}»? PIN cũ hết dùng được và máy đang đăng nhập của đội sẽ bị thoát.`)) return
+    b.disabled = true
+    const loi = dau.querySelector<HTMLElement>('[data-loi]')!
+    loi.textContent = ''
+    try {
+      t.pin = (await goi<{ pin: string }>(`/api/thi/${id}/doi/${t.id}/pin`, { method: 'POST', body: '{}' })).j.pin
+      ve()
+    } catch (x) { loi.textContent = (x as Error).message; b.disabled = false }
+  })
 }
 
 // ── Soạn đề ───────────────────────────────────────────────────────────────────────────────────────────────────
@@ -437,6 +522,7 @@ async function trangLuot(id: string): Promise<void> {
       </div>
       <div class="lbl">Đường dẫn xem công khai (không cần đăng nhập)</div>
       <div class="lien"><input data-url readonly value="${esc(url)}"><button class="phu" data-chep>Chép</button></div>
+      ${x.dauThu ? '' : `<p class="sub"><a href="/thi/${esc(x.id)}/the">Thẻ dự thi: mã đội và PIN</a> (in thẻ, tải Excel, đổi PIN)</p>`}
       ${x.dauThuId ? `<p class="sub">Có lượt đấu thử đi kèm: <a href="/thi/${esc(x.dauThuId)}">mở lượt đấu thử</a></p>` : ''}${x.thatId ? `<p class="sub">Đây là lượt đấu thử của <a href="/thi/${esc(x.thatId)}">lượt thi thật</a></p>` : ''}
       <div class="err" data-loi>${esc(loiCuoi)}</div>`
     dieu.querySelector<HTMLInputElement>('[data-phut]')!.addEventListener('input', (e) => { phutCong = (e.target as HTMLInputElement).value })
@@ -499,7 +585,8 @@ async function trangLuot(id: string): Promise<void> {
 
 const mXem = /^\/thi\/xem\/([a-z2-7]{16})\/?$/.exec(location.pathname)
 const mLuot = /^\/thi\/([a-z0-9]{10})\/?$/.exec(location.pathname)
-;(mXem ? trangXem(mXem[1]!) : mLuot ? trangLuot(mLuot[1]!) : trangDanhSach()).catch((e) => {
+const mThe = /^\/thi\/([a-z0-9]{10})\/the\/?$/.exec(location.pathname)
+;(mXem ? trangXem(mXem[1]!) : mThe ? trangThe(mThe[1]!) : mLuot ? trangLuot(mLuot[1]!) : trangDanhSach()).catch((e) => {
   const main = khung('Thi nhiệm vụ')
   main.innerHTML = `<div class="card err">${esc((e as Error).message)}</div>`
 })

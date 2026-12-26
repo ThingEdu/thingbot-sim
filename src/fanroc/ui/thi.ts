@@ -182,14 +182,14 @@ export function createThi(overlay: HTMLElement, a: ThiActions): ThiScreen {
   const dangNhap = (v: Extract<ThiView, { buoc: 'dang-nhap' }>): HTMLElement[] => {
     const f = el('form', 'th-form')
     const u = el('input')
-    u.placeholder = 'Email tài khoản mentor (Thing Notebook)'
+    u.placeholder = 'Mã đội (FR-…) hoặc email mentor'
     u.autocomplete = 'username'
-    u.setAttribute('aria-label', 'Tài khoản Thing Notebook')
+    u.setAttribute('aria-label', 'Mã đội hoặc email mentor')
     const p = el('input')
     p.type = 'password'
-    p.placeholder = 'Mật khẩu'
+    p.placeholder = 'PIN hoặc mật khẩu'
     p.autocomplete = 'current-password'
-    p.setAttribute('aria-label', 'Mật khẩu')
+    p.setAttribute('aria-label', 'PIN hoặc mật khẩu')
     const go = el('button', 'main', v.busy ? 'Đang kiểm tra…' : 'Đăng nhập')
     go.type = 'submit'
     go.disabled = v.busy
@@ -201,7 +201,7 @@ export function createThi(overlay: HTMLElement, a: ThiActions): ThiScreen {
     f.append(u, p, go)
     return [
       el('h1', undefined, 'Thi nhiệm vụ'),
-      el('div', 'th-cap', 'Mentor đăng nhập tài khoản Thing Notebook, chọn lượt thi và đội của mình. Mỗi đội thi trên một máy.'),
+      el('div', 'th-cap', 'Đội có thẻ dự thi: nhập mã đội và PIN trên thẻ. Mentor: nhập email và mật khẩu Thing Notebook. Mỗi đội thi trên một máy.'),
       ...loiEl(v.loi),
       f,
       acts(btn('Về màn chính', a.home, undefined, 'home')),
