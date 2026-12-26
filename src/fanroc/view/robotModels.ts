@@ -6,7 +6,7 @@
 // vì yaw 0 của vật lý là mũi hướng −z.
 import * as THREE from 'three'
 import type { Alliance } from '../layout.ts'
-import { FLAG_SHAPE, ROBOTS, tiltAngle, type RobotConfig } from '../robots.ts'
+import { chuteExit, FLAG_SHAPE, ROBOTS, tiltAngle, type RobotConfig } from '../robots.ts'
 import { BALL_CHUTE, CAD_WHEELS, cadFlipped, cadPart, chuteExitModel, makerCad, TALL_TOP } from './cadModel.ts'
 
 const mat = (color: number, o: THREE.MeshStandardMaterialParameters = {}) =>
@@ -152,6 +152,9 @@ const BASES: Partial<Record<RobotConfig['type'], Base>> = {
   sort: { track: 107, z: [70, -60] },
   loCuon: { track: 135, z: [55, -70], passive: 'plain' },
   mangNghieng: { track: 135, z: [50, -85], passive: 'plain' },
+  thungLat: { track: 107, z: [78, -78] },
+  thangTruot: { track: 107, z: [78, -78] },
+  cuuHoa: { track: 107, z: [78, -78] },
 }
 
 function buildDrive(cfg: RobotConfig, g: THREE.Group): Wheel[] {
@@ -380,7 +383,141 @@ function buildMangNghieng(cfg: RobotConfig, g: THREE.Group): Omit<Parts, 'wheels
   }
 }
 
-const BUILD = { ui: buildUi, co: buildCo, sort: buildSort, loCuon: buildLoCuon, mangNghieng: buildMangNghieng }
+const YELLOW = mat(0xe8b923, { roughness: 0.6 })
+const BLUE = mat(0x2f5fe0)
+
+/**
+ * Khung chung của bộ "6 robot mẫu FanRoc ThingBot" (cad/fanroc, 19/12), thu còn 240 mm ngang: tấm đế mica, hai hông nhôm,
+ * pin dưới đế, bo ThingBot ở đuôi, con lăn hút (M3) giữa hai tấm đỡ ở mũi với máng dốc, và ống móc leo ở tâm xe.
+ */
+function khungChung(cfg: RobotConfig, g: THREE.Group): (intake: number, dt: number) => void {
+  const h = ROBOTS[cfg.type].size.h * 1000
+  g.add(box(184, 4, 236, M.plate, 0, 53, -28), cadPart('board', 0, 68, -112), cadPart('battery', 0, 34, -20))
+  for (const sx of [-1, 1]) g.add(box(4, 22, 236, M.alu, sx * 90, 42, -28), box(4, 58, 60, M.fin, sx * 88, 38, 118))
+  const ramp = box(168, 3, 60, M.fin, 0, 34, 84)
+  ramp.rotation.x = 0.4
+  const roller = new THREE.Group()
+  roller.position.set(0, 30, 127)
+  const core = cyl(12, 168, M.dark, 16)
+  core.rotation.z = Math.PI / 2
+  roller.add(core)
+  for (let k = 0; k < 3; k++) {
+    const fin = box(166, 44, 2, M.fin)
+    fin.rotation.x = (k / 3) * Math.PI
+    roller.add(fin)
+  }
+  const mast = cyl(9, h - 55, M.alu, 12)
+  mast.position.set(0, (h + 55) / 2, 0)
+  g.add(ramp, roller, actBox(cfg, 104, 34, 127), mast)
+  return (intake, dt) => {
+    roller.rotation.x -= intake * dt * 14
+  }
+}
+
+/** Thùng hở nóc w × h × d (mm), đáy ở y = 0, mép trước ở z = 0, thành sau ở z = −d; `front` = có thành trước. */
+function thungHo(w: number, h: number, d: number, m: THREE.Material, front: boolean): THREE.Group {
+  const t = new THREE.Group()
+  t.add(box(w, 3, d, m, 0, 1.5, -d / 2), box(w, h, 3, m, 0, h / 2, -d + 1.5))
+  for (const sx of [-1, 1]) t.add(box(3, h, d, m, sx * (w / 2 - 1.5), h / 2, -d / 2))
+  if (front) t.add(box(w, h, 3, m, 0, h / 2, -1.5))
+  return t
+}
+
+/** Thùng Lật: thùng vàng xoay quanh bản lề ở đáy thành trước, MG996R (S1) bên phải. */
+function buildThungLat(cfg: RobotConfig, g: THREE.Group): Omit<Parts, 'wheels'> {
+  const d = ROBOTS[cfg.type].dump!
+  const spin = khungChung(cfg, g)
+  const y = d.pivotY * 1000
+  const z = (ROBOTS[cfg.type].size.l / 2 + d.pivotReach) * 1000
+  const bin = thungHo(d.width * 1000, d.lip * 1000, 100, YELLOW, true)
+  bin.position.set(0, y, z)
+  const hinge = cyl(3, 196, M.alu, 10)
+  hinge.rotation.z = Math.PI / 2
+  hinge.position.set(0, y, z)
+  g.add(bin, hinge, box(20, 37, 40, M.dark, -102, y + 4, z - 12))
+  for (const sx of [-1, 1]) g.add(box(4, 22, 14, M.alu, sx * 94, y - 6, z))
+  return {
+    update: (p, dt) => {
+      spin(p.intake, dt)
+      bin.rotation.x = Math.min(p.armFrac * 180, d.full) * (Math.PI / 180)
+    },
+  }
+}
+
+/** Thang Trượt: hai ray đứng, thanh răng M4 nâng giỏ; cửa giỏ (S3) gập đứng, mở ra thành máng dốc trước mũi. */
+function buildThangTruot(cfg: RobotConfig, g: THREE.Group): Omit<Parts, 'wheels'> {
+  const def = ROBOTS[cfg.type]
+  const spin = khungChung(cfg, g)
+  const top = def.size.h * 1000
+  for (const sx of [-1, 1]) g.add(box(15, top - 55, 15, BLUE, sx * 72, (top + 55) / 2, 10))
+  g.add(box(159, 10, 10, BLUE, 0, top - 5, 26), box(8, 370, 8, M.alu, 52, 245, 26), actBox(cfg, 52, 76, -24))
+  const lift = new THREE.Group()
+  const front = 133
+  const basket = thungHo(128, 60, 92, YELLOW, false)
+  basket.position.set(0, 77, front)
+  const len = (def.size.l / 2 + def.release.reach) * 1000 - front
+  const door = new THREE.Group()
+  door.position.set(0, 79, front + 1)
+  door.add(box(112, len, 3, YELLOW, 0, len / 2, 0))
+  lift.add(box(150, 30, 10, BLUE, 0, 96, 34), basket, door, cadPart('servo', -74, 100, front - 14))
+  g.add(lift)
+  return {
+    update: (p, dt) => {
+      spin(p.intake, dt)
+      lift.position.y = p.extend * 1000
+      door.rotation.x = p.gate ? 1.7 : 0
+    },
+  }
+}
+
+/** Cứu Hỏa: lồng ống 6 nan chứa 8 bóng, máng hai thanh từ chân lồng tới cửa ra do MG996R (S1) nâng, cửa xả SG90 (S3). */
+function buildCuuHoa(cfg: RobotConfig, g: THREE.Group): Omit<Parts, 'wheels'> {
+  const def = ROBOTS[cfg.type]
+  const spin = khungChung(cfg, g)
+  const x = 55
+  const top = def.size.h * 1000
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2 + Math.PI / 6
+    const bar = cyl(2, top - 60, YELLOW, 8)
+    bar.position.set(x + Math.cos(a) * 25, (top + 60) / 2, Math.sin(a) * 25)
+    g.add(bar)
+  }
+  for (const y of [62, (top + 62) / 2, top - 3]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(25, 2.5, 8, 28), YELLOW)
+    ring.rotation.x = Math.PI / 2
+    ring.position.set(x, y, 0)
+    g.add(ring)
+  }
+  g.add(box(20, 37, 40, M.dark, -40, 76, 30))
+  const rails = [rod(2.5, BLUE, g), rod(2.5, BLUE, g)]
+  const arm = rod(3, M.alu, g)
+  const horn = new THREE.Vector3(-30, 92, 40)
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(24, 2.5, 8, 28), BLUE)
+  const gate = box(6, 34, 3, M.dark)
+  g.add(ring, gate)
+  const exit = new THREE.Vector3()
+  const a = new THREE.Vector3()
+  const b = new THREE.Vector3()
+  return {
+    update: (p, dt) => {
+      spin(p.intake, dt)
+      const c = chuteExit(def, p.armFrac)!
+      exit.set(0, c.y * 1000, (def.size.l / 2 + c.reach) * 1000)
+      rails.forEach((r, k) => {
+        const s = k ? 12 : -12
+        r.set(a.set(x + s, 68, 22), b.set(exit.x + s, exit.y - 20, exit.z))
+      })
+      arm.set(horn, b.set(exit.x - 12, exit.y - 20, exit.z))
+      ring.position.copy(exit)
+      gate.position.set(0, exit.y + (p.gate ? 30 : 0), exit.z + 4)
+    },
+  }
+}
+
+const BUILD = {
+  thungLat: buildThungLat, thangTruot: buildThangTruot, cuuHoa: buildCuuHoa,
+  ui: buildUi, co: buildCo, sort: buildSort, loCuon: buildLoCuon, mangNghieng: buildMangNghieng,
+}
 
 /**
  * Mẫu Maker theo CAD Onshape (cadModel.ts): thân + thanh răng + tay vòng + 4 bánh. Thanh răng lùi ra sau theo

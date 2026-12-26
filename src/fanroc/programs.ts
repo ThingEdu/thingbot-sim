@@ -8,9 +8,9 @@
 //   Đế 4 bánh (omni / mecanum): cần trái LY tiến/lùi, LX sang ngang, cần phải RX xoay; M1–M4 = trước trái, trước phải,
 //   sau trái, sau phải, mỗi bánh = tiến ± ngang ± xoay (công thức ở `mix`).
 // - R1 giữ: cơ cấu hút (M3, hoặc servo 360 ở S4) — robot có hút (Mẫu Maker không hút: Human Player nạp bóng). △ / ✕ giữ: nâng / hạ (M4, hoặc S5); Xe Ủi: △ / ✕ nâng / hạ gàu S1.
-// - ○ giữ: mở cửa xả S3. □ giữ: mở kẹp cờ S2 (Xe Cắm Cờ, nhả ra là kẹp lại).
+// - ○ giữ: mở cửa xả S3 (Thùng Lật: lật thùng S1). □ giữ: mở kẹp cờ S2 (Xe Cắm Cờ, nhả ra là kẹp lại).
 // - Móc leo xà (RobotDef.hook): giữ nút là giơ móc 180°, nhả là hạ 0° — họ Maker / Xe Ủi □ ở S2, Xe Phân Loại □ ở S1,
-//   Xe Cắm Cờ R1 ở S4. L1 / L2: nâng / hạ tay S1 (Mẫu Maker, Xe Cắm Cờ); Maker Nâng / Pro: L2 / R2 / L1 đưa cửa lồng (S1) tới Rãnh 1 / 2 / 3.
+//   Xe Cắm Cờ R1 ở S4. L1 / L2: nâng / hạ tay S1 (Mẫu Maker, Xe Cắm Cờ); Maker Nâng / Pro, Cứu Hỏa: L2 / R2 / L1 đưa cửa lồng (S1) tới Rãnh 1 / 2 / 3.
 // - Xe Phân Loại (chưa có khối cảm biến màu, người lái tự phân loại): L1 = gạt S2 sang ngăn cam (0°), L2 = sang ngăn
 //   xanh (180°); servo giữ nguyên chỗ cho tới lần bấm sau. ○ mở cửa S3 của ngăn đang chọn.
 //
@@ -190,6 +190,8 @@ function teleop(cfg: RobotConfig): object {
   // Servo MG996R nâng cửa lồng: L2 Rãnh 1 (0°), R2 Rãnh 2 (120°), L1 Rãnh 3 (180°).
   if (def.chuteLift)
     mech.push(ifThen(btn('PSB_L1'), servo(1, 180)), ifThen(btn('PSB_R2'), servo(1, CHUTE_MID)), ifThen(btn('PSB_L2'), servo(1, 0)))
+  // Thùng Lật: giữ ○ là lật thùng ra trước, nhả là hạ thùng.
+  if (def.dump) mech.push(ifElse(btn('PSB_CIRCLE'), servo(1, def.dump.full), servo(1, 0)))
   if (def.flag) mech.push(ifElse(btn('PSB_SQUARE'), servo(2, 0), servo(2, 180)))
   // Móc leo xà: giữ nút là giơ móc (180°), nhả là hạ (0°) — kéo robot lên xà.
   mech.push(ifElse(btn('PSB_' + def.hook.button), servo(servoPin(def.hook.port), 180), servo(servoPin(def.hook.port), 0)))
@@ -244,6 +246,7 @@ export function teleopButtons(cfg: RobotConfig): Partial<Record<Ps2Button, strin
     out.R2 = 'Cửa lồng giữa: Rãnh 2'
     out.L2 = 'Hạ cửa lồng: Rãnh 1'
   }
+  if (def.dump) out.CIRCLE = 'Giữ: lật thùng đổ bóng'
   if (def.flag) out.SQUARE = 'Giữ: mở kẹp cờ'
   out[def.hook.button] = 'Giữ: giơ móc leo xà (nhả: kéo lên xà)'
   if (cfg.type === 'sort') {
@@ -333,6 +336,7 @@ function auto(cfg: RobotConfig): object {
   const roller = portMap(cfg).intake
   const dump = def.tilt && roller
     ? [servo(1, TILT_LOW), wait(0.6), actuate(roller, -1), wait(T.dump), actuate(roller, 0), servo(1, 180), wait(0.6)]
+    : def.dump ? [servo(1, def.dump.full), wait(T.dump), servo(1, 0)]
     : def.servos.S3 ? [servo(3, 180), wait(T.dump), servo(3, 0)] : [wait(T.dump)]
   const setup = [
     plain('thingBotC3_init'), ...servoSetup(cfg.type), ...leg(fwd, T.toMountain), ...wheels(cfg, stop), ...dump, ...route, ...align, ...climb,

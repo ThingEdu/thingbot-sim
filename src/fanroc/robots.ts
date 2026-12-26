@@ -2,10 +2,10 @@
 // Đơn vị: mét. Kích thước theo bản dựng thử 3D, sẽ thay khi có STEP.
 import type { PortValues } from './ports.ts'
 import type { Ps2Button } from './programs.ts'
-import { ZONES } from './layout.ts'
+import { BALL_R, ZONES } from './layout.ts'
 import { HOOK_LABEL, HOOK_TIP, hookTop } from './ladder.ts'
 
-export type RobotType = 'maker' | 'makerLift' | 'makerIntake' | 'makerPro' | 'ui' | 'co' | 'sort' | 'loCuon' | 'mangNghieng'
+export type RobotType = 'maker' | 'makerLift' | 'makerIntake' | 'makerPro' | 'ui' | 'co' | 'sort' | 'loCuon' | 'mangNghieng' | 'thungLat' | 'thangTruot' | 'cuuHoa'
 export type Drive = 'diff2' | 'omni' | 'mecanum'
 export type Actuator = 'tt' | 's360'
 
@@ -81,6 +81,14 @@ export interface RobotDef {
    * trước; `y0` / `y1` là tâm bóng ở cửa ra / đầu cao. `chute` lấy cửa ra từ đây.
    */
   trough?: { exit: { x: number; z: number }; rear: { x: number; z: number }; y0: number; y1: number }
+  /**
+   * Thùng lật (Thùng Lật): servo MG996R ở S1 xoay cả thùng quanh bản lề ở đáy thành trước, góc thùng = góc S1. Bản lề
+   * cách mũi khung `pivotReach` (âm = lùi vào thân), cao `pivotY`; thành trước cao `lip`, nghiêng quá `open` (độ) là
+   * thành máng dốc cho bóng lăn ra ở mép thành, `lanes` quả một lượt trên bề ngang `width`. TeleOp lật tới `full` độ.
+   */
+  dump?: { pivotReach: number; pivotY: number; lip: number; open: number; full: number; lanes: number; width: number }
+  /** Cửa xả S3 mở ra thành máng dốc vươn tới `release.reach` trước mũi (Thang Trượt): chỉ nhô khỏi khung lúc cửa mở. */
+  ramp?: boolean
   /** Cơ cấu M3 / M4 mặc định của mẫu (không có: động cơ TT). */
   actuator?: Actuator
 }
@@ -121,6 +129,12 @@ const LO_TILT = { len: 0.19, pivotY: 0.05, min: (-10 * Math.PI) / 180, max: Math
  */
 const MANG = { exit: { x: -0.057, z: 0.138 }, rear: { x: 0.044, z: -0.073 }, y0: 0.072, y1: 0.112 }
 const MANG_L = 0.283
+
+/**
+ * Thùng Lật (CAD tham số cad/fanroc, 19/12): thùng 180 × 100 × 70 sau con lăn, bản lề 30 mm sau mũi. So với CAD, thùng dời
+ * lên trước 50 mm để chừa tâm xe cho cần móc leo xà.
+ */
+const THUNG = { pivotReach: -0.03, pivotY: 0.069, lip: 0.07, open: 95, full: 120, lanes: 4, width: 0.18 }
 
 export const ROBOTS: Record<RobotType, RobotDef> = {
   maker: MAKER,
@@ -208,6 +222,44 @@ export const ROBOTS: Record<RobotType, RobotDef> = {
     trough: MANG,
     chute: { reach: MANG.exit.z - MANG_L / 2, y: MANG.y0, side: -MANG.exit.x },
   },
+  // Ba mẫu từ bộ "6 robot mẫu FanRoc ThingBot" (19/12, cad/fanroc), anh Tuấn 26/12 cho thêm vào 0.9.10. CAD rộng 292 mm vì
+  // bánh lắp ngoài; ở đây đế còn 240 mm (bánh nằm trong đế như Xe Phân Loại) để lọt hành lang ≈ 290 mm giữa hai núi.
+  thungLat: {
+    type: 'thungLat', name: 'Thùng Lật',
+    size: { w: 0.24, l: 0.3, h: 0.14 },
+    drives: ['diff2', 'mecanum', 'omni'],
+    mech: { M3: 'Con lăn hút' },
+    servos: { S1: 'Lật thùng (MG996R)', S2: HOOK_LABEL },
+    storage: 12, hpLoad: false, flag: false,
+    hook: { port: 'S2', button: 'SQUARE' },
+    release: { y: 0.1, reach: 0.05 }, maxExtend: 0,
+    dump: THUNG,
+  },
+  // Giỏ chạy trên hai ray đứng (thanh răng M4), cửa giỏ mở ra thành máng dốc ngắn trước mũi: càng nâng cao bóng rơi càng xa.
+  thangTruot: {
+    type: 'thangTruot', name: 'Thang Trượt',
+    size: { w: 0.24, l: 0.3, h: 0.455 },
+    drives: ['diff2', 'mecanum', 'omni'],
+    mech: { M3: 'Con lăn hút', M4: 'Thang nâng giỏ' },
+    servos: { S2: HOOK_LABEL, S3: 'Cửa giỏ (SG90)' },
+    storage: 8, hpLoad: false, flag: false,
+    hook: { port: 'S2', button: 'SQUARE' },
+    release: { y: 0.1, reach: 0.11 }, maxExtend: 0.3,
+    ramp: true,
+  },
+  // Lồng ống đứng 8 bóng như Maker Pro nhưng trên khung chung của bộ 6 robot, không có thanh răng nên còn trống M4.
+  cuuHoa: {
+    type: 'cuuHoa', name: 'Cứu Hỏa',
+    size: { w: 0.24, l: 0.3, h: 0.41 },
+    drives: ['diff2', 'mecanum', 'omni'],
+    mech: { M3: 'Con lăn hút' },
+    servos: { S1: 'Nâng máng ra (MG996R)', S2: HOOK_LABEL, S3: 'Cửa xả (SG90)' },
+    storage: 8, hpLoad: false, flag: false,
+    hook: { port: 'S2', button: 'SQUARE' },
+    release: { y: 0.1, reach: 0.05 }, maxExtend: 0,
+    chute: { reach: -0.04, y: 0.093 },
+    chuteLift: CHUTE_LIFT,
+  },
 }
 
 /** Góc khung lô (rad, 0 = nằm ngang tới trước) ở S1 = `frac` × 180°. */
@@ -281,10 +333,10 @@ export function ruleChecks(cfg: RobotConfig, extendNow: number, armFrac = 0): { 
 }
 
 /**
- * Cơ cấu M4 đẩy điểm kẹp cờ theo hướng nào: Xe Cắm Cờ nâng thùng lên. Họ Maker (luật V4, chốt 12/11) không còn mang cờ:
+ * Cơ cấu M4 đẩy điểm kẹp cờ theo hướng nào: Xe Cắm Cờ nâng thùng lên, Thang Trượt nâng giỏ. Họ Maker (luật V4, chốt 12/11) không còn mang cờ:
  * thanh răng M4 giữ nguyên hình CAD nhưng không đẩy điểm kẹp nào nên không có ở đây.
  */
-export const LIFT_AXIS: Partial<Record<RobotType, 'forward' | 'up'>> = { co: 'up' }
+export const LIFT_AXIS: Partial<Record<RobotType, 'forward' | 'up'>> = { co: 'up', thangTruot: 'up' }
 
 /** Cửa ra của lồng ở S1 = `frac` × 180° (m, `reach` tính từ mũi khung), hoặc null nếu robot xả bóng theo `release`. */
 export function chuteExit(def: RobotDef, frac: number): { reach: number; y: number } | null {
@@ -292,12 +344,41 @@ export function chuteExit(def: RobotDef, frac: number): { reach: number; y: numb
     const a = tiltAngle(def.tilt, frac)
     return { reach: def.tilt.len * Math.cos(a), y: def.tilt.pivotY + def.tilt.len * Math.sin(a) }
   }
+  if (def.dump) {
+    // Mép thành trước của thùng; tâm bóng nằm trên mặt trong của thành.
+    const a = Math.max(0, Math.min(1, frac)) * Math.PI
+    const { pivotReach, pivotY, lip } = def.dump
+    return { reach: pivotReach + lip * Math.sin(a), y: pivotY + lip * Math.cos(a) + BALL_R }
+  }
   const c = def.chute
   if (!c) return null
   const t = def.chuteLift
   if (!t) return c
   const f = Math.max(0, Math.min(1, frac))
   return { reach: c.reach + (t.reach - c.reach) * f, y: c.y + (t.y - c.y) * f }
+}
+
+/**
+ * Chỗ quả bóng thứ `n` đang chở, trong hệ hình robot (gốc tâm xe trên sàn, +x bên trái, mũi +z), m — ba mẫu có thùng /
+ * giỏ / ống riêng; null: cảnh 3D xếp theo cách của mẫu đó.
+ */
+export function heldSlot(def: RobotDef, n: number, extend: number, armFrac: number): { x: number; y: number; z: number } | null {
+  if (def.dump) {
+    // Trong thùng: 4 quả một hàng, 2 hàng một lớp; cả thùng xoay quanh bản lề.
+    const a = armFrac * Math.PI
+    const up = 0.023 + Math.floor(n / 8) * 0.036
+    const back = 0.026 + (Math.floor(n / 4) % 2) * 0.042
+    const z0 = def.size.l / 2 + def.dump.pivotReach
+    return {
+      x: ((n % 4) - 1.5) * 0.042,
+      y: def.dump.pivotY + up * Math.cos(a) + back * Math.sin(a),
+      z: z0 + up * Math.sin(a) - back * Math.cos(a),
+    }
+  }
+  if (def.type === 'thangTruot')
+    return { x: ((n % 3) - 1) * 0.0405, y: def.release.y + extend + Math.floor(n / 6) * 0.036, z: 0.108 - (Math.floor(n / 3) % 2) * 0.042 }
+  if (def.type === 'cuuHoa') return { x: 0.055, y: 0.09 + n * 0.0405, z: 0 }
+  return null
 }
 
 /**

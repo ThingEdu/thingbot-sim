@@ -4,7 +4,7 @@ import RAPIER from '@dimforge/rapier3d-compat'
 import { FanrocWorld, PHYSICS_DT } from './world.ts'
 import { RobotBody, V_MAX } from './robot.ts'
 import { NEUTRAL, type PortValues } from './ports.ts'
-import { BALL_R, FIELD, HOLE, PEAK_Y } from './layout.ts'
+import { BALL_R, FIELD, fromMountain, HOLE, MOUNTAINS, PEAK_Y } from './layout.ts'
 import { localGripPoint, portMap, ROBOTS, ruleChecks, type RobotConfig } from './robots.ts'
 
 const MAKER: RobotConfig = { type: 'maker', drive: 'diff2', actuator: 'tt' }
@@ -490,4 +490,65 @@ test('Máng Nghiêng: xuất phát gọn 300 mm; Human Player nạp 5 bóng; ch�
   assert.ok(out.x > 0.04 && out.x < 0.08, `cửa máng lệch phải mũi ~57 mm, x = ${out.x.toFixed(3)}`)
   assert.ok(out.y > 0.06 && out.y < 0.09, `cửa máng thấp (Rãnh 1 / Khu Chữa Cháy), y = ${out.y.toFixed(3)}`)
   assert.ok(Math.abs(out.z - (0.9 - 0.14)) < 0.02, `cửa ra ở mũi, z = ${out.z.toFixed(3)}`)
+})
+
+test('Thùng Lật: con lăn hút bóng vào thùng; thùng nằm thì giữ, lật (S1 120°) đổ cả 12 bóng trong ~1,5 s; hạ thùng là thôi đổ; ≤ 500 mm', async () => {
+  const TL: RobotConfig = { type: 'thungLat', drive: 'diff2', actuator: 'tt' }
+  const { w, r } = await corridor(TL)
+  w.placeBall(150, { x: 0, y: BALL_R, z: 0.9 - ROBOTS.thungLat.size.l / 2 - 0.025 })
+  drive(w, r, { M3: 80 }, 0.2)
+  assert.deepEqual(r.stored, [150])
+  for (let i = 0; i < 12; i++) (w.placeBall(i, { x: 1, y: BALL_R, z: 0.1 * i - 0.5 }), r.take(i))
+  assert.equal(r.stored.length, 12, 'thùng chứa 12 quả')
+  drive(w, r, { S1: 0 }, 1)
+  assert.equal(r.stored.length, 12, 'thùng nằm: giữ bóng')
+  drive(w, r, { S1: 120 }, 0.3)
+  assert.equal(r.stored.length, 12, 'thùng nặng, chưa lật tới góc đổ')
+  drive(w, r, { S1: 120 }, 0.4)
+  assert.ok(r.stored.length > 0 && r.stored.length < 12, `đang đổ: còn ${r.stored.length}`)
+  assert.ok(ruleChecks(TL, r.extension).every((c) => c.ok), JSON.stringify(ruleChecks(TL, r.extension)))
+  drive(w, r, { S1: 120 }, 0.8)
+  assert.equal(r.stored.length, 0)
+})
+
+test('Thang Trượt: M4 nâng giỏ tới 300 mm, điểm xả lên theo; cửa giỏ (S3) mở mới nhô 110 mm trước mũi', async () => {
+  const TT: RobotConfig = { type: 'thangTruot', drive: 'diff2', actuator: 'tt' }
+  const { w, r } = await corridor(TT)
+  assert.equal(r.forwardExtension, 0, 'cửa đóng: nằm trong khung')
+  const low = r.releasePoint().y
+  drive(w, r, { M4: 100 }, 4)
+  assert.equal(r.extend, 0.3)
+  assert.ok(Math.abs(r.releasePoint().y - low - 0.3) < 0.005)
+  assert.equal(r.forwardExtension, 0, 'nâng giỏ không nhô ra trước')
+  drive(w, r, { S3: 180 }, 0.1)
+  assert.ok(Math.abs(r.forwardExtension - 0.11) < 1e-9, `${r.forwardExtension}`)
+  assert.ok(ruleChecks(TT, r.extension).every((c) => c.ok), JSON.stringify(ruleChecks(TT, r.extension)))
+})
+
+/** Robot tì mũi vào Núi A, chở `n` bóng xanh, chạy `ports` 4 s rồi lùi; trả về số bóng xanh ở từng rãnh. */
+const pourOnMountain = async (type: 'thungLat' | 'thangTruot' | 'cuuHoa', ports: Partial<PortValues>, n: number, extend = 0) => {
+  const w = await FanrocWorld.create(1)
+  w.balls.forEach((b, i) => { if (b.st === 'field') w.removeBall(i) })
+  const r = new RobotBody(w, { type, drive: 'diff2', actuator: 'tt' }, 'red', 0)
+  const m = MOUNTAINS[0]
+  const p = fromMountain(m, 0, 0.42)
+  r.setPose({ x: p.x, z: p.z, yaw: Math.atan2(-(m.x - p.x), -(m.z - p.z)) })
+  for (let i = 100; i < 100 + n; i++) ((w.balls[i].st = 'held'), r.stored.push(i))
+  drive(w, r, { M1: 40, M2: 40 }, 1.5)
+  r.extend = extend
+  drive(w, r, { M1: 25, M2: 25, ...ports }, 4)
+  drive(w, r, { M1: -40, M2: -40 }, 1.5)
+  assert.equal(r.stored.length, 0, `${type}: còn bóng trên xe`)
+  return w.tally(new Set()).mtn[0].map((g) => g.g)
+}
+
+test('Ba mẫu mới đổ bóng lên núi: Thùng Lật cả thùng vào Rãnh 1; Thang Trượt / Cứu Hỏa nâng lên thì tới Rãnh 2, 3', async () => {
+  const tl = await pourOnMountain('thungLat', { S1: 120 }, 12)
+  assert.ok(tl[0] >= 6, `Thùng Lật ${tl}`)
+  const mid = await pourOnMountain('thangTruot', { S3: 180 }, 6, 0.03)
+  assert.ok(mid[1] >= 3, `Thang Trượt giỏ thấp ${mid}`)
+  const high = await pourOnMountain('thangTruot', { S3: 180 }, 6, 0.18)
+  assert.ok(high[2] >= 3, `Thang Trượt giỏ cao ${high}`)
+  const ch = await pourOnMountain('cuuHoa', { S1: 180, S3: 180 }, 8)
+  assert.ok(ch[2] >= 3, `Cứu Hỏa máng cao ${ch}`)
 })
