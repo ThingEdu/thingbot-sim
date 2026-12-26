@@ -11,10 +11,10 @@ import type { Activity } from './shell.ts'
  * đấu ảo (đăng nhập Thing Notebook, lịch bảng, mở trận LAN, trọng tài xác nhận rồi đẩy kết quả lên máy chủ — giai/); 'thi' = Thi nhiệm vụ ở máy trạm của đội (đăng nhập mentor, phòng chờ, thẻ
  * Lập trình / Lái tay — ui/thi.ts, thi/; nhiệm vụ của đề mở ở màn 'mission'); 'noiBo' = Giải nội bộ (danh sách, tạo,
  * lịch, điểm danh — ui/noi-bo.ts, giai/noi-bo*.ts), 'nbmatch' = trận của Giải nội bộ chạy ngay trên máy này (Một máy, hoặc
- * trận LAN mà máy trạm không còn ai); trận LAN của giải dùng 'lan' / 'lanmatch' như thường. */
-export type Screen = 'home' | 'match' | 'practice' | 'workshop' | 'missions' | 'mission' | 'tournament' | 'tmatch' | 'treplay' | 'rules' | 'robots' | 'lan' | 'lanmatch' | 'btc' | 'giaiHost' | 'thi' | 'noiBo' | 'nbmatch'
+ * trận LAN mà máy trạm không còn ai); trận LAN của giải dùng 'lan' / 'lanmatch' như thường; 'coCau' = Workshop cơ cấu (mentor, web máy chủ TiFa; phủ sân). */
+export type Screen = 'home' | 'match' | 'practice' | 'workshop' | 'missions' | 'mission' | 'tournament' | 'tmatch' | 'treplay' | 'rules' | 'robots' | 'lan' | 'lanmatch' | 'btc' | 'giaiHost' | 'thi' | 'noiBo' | 'nbmatch' | 'coCau'
 
-export const SCREENS: readonly Screen[] = ['home', 'match', 'practice', 'workshop', 'missions', 'mission', 'tournament', 'tmatch', 'treplay', 'rules', 'robots', 'lan', 'lanmatch', 'btc', 'giaiHost', 'thi', 'noiBo', 'nbmatch']
+export const SCREENS: readonly Screen[] = ['home', 'match', 'practice', 'workshop', 'missions', 'mission', 'tournament', 'tmatch', 'treplay', 'rules', 'robots', 'lan', 'lanmatch', 'btc', 'giaiHost', 'thi', 'noiBo', 'nbmatch', 'coCau']
 
 /**
  * Camera mặc định khi vào màn (spec §6.5; camera không lưu — §8.7): màn chính quay chậm quanh sân, trận / đấu tập
@@ -61,6 +61,7 @@ export function chrome(s: Screen): ScreenChrome {
       return { activity: [], runbar: false, scoreboard: false, live: true, dev: false }
     case 'rules':
     case 'robots':
+    case 'coCau':
       // Sân nền tạm dừng: em đọc chữ / xoay robot mẫu (Robot mẫu có ngữ cảnh WebGL riêng), không cần vật lý phía sau.
       return { activity: [], runbar: false, scoreboard: false, live: false, dev: false }
     case 'match':

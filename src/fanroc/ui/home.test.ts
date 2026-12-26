@@ -80,7 +80,7 @@ test('router: camera mặc định theo màn (trận / đấu tập / Xưởng T
   assert.equal(defaultCamera('thi'), 'field')
   assert.equal(defaultCamera('noiBo'), 'field')
   assert.equal(defaultCamera('nbmatch'), 'driver')
-  assert.equal(SCREENS.length, 18)
+  assert.equal(SCREENS.length, 19)
 })
 
 test('router: Giải nội bộ phủ sân như màn giải đấu; trận một máy của giải như trận giải đấu', () => {
@@ -125,4 +125,31 @@ test('router: màn chính không có cột biểu tượng / thanh chạy / bả
   // (đọc chữ / xoay robot mẫu, không tốn máy cho vật lý + vẽ sân phía sau).
   assert.deepEqual(chrome('rules'), { ...chrome('home'), live: false })
   assert.deepEqual(chrome('robots'), { ...chrome('home'), live: false })
+})
+
+test('tileMove với ô Thiết kế: tới được từ hàng cuối, rời được; không có ô ⇒ bảng phím cũ', () => {
+  for (const from of ['online', 'thi', 'noibo'] as const) assert.equal(tileMove(from, 'ArrowDown', true), 'thietke', from)
+  assert.equal(tileMove('thietke', 'ArrowUp', true), 'online')
+  assert.equal(tileMove('thietke', 'ArrowDown', true), 'rules')
+  assert.equal(tileMove('thietke', 'ArrowLeft', true), 'thietke')
+  assert.equal(tileMove('rules', 'ArrowUp', true), 'thietke')
+  assert.equal(tileMove('robots', 'ArrowUp', true), 'thietke')
+  // Các hướng không đổi bởi ô mới vẫn như cũ.
+  assert.equal(tileMove('tournament', 'ArrowRight', true), 'match')
+  assert.equal(tileMove('noibo', 'ArrowLeft', true), 'thi')
+  // Không có ô ⇒ như cũ.
+  assert.equal(tileMove('thi', 'ArrowDown'), 'robots')
+  assert.equal(tileMove('noibo', 'ArrowDown', false), 'robots')
+  assert.equal(tileMove('rules', 'ArrowUp'), 'online')
+  assert.ok(!(TILES as readonly string[]).includes('thietke'))
+})
+
+test('router: màn coCau có trong SCREENS, phủ toàn bộ (không sân chạy, không vỏ)', () => {
+  assert.ok(SCREENS.includes('coCau'))
+  const c = chrome('coCau')
+  assert.equal(c.live, false)
+  assert.equal(c.dev, false)
+  assert.equal(c.runbar, false)
+  assert.deepEqual(c.activity, [])
+  assert.equal(defaultCamera('coCau'), 'field')
 })

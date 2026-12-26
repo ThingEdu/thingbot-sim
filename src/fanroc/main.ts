@@ -39,6 +39,8 @@ import { createStore, OLD_PROGRAM_TEXT, oldRulesProgram } from './store.ts'
 import { FANROC_2026 } from './season.ts'
 import { createShell, highlightCpp, serialNews, serialPatch, type InputKind, type SerialMark } from './ui/shell.ts'
 import { chrome, defaultCamera, type Screen } from './ui/router.ts'
+import { createCoCauScreen } from './ui/co-cau.ts'
+import { kiemTraCoCau } from './co-cau/gate.ts'
 import { createHome, createPick, programText, robotName, type HomeInfo, type HomeItem } from './ui/home.ts'
 import { createRules } from './ui/rules.ts'
 import { createRobotsGallery, viewerCount } from './ui/robots-gallery.ts'
@@ -732,10 +734,14 @@ async function start(): Promise<void> {
         nbGiai = null // từ màn chính: mở danh sách giải
         nbLoi = null
         void go('noiBo')
-      } else void go(t)
+      } else if (t === 'thietke') void go('coCau')
+      else void go(t)
     },
     settings: () => popover.toggle(settingsCtx()),
   })
+  const coCauScreen = createCoCauScreen(overlay, { home: () => void go('home') })
+  // Ô Thiết kế (Workshop cơ cấu): chỉ khi bản web ở máy chủ TiFa (hay ?workshop=1) và mentor / admin đã đăng nhập.
+  void kiemTraCoCau(fetch, mayChu(), { tauri: tauriInvoke() !== null, host: location.host, search: location.search }).then((ok) => home.setThietKe(ok))
   const pick = createPick(
     overlay,
     () => ({
@@ -1190,6 +1196,7 @@ async function start(): Promise<void> {
     giaiHostScreen.dongXacNhan()
     thiScreen.hide()
     nbScreen.hide()
+    coCauScreen.hide()
     nbThuPhim = false
     // Trận Giải nội bộ chỉ sống qua phòng LAN / trận của nó; rời đi chỗ khác (Về màn chính, Thoát) ⇒ trận chưa thi.
     if (next !== 'lan' && next !== 'lanmatch' && next !== 'nbmatch') nbTran = null
@@ -1283,6 +1290,7 @@ async function start(): Promise<void> {
     else if (next === 'giaiHost') void moGiai()
     else if (next === 'thi') void moThi()
     else if (next === 'noiBo') nbHien()
+    else if (next === 'coCau') coCauScreen.show()
   }
   let going = Promise.resolve()
   /** Đổi màn; 'mission' cần `arg.id` (thiếu ⇒ nhiệm vụ vừa làm). Nhiệm vụ trận (12) mở màn Trận lẻ, robot máy mức Dễ. */
