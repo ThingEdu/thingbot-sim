@@ -147,3 +147,26 @@ test('jointsFromAsm: kiểu, hai đầu, trục và giới hạn theo m / rad', 
   assert.deepEqual(j[2].axis.map((v) => +v.toFixed(6)), [1, 0, 0])
   assert.equal(j[2].limit, undefined)
 })
+
+test('jointsFromAsm: khớp trỏ cả mảng `copies` ⇒ một khớp mỗi bản sao, khung thứ k', () => {
+  const asm = `assembly "x" {
+  use de = part("de.part")
+  use vit = part("vit.part", copies: 2)
+  joint lap_vit = fixed(de.vit, vit.mu_vit, same_way: true)
+}`
+  const I = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+  const built = {
+    physics: {
+      bodies: [
+        { name: 'de', matrix: I, frames: { vit: [{ o: [-10, 0, 0], z: [0, 0, 1] }, { o: [10, 0, 0], z: [0, 0, 1] }] } },
+        { name: 'vit[0]', matrix: I, frames: { mu_vit: [{ o: [0, 0, 0], z: [0, 0, 1] }] } },
+        { name: 'vit[1]', matrix: I, frames: { mu_vit: [{ o: [0, 0, 0], z: [0, 0, 1] }] } },
+      ],
+    },
+  }
+  const j = jointsFromAsm(asm, built)
+  assert.deepEqual(j.map((x) => [x.id, x.kind, x.a, x.b, x.origin]), [
+    ['lap_vit_0', 'fixed', 'de', 'vit_0', [-0.01, 0, 0]],
+    ['lap_vit_1', 'fixed', 'de', 'vit_1', [0.01, 0, 0]],
+  ])
+})

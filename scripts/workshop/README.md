@@ -16,7 +16,7 @@ Các tệp sinh ra được commit (không sinh lúc build). `npm run build:game
 |---|---|
 | `mNN.glb` | glTF 2.0, mỗi chi tiết một node (tên = tên `use` trong `mNN.asm`, bản sao `vit[0]` → `vit_0`), tư thế đã lắp, **mét**, Z hướng lên như bản 3D. Chỉ có POSITION + chỉ số tam giác + màu (baseColorFactor), không có pháp tuyến. |
 | `manifest.json` | `{ nguon: { slug, version }, modules: { mNN: { file, parts: { id: { node, bbox } } } } }`, bbox theo mét, lấy từ lưới trước khi giảm tam giác. |
-| `joints.json` | `{ mNN: [{ id, kind: revolute|slider|fixed, a, b, origin, axis, limit?, at?, follows?, ratio?, offset_b? }] }`. `origin`/`axis` = khung `frame` của chi tiết `a` ở tư thế đã lắp (m); `limit`/`at` theo rad (khớp quay) hoặc m (khớp trượt); `ratio` đổi sang rad/rad hoặc rad/m. Partdown `prismatic` ghi là `slider`. |
+| `joints.json` | `{ mNN: [{ id, kind: revolute|slider|fixed, a, b, origin, axis, limit?, at?, follows?, ratio?, offset_b? }] }`. `origin`/`axis` = khung `frame` của chi tiết `a` ở tư thế đã lắp (m); `limit`/`at` theo rad (khớp quay) hoặc m (khớp trượt); `ratio` đổi sang rad/rad hoặc rad/m. Partdown `prismatic` ghi là `slider`. Khớp trỏ cả mảng `copies: N` (vd `fixed(de.vit, vit.mu_vit)`) tách thành N khớp `id_0` … `id_{N-1}`, khung thứ k, chi tiết `vit_k`. CLI dừng báo lỗi nếu `a`/`b` của khớp không có node trong GLB hoặc trùng id. |
 
 ## Xuất lại
 

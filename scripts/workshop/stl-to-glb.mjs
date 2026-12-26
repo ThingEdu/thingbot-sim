@@ -273,6 +273,13 @@ function limitOf(s) {
  */
 export function jointsFromAsm(asm, built) {
   const bodies = new Map(built.physics.bodies.map((b) => [b.name, b]))
+  // `use vit = part(…, copies: N)` ⇒ khớp viết `vit.mu_vit` (cả mảng) tách thành N khớp, một khớp mỗi bản sao
+  const copies = new Map()
+  for (const m of asm.matchAll(/^\s*use\s+(\w+)\s*=\s*part\((.*)\)\s*$/gm)) {
+    const c = /copies:\s*(\d+)/.exec(m[2])
+    if (c) copies.set(m[1], +c[1])
+  }
+  const split = (ref) => { const k = ref.lastIndexOf('.'); return [ref.slice(0, k), ref.slice(k + 1)] }
   const out = []
   for (const m of asm.matchAll(/^\s*joint\s+(\w+)\s*=\s*(\w+)\((.*)\)\s*$/gm)) {
     const [, id, fn, rest] = m
@@ -281,25 +288,32 @@ export function jointsFromAsm(asm, built) {
     const args = splitArgs(rest)
     const [aRef, bRef] = args
     const named = Object.fromEntries(args.slice(2).map((a) => { const k = a.indexOf(':'); return [a.slice(0, k).trim(), a.slice(k + 1).trim()] }))
-    const split = (ref) => { const k = ref.lastIndexOf('.'); return [ref.slice(0, k), ref.slice(k + 1)] }
-    const [aBody, aFrame] = split(aRef)
-    const [bBody] = split(bRef)
-    const body = bodies.get(aBody)
-    // khung lặp (pattern) viết `cho_bong[1]` ⇒ phần tử thứ 1 của mảng khung `cho_bong`
-    const fm = /^(\w+)(?:\[(\d+)\])?$/.exec(aFrame)
-    const f = fm && body?.frames?.[fm[1]]?.[+(fm[2] ?? 0)]
-    if (!f) throw new Error(`khớp ${id}: không thấy khung ${aRef}`)
-    const M = body.matrix // cột trước (column-major), mm
-    const o = [0, 1, 2].map((r) => (M[r] * f.o[0] + M[4 + r] * f.o[1] + M[8 + r] * f.o[2] + M[12 + r]) / 1000)
-    const z = [0, 1, 2].map((r) => M[r] * f.z[0] + M[4 + r] * f.z[1] + M[8 + r] * f.z[2])
-    const zl = Math.hypot(...z)
-    const j = { id, kind, a: nodeId(aBody), b: nodeId(bBody), origin: o.map(r6), axis: z.map((v) => r6(v / zl)) }
-    if (named.limit) j.limit = limitOf(named.limit)
-    if (named.at) j.at = evalAmount(named.at)
-    if (named.follows) j.follows = named.follows
-    if (named.ratio) j.ratio = evalAmount(named.ratio)
-    if (named.offset_b) j.offset_b = named.offset_b
-    out.push(j)
+    const [aBody0, aFrame] = split(aRef)
+    const [bBody0] = split(bRef)
+    const n = copies.get(aBody0) ?? copies.get(bBody0)
+    const ks = n ? [...Array(n).keys()] : [null]
+    for (const k of ks) {
+      const at = (b) => (k !== null && copies.has(b) ? `${b}[${k}]` : b)
+      const aBody = at(aBody0), bBody = at(bBody0)
+      const body = bodies.get(aBody)
+      // khung lặp (pattern) `cho_bong[1]` ⇒ phần tử 1 của mảng khung; khi tách theo bản sao, khung không đánh số ⇒ phần tử k
+      const fm = /^(\w+)(?:\[(\d+)\])?$/.exec(aFrame)
+      const list = fm && body?.frames?.[fm[1]]
+      const fi = fm?.[2] !== undefined ? +fm[2] : k !== null && !copies.has(aBody0) ? k : 0
+      const f = list?.[fi]
+      if (!f) throw new Error(`khớp ${id}: không thấy khung ${aBody}.${fm ? fm[1] : aFrame}[${fi}]`)
+      const M = body.matrix // cột trước (column-major), mm
+      const o = [0, 1, 2].map((r) => (M[r] * f.o[0] + M[4 + r] * f.o[1] + M[8 + r] * f.o[2] + M[12 + r]) / 1000)
+      const z = [0, 1, 2].map((r) => M[r] * f.z[0] + M[4 + r] * f.z[1] + M[8 + r] * f.z[2])
+      const zl = Math.hypot(...z)
+      const j = { id: k === null ? id : `${id}_${k}`, kind, a: nodeId(aBody), b: nodeId(bBody), origin: o.map(r6), axis: z.map((v) => r6(v / zl)) }
+      if (named.limit) j.limit = limitOf(named.limit)
+      if (named.at) j.at = evalAmount(named.at)
+      if (named.follows) j.follows = named.follows
+      if (named.ratio) j.ratio = evalAmount(named.ratio)
+      if (named.offset_b) j.offset_b = named.offset_b
+      out.push(j)
+    }
   }
   return out
 }
@@ -354,6 +368,12 @@ function main(argv) {
   }
   const missing = partIdsFromAsm(asm).filter((id) => !parts[id])
   if (missing.length) throw new Error(`${mod}: thiếu node cho ${missing.join(', ')}`)
+  // mọi khớp phải trỏ tới chi tiết có node trong GLB (kiểm trước khi ghi tệp nào)
+  const modJoints = jointsFromAsm(asm, built)
+  const bad = modJoints.flatMap((j) => [j.a, j.b].filter((p) => !parts[p]).map((p) => `${j.id} → ${p}`))
+  if (bad.length) throw new Error(`${mod}: khớp trỏ chi tiết không có trong GLB: ${bad.join(', ')}`)
+  const dup = modJoints.map((j) => j.id).filter((id, i, a) => a.indexOf(id) !== i)
+  if (dup.length) throw new Error(`${mod}: trùng id khớp sau khi tách bản sao: ${dup.join(', ')}`)
 
   const outDir = join(repo, 'public/workshop')
   mkdirSync(outDir, { recursive: true })
@@ -369,7 +389,7 @@ function main(argv) {
 
   const jPath = join(repo, 'scripts/workshop/joints.json')
   const joints = existsSync(jPath) ? JSON.parse(readFileSync(jPath, 'utf8')) : {}
-  joints[mod] = jointsFromAsm(asm, built)
+  joints[mod] = modJoints
   writeFileSync(jPath, pretty(Object.fromEntries(Object.entries(joints).sort(([a], [b]) => a.localeCompare(b)))))
 
   const trisOut = meshes.reduce((s, m) => s + m.indices.length / 3, 0)

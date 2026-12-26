@@ -123,19 +123,35 @@
    "axis": [-1,0,0]
   },
   {
-   "id": "lap_vit",
+   "id": "lap_vit_0",
    "kind": "fixed",
    "a": "de",
-   "b": "vit",
+   "b": "vit_0",
    "origin": [0.013,-0.006,0.017],
    "axis": [1,0,0]
   },
   {
-   "id": "lap_oc",
+   "id": "lap_vit_1",
    "kind": "fixed",
    "a": "de",
-   "b": "oc",
+   "b": "vit_1",
+   "origin": [0.013,0.006,0.017],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "lap_oc_0",
+   "kind": "fixed",
+   "a": "de",
+   "b": "oc_0",
    "origin": [-0.013,-0.006,0.017],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "lap_oc_1",
+   "kind": "fixed",
+   "a": "de",
+   "b": "oc_1",
+   "origin": [-0.013,0.006,0.017],
    "axis": [-1,0,0]
   },
   {
@@ -587,11 +603,19 @@
    "axis": [0,0,1]
   },
   {
-   "id": "lap_vit",
+   "id": "lap_vit_0",
    "kind": "fixed",
    "a": "nap",
-   "b": "vit",
+   "b": "vit_0",
    "origin": [-0.015,0,0.0214],
+   "axis": [0,0,1]
+  },
+  {
+   "id": "lap_vit_1",
+   "kind": "fixed",
+   "a": "nap",
+   "b": "vit_1",
+   "origin": [0.015,0,0.0214],
    "axis": [0,0,1]
   },
   {
