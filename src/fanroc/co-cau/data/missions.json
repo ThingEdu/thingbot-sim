@@ -1,0 +1,392 @@
+[
+  {
+    "id": "nv01",
+    "module": "m01",
+    "cauHoiLon": "Vì sao móc không tụt khi buông tay quay?",
+    "buoc": [
+      "Kéo thanh Rã hết cỡ. Tìm tang tời và con cóc hãm.",
+      "Ghép lại đúng thứ tự.",
+      "Ở chế độ Chạy, quay tay quay đủ một vòng, rồi thử quay ngược lại.",
+      "Trả lời câu hỏi."
+    ],
+    "kiemTra": [
+      {
+        "kieu": "daRa"
+      },
+      {
+        "kieu": "daGhep"
+      },
+      {
+        "kieu": "quayToi",
+        "joint": "quay",
+        "giaTri": 6.283185307179586
+      },
+      {
+        "kieu": "chon",
+        "cauHoi": "Khi em buông tay, cái gì giữ tang tời không quay ngược?",
+        "luaChon": [
+          "Dây dù quấn chặt",
+          "Con cóc tì vào răng của tang",
+          "Tay quay nặng"
+        ],
+        "dapAn": 1
+      }
+    ],
+    "goiY": [
+      "Quay ngược thì bị chặn lại. Nhìn xem răng của tang chạm vào chi tiết nào?",
+      "Mỗi răng có một mặt dốc và một mặt đứng. Mặt nào để con cóc trượt qua, mặt nào để chặn?"
+    ]
+  },
+  {
+    "id": "nv02",
+    "module": "m02",
+    "cauHoiLon": "Vì sao xà đã vào móc thì không tự tuột ra?",
+    "buoc": [
+      "Kéo thanh Rã hết cỡ. Tìm lưỡi gà và vít bản lề.",
+      "Ghép lại đúng thứ tự.",
+      "Ở chế độ Chạy, nâng lưỡi gà lên cao rồi thả về.",
+      "Trả lời câu hỏi."
+    ],
+    "kiemTra": [
+      {
+        "kieu": "daRa"
+      },
+      {
+        "kieu": "daGhep"
+      },
+      {
+        "kieu": "quayToi",
+        "joint": "luoi_ga",
+        "giaTri": 1.2217304763960306
+      },
+      {
+        "kieu": "chon",
+        "cauHoi": "Khi xà bị kéo ngược ra, lưỡi gà làm gì?",
+        "luaChon": [
+          "Bật lên cho xà ra",
+          "Bị xà ép vào vách chặn nên càng đóng chặt",
+          "Gãy ra"
+        ],
+        "dapAn": 1
+      }
+    ],
+    "goiY": [
+      "Lưỡi gà quay quanh vít bản lề. Nó mở được về phía nào? Phía ngược lại có gì chặn không?",
+      "Sau khi siết, đai ốc bản lề được nới nửa vòng. Vì sao lưỡi gà cần quay thật nhẹ?"
+    ]
+  },
+  {
+    "id": "nv03",
+    "module": "m03",
+    "cauHoiLon": "Vì sao con lăn dây chun kéo được bóng vào mà không cần kẹp?",
+    "buoc": [
+      "Kéo thanh Rã hết cỡ. Đếm xem có mấy đĩa sao.",
+      "Ghép lại đúng thứ tự.",
+      "Ở chế độ Chạy, quay tay quay đủ một vòng. Nhìn đĩa sao quay theo.",
+      "Trả lời câu hỏi."
+    ],
+    "kiemTra": [
+      {
+        "kieu": "daRa"
+      },
+      {
+        "kieu": "daGhep"
+      },
+      {
+        "kieu": "quayToi",
+        "joint": "quay",
+        "giaTri": 6.283185307179586
+      },
+      {
+        "kieu": "chon",
+        "cauHoi": "Quay tay quay một vòng thì con lăn quay mấy vòng?",
+        "luaChon": [
+          "Nửa vòng",
+          "Một vòng",
+          "Hai vòng"
+        ],
+        "dapAn": 1
+      }
+    ],
+    "goiY": [
+      "Tay quay và hai đĩa sao cùng lồng trên một trục lục giác. Chúng có quay khác nhau được không?",
+      "Dây chun mềm. Khi chạm quả bóng, dây chun ôm lấy bóng hay đẩy bóng ra?"
+    ]
+  },
+  {
+    "id": "nv04",
+    "module": "m04",
+    "cauHoiLon": "Vì sao bóng vào được phễu mà không lăn ra?",
+    "buoc": [
+      "Kéo thanh Rã hết cỡ. Tìm cửa lật và hai vít bản lề.",
+      "Ghép lại đúng thứ tự.",
+      "Ở chế độ Chạy, kéo thanh trượt như bóng đang đẩy cửa, rồi thả.",
+      "Trả lời câu hỏi."
+    ],
+    "kiemTra": [
+      {
+        "kieu": "daRa"
+      },
+      {
+        "kieu": "daGhep"
+      },
+      {
+        "kieu": "quayToi",
+        "joint": "lat",
+        "giaTri": 1.0471975511965976
+      },
+      {
+        "kieu": "chon",
+        "cauHoi": "Bóng ở trong phễu đẩy ra ngoài. Vì sao cửa không mở?",
+        "luaChon": [
+          "Khung có gờ chặn, cửa chỉ mở vào trong",
+          "Cửa có lò xo giữ",
+          "Bóng quá to so với cửa"
+        ],
+        "dapAn": 0
+      }
+    ],
+    "goiY": [
+      "Thả thanh trượt: cửa về đâu? Cái gì kéo cửa về?",
+      "Thử tưởng tượng bóng đẩy cửa từ phía trong ra. Cửa có quay được theo chiều đó không? Nhìn sát mép khung."
+    ]
+  },
+  {
+    "id": "nv05",
+    "module": "m05",
+    "cauHoiLon": "Làm sao đưa đúng màu bóng ra cửa mà không phải gắp?",
+    "buoc": [
+      "Kéo thanh Rã hết cỡ. Đếm số ngăn của mâm.",
+      "Ghép lại đúng thứ tự.",
+      "Ở chế độ Chạy, xoay mâm tới 150°. Xem ngăn nào ra tới cửa.",
+      "Trả lời câu hỏi."
+    ],
+    "kiemTra": [
+      {
+        "kieu": "daRa"
+      },
+      {
+        "kieu": "daGhep"
+      },
+      {
+        "kieu": "quayToi",
+        "joint": "xoay",
+        "giaTri": 2.6179938779914944
+      },
+      {
+        "kieu": "chon",
+        "cauHoi": "Hai ngăn cạnh nhau cách nhau bao nhiêu độ?",
+        "luaChon": [
+          "90°",
+          "120°",
+          "180°"
+        ],
+        "dapAn": 1
+      }
+    ],
+    "goiY": [
+      "Mâm có mấy ngăn? Một vòng tròn có bao nhiêu độ?",
+      "Muốn đưa ngăn kế tiếp ra cửa, em phải xoay thêm bao nhiêu?"
+    ]
+  },
+  {
+    "id": "nv06",
+    "module": "m06",
+    "cauHoiLon": "Vì sao thùng phải lật quá 90° mới đổ hết bóng?",
+    "buoc": [
+      "Kéo thanh Rã hết cỡ. Tìm trục và thùng.",
+      "Ghép lại đúng thứ tự.",
+      "Ở chế độ Chạy, quay tay quay tới 115°.",
+      "Trả lời câu hỏi."
+    ],
+    "kiemTra": [
+      {
+        "kieu": "daRa"
+      },
+      {
+        "kieu": "daGhep"
+      },
+      {
+        "kieu": "quayToi",
+        "joint": "lat",
+        "giaTri": 2.007128639793479
+      },
+      {
+        "kieu": "chon",
+        "cauHoi": "Lật thùng từ 0° tới 115° là khoảng bao nhiêu vòng tay quay?",
+        "luaChon": [
+          "Khoảng một phần ba vòng",
+          "Nửa vòng",
+          "Một vòng"
+        ],
+        "dapAn": 0
+      },
+      {
+        "kieu": "chon",
+        "cauHoi": "Ở 115°, đáy thùng thế nào?",
+        "luaChon": [
+          "Vẫn nằm ngang",
+          "Dựng đứng",
+          "Dốc xuống phía miệng thùng"
+        ],
+        "dapAn": 2
+      }
+    ],
+    "goiY": [
+      "Ở 90°, đáy thùng dựng đứng. Bóng tì vào một mặt đứng thì có tự lăn ra không?",
+      "Muốn bóng tự lăn, mặt đỡ bóng phải dốc về phía nào?"
+    ]
+  },
+  {
+    "id": "nv07",
+    "module": "m07",
+    "cauHoiLon": "Làm sao mỗi lần chỉ nhả đúng một quả bóng?",
+    "buoc": [
+      "Kéo thanh Rã hết cỡ. Tìm hõm trên trống.",
+      "Ghép lại đúng thứ tự.",
+      "Ở chế độ Chạy, quay trống đủ một vòng.",
+      "Trả lời câu hỏi."
+    ],
+    "kiemTra": [
+      {
+        "kieu": "daRa"
+      },
+      {
+        "kieu": "daGhep"
+      },
+      {
+        "kieu": "quayToi",
+        "joint": "quay",
+        "giaTri": -6.283185307179586
+      },
+      {
+        "kieu": "chon",
+        "cauHoi": "Quay trống đủ một vòng thì nhả mấy quả?",
+        "luaChon": [
+          "Không quả nào",
+          "Một quả",
+          "Hai quả"
+        ],
+        "dapAn": 1
+      }
+    ],
+    "goiY": [
+      "Hõm của trống vừa đúng một quả. Khi hõm quay đi, phần nào của trống chắn quả phía sau?",
+      "Máng dốc về một phía. Nếu quay trống sai chiều thì sao?"
+    ]
+  },
+  {
+    "id": "nv08",
+    "module": "m08",
+    "cauHoiLon": "Quay tay quay bao nhiêu thì giỏ lên được 80 mm?",
+    "buoc": [
+      "Kéo thanh Rã hết cỡ. Tìm bánh răng và thanh răng.",
+      "Ghép lại đúng thứ tự.",
+      "Ở chế độ Chạy, nâng giỏ lên 80 mm. Đọc góc tay quay.",
+      "Trả lời câu hỏi."
+    ],
+    "kiemTra": [
+      {
+        "kieu": "daRa"
+      },
+      {
+        "kieu": "daGhep"
+      },
+      {
+        "kieu": "quayToi",
+        "joint": "nang",
+        "giaTri": 0.08
+      },
+      {
+        "kieu": "chon",
+        "cauHoi": "Vòng chia của bánh răng có đường kính 28 mm. Quay một vòng, giỏ lên khoảng bao nhiêu?",
+        "luaChon": [
+          "28 mm",
+          "Khoảng 88 mm",
+          "14 mm"
+        ],
+        "dapAn": 1
+      }
+    ],
+    "goiY": [
+      "Lăn một đồng xu đúng một vòng trên bàn. Nó đi được quãng đường bằng cái gì của đồng xu?",
+      "Giỏ lên 80 mm, ít hơn hay nhiều hơn quãng đi của một vòng?"
+    ]
+  },
+  {
+    "id": "nv09",
+    "module": "m09",
+    "cauHoiLon": "Vì sao chỉ bóp một bên mà hai hàm cùng mở?",
+    "buoc": [
+      "Kéo thanh Rã hết cỡ. Nhìn kỹ chỗ hai hàm chạm nhau.",
+      "Ghép lại đúng thứ tự.",
+      "Ở chế độ Chạy, mở kẹp hết cỡ.",
+      "Trả lời câu hỏi."
+    ],
+    "kiemTra": [
+      {
+        "kieu": "daRa"
+      },
+      {
+        "kieu": "daGhep"
+      },
+      {
+        "kieu": "quayToi",
+        "joint": "mo",
+        "giaTri": 0.5235987755982988
+      },
+      {
+        "kieu": "chon",
+        "cauHoi": "Hàm phải mở 30° thì hàm trái thế nào?",
+        "luaChon": [
+          "Đứng yên",
+          "Mở 30° về phía ngược lại",
+          "Mở 15°"
+        ],
+        "dapAn": 1
+      }
+    ],
+    "goiY": [
+      "Chỗ hai hàm chạm nhau có gì giống bánh răng?",
+      "Hai bánh răng cùng số răng ăn khớp nhau thì quay cùng chiều hay ngược chiều? Nhanh như nhau không?"
+    ]
+  },
+  {
+    "id": "nv10",
+    "module": "m10",
+    "cauHoiLon": "Vì sao tay đòn hạ xuống mà cờ vẫn đứng thẳng?",
+    "buoc": [
+      "Kéo thanh Rã hết cỡ. Đếm số thanh nối thành vòng khép kín.",
+      "Ghép lại đúng thứ tự.",
+      "Ở chế độ Chạy, đưa tay đòn tới 9° để hạ cờ. Nhìn cờ.",
+      "Trả lời câu hỏi."
+    ],
+    "kiemTra": [
+      {
+        "kieu": "daRa"
+      },
+      {
+        "kieu": "daGhep"
+      },
+      {
+        "kieu": "quayToi",
+        "joint": "nang",
+        "giaTri": 0.15707963267948966
+      },
+      {
+        "kieu": "chon",
+        "cauHoi": "Tay đòn quay thêm 20° thì cờ nghiêng bao nhiêu so với mặt bàn?",
+        "luaChon": [
+          "Không nghiêng, vẫn thẳng",
+          "20°",
+          "40°"
+        ],
+        "dapAn": 0
+      }
+    ],
+    "goiY": [
+      "Trụ, tay dưới, đầu kẹp, tay trên nối thành một vòng. Hai cạnh đối nhau có song song không?",
+      "Một hình bình hành bị xô nghiêng thì các cạnh đối còn song song không?"
+    ]
+  }
+]

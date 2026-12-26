@@ -1,0 +1,479 @@
+{
+  "id": "m10",
+  "so": 10,
+  "ten": "Tay bốn thanh",
+  "nhom": "co",
+  "viecTrenSan": "Cắm cờ: tay đòn hạ xuống, đầu kẹp vẫn giữ cờ đứng thẳng.",
+  "input": {
+    "joint": "nang",
+    "nhan": "Quay tay quay hạ / nâng tay đòn",
+    "min": -0.7853981633974483,
+    "max": 0.3490658503988659
+  },
+  "parts": [
+    {
+      "id": "khung",
+      "ten": "Trụ tay bốn thanh",
+      "node": "khung",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0]
+    },
+    {
+      "id": "tay_duoi",
+      "ten": "Tay đòn dưới (dẫn động)",
+      "node": "tay_duoi",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, -0.1, 0]
+    },
+    {
+      "id": "truc",
+      "ten": "Trục lục giác 8 mm, dài 32 mm",
+      "node": "truc",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0.1, 0, 0]
+    },
+    {
+      "id": "tay",
+      "ten": "Tay quay",
+      "node": "tay",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0.06, 0, 0]
+    },
+    {
+      "id": "chan",
+      "ten": "Núm chặn trục",
+      "node": "chan",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [-0.06, 0, 0]
+    },
+    {
+      "id": "vit_0",
+      "ten": "Vít M3 × 10",
+      "node": "vit_0",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [0.09, 0, 0]
+    },
+    {
+      "id": "vit_1",
+      "ten": "Vít M3 × 10",
+      "node": "vit_1",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [-0.09, 0, 0]
+    },
+    {
+      "id": "tay_tren",
+      "ten": "Tay đòn trên (theo)",
+      "node": "tay_tren",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0.1]
+    },
+    {
+      "id": "tren_truc",
+      "ten": "Trục lục giác 8 mm, dài 32 mm",
+      "node": "tren_truc",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0.1, 0, 0]
+    },
+    {
+      "id": "tren_tay",
+      "ten": "Núm chặn trục",
+      "node": "tren_tay",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0.06, 0, 0]
+    },
+    {
+      "id": "tren_chan",
+      "ten": "Núm chặn trục",
+      "node": "tren_chan",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [-0.06, 0, 0]
+    },
+    {
+      "id": "tren_vit_0",
+      "ten": "Vít M3 × 10",
+      "node": "tren_vit_0",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [0.09, 0, 0]
+    },
+    {
+      "id": "tren_vit_1",
+      "ten": "Vít M3 × 10",
+      "node": "tren_vit_1",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [-0.09, 0, 0]
+    },
+    {
+      "id": "dau",
+      "ten": "Đầu kẹp chữ C giữ cờ",
+      "node": "dau",
+      "vatLieu": "Nhựa PETG, in 3D",
+      "soLuong": 1,
+      "explode": [0, -0.08, 0]
+    },
+    {
+      "id": "vit_khop_0",
+      "ten": "Vít M3 × 25",
+      "node": "vit_khop_0",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [0.08, 0, 0]
+    },
+    {
+      "id": "vit_khop_1",
+      "ten": "Vít M3 × 25",
+      "node": "vit_khop_1",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [0.08, 0, 0]
+    },
+    {
+      "id": "oc_0",
+      "ten": "Đai ốc tự hãm M3",
+      "node": "oc_0",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [-0.07, 0, 0]
+    },
+    {
+      "id": "oc_1",
+      "ten": "Đai ốc tự hãm M3",
+      "node": "oc_1",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [-0.07, 0, 0]
+    },
+    {
+      "id": "co",
+      "ten": "Cờ FanRoc",
+      "node": "co",
+      "vatLieu": "Cờ của sân",
+      "soLuong": 1,
+      "explode": [0, -0.14, 0]
+    }
+  ],
+  "joints": [
+    {
+      "id": "nang",
+      "kind": "revolute",
+      "a": "khung",
+      "b": "truc",
+      "origin": [0, 0.036, 0.062],
+      "axis": [1, 0, 0],
+      "limit": [-0.7853981633974483, 0.3490658503988659],
+      "at": -0.3490658503988659
+    },
+    {
+      "id": "lap_tay",
+      "kind": "fixed",
+      "a": "truc",
+      "b": "tay",
+      "origin": [0.016, 0.036, 0.062],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "lap_chan",
+      "kind": "fixed",
+      "a": "truc",
+      "b": "chan",
+      "origin": [-0.016, 0.036, 0.062],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "vit_tay",
+      "kind": "fixed",
+      "a": "tay",
+      "b": "vit_0",
+      "origin": [0.018, 0.036, 0.062],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "vit_chan",
+      "kind": "fixed",
+      "a": "chan",
+      "b": "vit_1",
+      "origin": [-0.018, 0.036, 0.062],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "lap_tay_duoi",
+      "kind": "fixed",
+      "a": "truc",
+      "b": "tay_duoi",
+      "origin": [0, 0.036, 0.062],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "truc_tren_quay",
+      "kind": "revolute",
+      "a": "khung",
+      "b": "tren_truc",
+      "origin": [0, 0.036, 0.086],
+      "axis": [1, 0, 0],
+      "at": -0.3490658503988659,
+      "drive": {
+        "from": "nang",
+        "ratio": 1
+      }
+    },
+    {
+      "id": "tren_lap_tay",
+      "kind": "fixed",
+      "a": "tren_truc",
+      "b": "tren_tay",
+      "origin": [0.016, 0.036, 0.086],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "tren_lap_chan",
+      "kind": "fixed",
+      "a": "tren_truc",
+      "b": "tren_chan",
+      "origin": [-0.016, 0.036, 0.086],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "tren_vit_tay",
+      "kind": "fixed",
+      "a": "tren_tay",
+      "b": "tren_vit_0",
+      "origin": [0.018, 0.036, 0.086],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "tren_vit_chan",
+      "kind": "fixed",
+      "a": "tren_chan",
+      "b": "tren_vit_1",
+      "origin": [-0.018, 0.036, 0.086],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "lap_tay_tren",
+      "kind": "fixed",
+      "a": "tren_truc",
+      "b": "tay_tren",
+      "origin": [0, 0.036, 0.086],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "giu_thang",
+      "kind": "revolute",
+      "a": "tay_duoi",
+      "b": "dau",
+      "origin": [0, -0.048572, 0.092782],
+      "axis": [1, 0, 0],
+      "at": 0.3490658503988659,
+      "drive": {
+        "from": "nang",
+        "ratio": -1
+      }
+    },
+    {
+      "id": "lap_vit_1",
+      "kind": "fixed",
+      "a": "dau",
+      "b": "vit_khop_0",
+      "origin": [0.0094, -0.048572, 0.092782],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "lap_vit_2",
+      "kind": "fixed",
+      "a": "dau",
+      "b": "vit_khop_1",
+      "origin": [0.0094, -0.048572, 0.116782],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "lap_oc_1",
+      "kind": "fixed",
+      "a": "dau",
+      "b": "oc_0",
+      "origin": [-0.0094, -0.048572, 0.092782],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "lap_oc_2",
+      "kind": "fixed",
+      "a": "dau",
+      "b": "oc_1",
+      "origin": [-0.0094, -0.048572, 0.116782],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "cho_co",
+      "kind": "fixed",
+      "a": "dau",
+      "b": "co",
+      "origin": [0, -0.087572, 0.052782],
+      "axis": [0, 0, 1]
+    }
+  ],
+  "order": [
+    {
+      "parts": [
+        "khung"
+      ],
+      "viSaoSai": "Đặt trụ lên bàn trước: hai tay đòn quay trên trụ."
+    },
+    {
+      "parts": [
+        "tay_duoi"
+      ],
+      "truoc": [
+        "khung"
+      ],
+      "viSaoSai": "Tay đòn dưới nằm giữa hai vách trụ, nên phải có trụ trước."
+    },
+    {
+      "parts": [
+        "truc"
+      ],
+      "truoc": [
+        "tay_duoi"
+      ],
+      "viSaoSai": "Phải giữ chi tiết giữa hai vách trước, rồi mới xỏ trục qua."
+    },
+    {
+      "parts": [
+        "tay"
+      ],
+      "truoc": [
+        "truc"
+      ],
+      "viSaoSai": "Tay quay lồng vào đầu trục, nên phải có trục trước."
+    },
+    {
+      "parts": [
+        "chan"
+      ],
+      "truoc": [
+        "truc"
+      ],
+      "viSaoSai": "Núm chặn lồng vào đầu kia của trục, nên phải có trục trước."
+    },
+    {
+      "parts": [
+        "vit_0",
+        "vit_1"
+      ],
+      "truoc": [
+        "tay",
+        "chan"
+      ],
+      "viSaoSai": "Vít siết tay quay và núm vào trục, nên lắp hai chi tiết đó trước."
+    },
+    {
+      "parts": [
+        "tay_tren"
+      ],
+      "truoc": [
+        "khung"
+      ],
+      "viSaoSai": "Tay đòn trên nằm giữa hai vách trụ, nên phải có trụ trước."
+    },
+    {
+      "parts": [
+        "tren_truc"
+      ],
+      "truoc": [
+        "tay_tren"
+      ],
+      "viSaoSai": "Giữ tay đòn trên giữa hai vách trước, rồi mới xỏ trục thứ hai."
+    },
+    {
+      "parts": [
+        "tren_tay"
+      ],
+      "truoc": [
+        "tren_truc"
+      ],
+      "viSaoSai": "Núm chặn lồng vào đầu trục trên, nên phải có trục trước."
+    },
+    {
+      "parts": [
+        "tren_chan"
+      ],
+      "truoc": [
+        "tren_truc"
+      ],
+      "viSaoSai": "Núm chặn lồng vào đầu kia của trục trên, nên phải có trục trước."
+    },
+    {
+      "parts": [
+        "tren_vit_0",
+        "tren_vit_1"
+      ],
+      "truoc": [
+        "tren_tay",
+        "tren_chan"
+      ],
+      "viSaoSai": "Vít siết hai núm vào trục trên, nên lắp hai núm trước."
+    },
+    {
+      "parts": [
+        "dau"
+      ],
+      "truoc": [
+        "tay_duoi",
+        "tay_tren"
+      ],
+      "viSaoSai": "Đầu kẹp nối vào đầu cả hai tay đòn, nên lắp đủ hai tay đòn trước."
+    },
+    {
+      "parts": [
+        "vit_khop_0",
+        "vit_khop_1"
+      ],
+      "truoc": [
+        "dau"
+      ],
+      "viSaoSai": "Hai vít làm khớp cho đầu kẹp, nên đặt đầu kẹp vào trước."
+    },
+    {
+      "parts": [
+        "oc_0",
+        "oc_1"
+      ],
+      "truoc": [
+        "vit_khop_0",
+        "vit_khop_1"
+      ],
+      "viSaoSai": "Đai ốc vặn vào đầu vít khớp, nên xỏ vít trước."
+    },
+    {
+      "parts": [
+        "co"
+      ],
+      "truoc": [
+        "dau"
+      ],
+      "viSaoSai": "Đế cờ gài vào vòng chữ C của đầu kẹp, nên phải có đầu kẹp trước."
+    }
+  ],
+  "readouts": [
+    {
+      "nhan": "Góc tay đòn",
+      "joint": "nang",
+      "donVi": "deg"
+    },
+    {
+      "nhan": "Góc đầu kẹp",
+      "joint": "giu_thang",
+      "donVi": "deg"
+    }
+  ]
+}

@@ -72,3 +72,31 @@ lưới. Kết quả: 113 246 tam giác, tổng 10 GLB 1 423 392 byte ≈ 1,36 M
   `follows` (m08 `quay`, m09 `mo_trai`, m10 `truc_tren_quay`, `giu_thang`) không có `limit`, chạy theo khớp chính với `ratio`.
 - `offset_b` (m10 `nang`) ghi nguyên văn Partdown, chưa đổi ra số.
 - Khi bản 3D đổi version, xuất lại toàn bộ và cập nhật slug/version trong README này.
+
+## Dữ liệu Workshop (`src/fanroc/co-cau/data/`)
+
+`mNN.json` lấy khớp từ `joints.json` **nguyên văn** (`origin`, `axis`, `limit`, `at`); `follows` + `ratio` đổi tên
+thành `drive: { from, ratio }`; `offset_b` bỏ đi (đã nằm sẵn trong tư thế GLB). `drive` là tuyệt đối
+(`giá trị = ratio × giá trị khớp from`); `data.test.ts` kiểm `at_b ≈ ratio × at_from` cho cả 4 khớp bị dẫn.
+Tên chi tiết theo `part "…"` của bản 3D (thêm cỡ cho trục, vít); thứ tự Ghép theo tab «Build it» của bản 3D.
+
+### Tỉ số truyền (kiểm lại từ hình)
+
+| Module | Khớp | Tỉ số | Phép tính |
+|---|---|---|---|
+| m08 | `quay` theo `nang` | −71,428 rad/m | Bánh răng 14 răng, mô-đun 2 (`m08_banh.part`: `gear(14, module: 2 mm)`) ⇒ đường kính vòng chia 14 × 2 = 28 mm, bán kính 14 mm. Thanh răng đi 1 m ⇒ bánh quay 1 / 0,014 = 71,43 rad; dấu − theo chiều trục. Bản 3D ghi `-360 deg / (pi * 28 mm)` = −2π / (π × 0,028) = −71,43 rad/m. Nâng hết 85 mm ⇒ tay quay 6,07 rad ≈ 348°, gần một vòng. |
+| m09 | `mo_trai` theo `mo` | −1 | Hai hàm cùng bánh răng 15 răng mô-đun 2 (`m09_ham.part`), ăn khớp nhau ⇒ quay ngược chiều, cùng góc. |
+| m10 | `truc_tren_quay` theo `nang` | 1 | Hình bình hành: tay trên song song tay dưới nên quay cùng góc. `at` −20° = 1 × −20° ✓ |
+| m10 | `giu_thang` theo `nang` | −1 | Đầu kẹp quay ngược tay dưới đúng bằng góc đó ⇒ so với mặt bàn đầu kẹp (và cờ) giữ nguyên. `at` 20° = −1 × −20° ✓ |
+| m01 | `keo` theo `quay` | (chưa đưa vào) | Tang tời bán kính 9 mm (`m01_tang.part`: tang_ve rộng 9 mm) ⇒ móc đi 9 mm mỗi rad, tức −0,009 m/rad (cuốn dây thì móc xuống). Khớp với cảnh «Đu xà» của bản 3D: quay 223° = 3,89 rad ⇒ móc 45 → 10 mm (35 mm / 3,89 = 9,0 mm). **Không ghi `drive`** vì `drive` tuyệt đối không có hằng số: `keo` ở GLB là 45 mm khi `quay` = 0, nên cần `keo = 0,045 − 0,009 × quay`. Muốn móc chạy theo tời cần thêm `offset` (hoặc tính drive tương đối so với `at`) trong `kinematics.ts`. |
+
+### Đầu vào và cóc
+
+- Mỗi module một đầu vào. m08 dùng `nang` (thanh răng) làm đầu vào vì bản 3D cho tay quay `quay` chạy **theo** `nang`;
+  bộ giải cho khớp đầu vào bỏ qua `drive`, nên đầu vào phải là khớp không bị dẫn. Tay quay vẫn quay đúng tỉ số.
+- `ratchet` chỉ có ở m01 `quay` (+1): tang có bánh cóc 12 răng, con cóc (`m01_coc.part`) chặn chiều nhả dây; quay
+  chiều cuốn (góc tăng, cảnh «Đu xà» quay tới +223°) thì được. «Nhả cóc» = nhấc con cóc.
+- m02 lưỡi gà và m04 cửa phễu **không** dùng `ratchet`: cả hai tự rơi về chỗ đóng nhờ trọng lượng (`m02_ga.part`: «đầu
+  dưới nặng hơn»; m04 cửa treo mép trên) và chỉ mở một phía nhờ vách / gờ chặn (`m02_moc.part`: «vách sau của khe chặn
+  nó quay ra»; `m04_khung.part`: «Gờ chặn: cửa chỉ mở vào trong»). Một chiều ở đây là giới hạn dưới 0 của `limit`.
+  `ratchet` sẽ giữ cửa mở (hoặc không cho mở), sai với hình.

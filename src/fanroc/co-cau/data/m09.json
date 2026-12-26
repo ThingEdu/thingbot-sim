@@ -1,0 +1,195 @@
+{
+  "id": "m09",
+  "so": 9,
+  "ten": "Kẹp bánh răng",
+  "nhom": "co",
+  "viecTrenSan": "Gắp cờ: hai hàm có răng ăn khớp, mở và khép cùng lúc.",
+  "input": {
+    "joint": "mo",
+    "nhan": "Bóp đuôi mở kẹp",
+    "min": 0,
+    "max": 0.5235987755982988
+  },
+  "parts": [
+    {
+      "id": "de",
+      "ten": "Đế kẹp",
+      "node": "de",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0]
+    },
+    {
+      "id": "ham_phai",
+      "ten": "Hàm kẹp (phải)",
+      "node": "ham_phai",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0.07]
+    },
+    {
+      "id": "ham_trai",
+      "ten": "Hàm kẹp (trái)",
+      "node": "ham_trai",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0.07]
+    },
+    {
+      "id": "nap",
+      "ten": "Thanh giằng chốt",
+      "node": "nap",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0.11]
+    },
+    {
+      "id": "vit_0",
+      "ten": "Vít M3 × 12",
+      "node": "vit_0",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [0, 0, 0.15]
+    },
+    {
+      "id": "vit_1",
+      "ten": "Vít M3 × 12",
+      "node": "vit_1",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [0, 0, 0.15]
+    },
+    {
+      "id": "co",
+      "ten": "Cờ FanRoc",
+      "node": "co",
+      "vatLieu": "Cờ của sân",
+      "soLuong": 1,
+      "explode": [0, 0, 0.1]
+    }
+  ],
+  "joints": [
+    {
+      "id": "mo",
+      "kind": "revolute",
+      "a": "de",
+      "b": "ham_phai",
+      "origin": [0.015, 0, 0.0082],
+      "axis": [0, 0, 1],
+      "limit": [0, 0.5235987755982988],
+      "at": 0
+    },
+    {
+      "id": "mo_trai",
+      "kind": "revolute",
+      "a": "de",
+      "b": "ham_trai",
+      "origin": [-0.015, 0, 0.0082],
+      "axis": [0, 0, 1],
+      "drive": {
+        "from": "mo",
+        "ratio": -1
+      }
+    },
+    {
+      "id": "lap_nap",
+      "kind": "fixed",
+      "a": "de",
+      "b": "nap",
+      "origin": [0, 0, 0.0184],
+      "axis": [0, 0, 1]
+    },
+    {
+      "id": "lap_vit_0",
+      "kind": "fixed",
+      "a": "nap",
+      "b": "vit_0",
+      "origin": [-0.015, 0, 0.0214],
+      "axis": [0, 0, 1]
+    },
+    {
+      "id": "lap_vit_1",
+      "kind": "fixed",
+      "a": "nap",
+      "b": "vit_1",
+      "origin": [0.015, 0, 0.0214],
+      "axis": [0, 0, 1]
+    },
+    {
+      "id": "cho_co",
+      "kind": "fixed",
+      "a": "de",
+      "b": "co",
+      "origin": [0, -0.055, 0],
+      "axis": [0, 0, 1]
+    }
+  ],
+  "order": [
+    {
+      "parts": [
+        "de"
+      ],
+      "viSaoSai": "Đặt đế lên bàn trước: hai hàm quay trên chốt của đế."
+    },
+    {
+      "parts": [
+        "ham_phai"
+      ],
+      "truoc": [
+        "de"
+      ],
+      "viSaoSai": "Hàm kẹp cắm vào chốt trên đế, nên phải có đế trước."
+    },
+    {
+      "parts": [
+        "ham_trai"
+      ],
+      "truoc": [
+        "ham_phai"
+      ],
+      "viSaoSai": "Đặt hàm trái sau hàm phải, cho răng hai hàm ăn khớp đối xứng."
+    },
+    {
+      "parts": [
+        "nap"
+      ],
+      "truoc": [
+        "ham_phai",
+        "ham_trai"
+      ],
+      "viSaoSai": "Thanh giằng đè lên cả hai hàm, nên đặt đủ hai hàm trước."
+    },
+    {
+      "parts": [
+        "vit_0",
+        "vit_1"
+      ],
+      "truoc": [
+        "nap"
+      ],
+      "viSaoSai": "Vít xuyên qua thanh giằng, nên đặt thanh giằng trước."
+    },
+    {
+      "parts": [
+        "co"
+      ],
+      "truoc": [
+        "vit_0",
+        "vit_1"
+      ],
+      "viSaoSai": "Kẹp cờ thử khi kẹp đã bắt vít xong."
+    }
+  ],
+  "readouts": [
+    {
+      "nhan": "Hàm phải mở",
+      "joint": "mo",
+      "donVi": "deg"
+    },
+    {
+      "nhan": "Hàm trái mở",
+      "joint": "mo_trai",
+      "donVi": "deg"
+    }
+  ]
+}

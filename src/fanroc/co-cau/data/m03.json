@@ -1,0 +1,273 @@
+{
+  "id": "m03",
+  "so": 3,
+  "ten": "Con lăn dây chun",
+  "nhom": "thu",
+  "viecTrenSan": "Thu bóng: con lăn quay, dây chun cuốn bóng vào robot.",
+  "ghiChu": "Workshop không mô phỏng dây chun co giãn: bóng đứng yên, chỉ con lăn quay.",
+  "input": {
+    "joint": "quay",
+    "nhan": "Quay con lăn",
+    "min": 0,
+    "max": 6.283185307179586
+  },
+  "parts": [
+    {
+      "id": "khung",
+      "ten": "Khung con lăn",
+      "node": "khung",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0]
+    },
+    {
+      "id": "sao_0",
+      "ten": "Đĩa sao căng dây chun",
+      "node": "sao_0",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0.08]
+    },
+    {
+      "id": "sao_1",
+      "ten": "Đĩa sao căng dây chun",
+      "node": "sao_1",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0.08]
+    },
+    {
+      "id": "truc",
+      "ten": "Trục lục giác 8 mm, dài 75 mm",
+      "node": "truc",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0.1, 0, 0]
+    },
+    {
+      "id": "tay",
+      "ten": "Tay quay",
+      "node": "tay",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0.07, 0, 0]
+    },
+    {
+      "id": "chan",
+      "ten": "Núm chặn trục",
+      "node": "chan",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [-0.07, 0, 0]
+    },
+    {
+      "id": "vit_0",
+      "ten": "Vít M3 × 10",
+      "node": "vit_0",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [0.1, 0, 0]
+    },
+    {
+      "id": "vit_1",
+      "ten": "Vít M3 × 10",
+      "node": "vit_1",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [-0.1, 0, 0]
+    },
+    {
+      "id": "day",
+      "ten": "Dây chun (6 sợi)",
+      "node": "day",
+      "vatLieu": "Dây chun, mua sẵn",
+      "soLuong": 1,
+      "explode": [0, 0, 0.13]
+    },
+    {
+      "id": "bong_0",
+      "ten": "Bóng xanh Ø40",
+      "node": "bong_0",
+      "vatLieu": "Bóng nhựa của sân",
+      "soLuong": 1,
+      "explode": [0, -0.08, 0]
+    },
+    {
+      "id": "bong_1",
+      "ten": "Bóng xanh Ø40",
+      "node": "bong_1",
+      "vatLieu": "Bóng nhựa của sân",
+      "soLuong": 1,
+      "explode": [0, 0, 0.1]
+    }
+  ],
+  "joints": [
+    {
+      "id": "quay",
+      "kind": "revolute",
+      "a": "khung",
+      "b": "truc",
+      "origin": [0, -0.03, 0.059],
+      "axis": [1, 0, 0],
+      "limit": [0, 6.283185307179586],
+      "at": 0
+    },
+    {
+      "id": "lap_tay",
+      "kind": "fixed",
+      "a": "truc",
+      "b": "tay",
+      "origin": [0.0375, -0.03, 0.059],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "lap_chan",
+      "kind": "fixed",
+      "a": "truc",
+      "b": "chan",
+      "origin": [-0.0375, -0.03, 0.059],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "vit_tay",
+      "kind": "fixed",
+      "a": "tay",
+      "b": "vit_0",
+      "origin": [0.0395, -0.03, 0.059],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "vit_chan",
+      "kind": "fixed",
+      "a": "chan",
+      "b": "vit_1",
+      "origin": [-0.0395, -0.03, 0.059],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "lap_sao_phai",
+      "kind": "fixed",
+      "a": "truc",
+      "b": "sao_0",
+      "origin": [0, -0.03, 0.059],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "lap_sao_trai",
+      "kind": "fixed",
+      "a": "truc",
+      "b": "sao_1",
+      "origin": [0, -0.03, 0.059],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "cang_day",
+      "kind": "fixed",
+      "a": "truc",
+      "b": "day",
+      "origin": [0, -0.03, 0.059],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "bong_vao",
+      "kind": "fixed",
+      "a": "khung",
+      "b": "bong_0",
+      "origin": [0, -0.076, 0.02],
+      "axis": [0, 0, 1]
+    },
+    {
+      "id": "bong_trong",
+      "kind": "fixed",
+      "a": "khung",
+      "b": "bong_1",
+      "origin": [0, 0.0275, 0.024],
+      "axis": [0, 0, 1]
+    }
+  ],
+  "order": [
+    {
+      "parts": [
+        "khung"
+      ],
+      "viSaoSai": "Đặt khung con lăn lên bàn trước: mọi chi tiết khác bắt vào khung."
+    },
+    {
+      "parts": [
+        "sao_0",
+        "sao_1"
+      ],
+      "truoc": [
+        "khung"
+      ],
+      "viSaoSai": "Hai đĩa sao nằm giữa hai vách khung, nên phải có khung trước."
+    },
+    {
+      "parts": [
+        "truc"
+      ],
+      "truoc": [
+        "sao_0",
+        "sao_1"
+      ],
+      "viSaoSai": "Phải giữ các chi tiết giữa hai vách trước, rồi mới xỏ trục qua."
+    },
+    {
+      "parts": [
+        "tay"
+      ],
+      "truoc": [
+        "truc"
+      ],
+      "viSaoSai": "Tay quay lồng vào đầu trục, nên phải có trục trước."
+    },
+    {
+      "parts": [
+        "chan"
+      ],
+      "truoc": [
+        "truc"
+      ],
+      "viSaoSai": "Núm chặn lồng vào đầu kia của trục, nên phải có trục trước."
+    },
+    {
+      "parts": [
+        "vit_0",
+        "vit_1"
+      ],
+      "truoc": [
+        "tay",
+        "chan"
+      ],
+      "viSaoSai": "Vít siết tay quay và núm vào trục, nên lắp hai chi tiết đó trước."
+    },
+    {
+      "parts": [
+        "day"
+      ],
+      "truoc": [
+        "sao_0",
+        "sao_1",
+        "truc"
+      ],
+      "viSaoSai": "Dây chun mắc giữa hai đĩa sao đã có trục, nên lắp đĩa sao và trục trước."
+    },
+    {
+      "parts": [
+        "bong_0",
+        "bong_1"
+      ],
+      "truoc": [
+        "day"
+      ],
+      "viSaoSai": "Thả bóng thử khi con lăn đã đủ dây chun."
+    }
+  ],
+  "readouts": [
+    {
+      "nhan": "Góc con lăn",
+      "joint": "quay",
+      "donVi": "deg"
+    }
+  ]
+}

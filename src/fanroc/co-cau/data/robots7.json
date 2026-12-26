@@ -1,0 +1,72 @@
+[
+  {
+    "id": "pushbot",
+    "ten": "Push bot",
+    "manhNhat": "Gọn nhất, đẩy bóng nhanh và đu xà",
+    "sucChua": "16–20 quả mỗi lượt đẩy",
+    "nang": "1,8 kg",
+    "luuY": "Dễ lật khi trụ đang vươn, nên đứng đúng dưới xà rồi mới vươn trụ. Kéo thử con lăn trước mỗi lần treo.",
+    "modules": [],
+    "video": ""
+  },
+  {
+    "id": "mau1",
+    "ten": "Mẫu 1, Thanh Hỏa",
+    "manhNhat": "Cân bằng: đủ bóng, cờ và leo",
+    "sucChua": "16 quả",
+    "nang": "3,2 kg",
+    "luuY": "Tấm bên và bánh răng tời đã đổi hình dạng. Đội nào in theo bản cũ phải in lại.",
+    "modules": [],
+    "video": ""
+  },
+  {
+    "id": "mau2",
+    "ten": "Mẫu 2, thả nhanh và leo",
+    "manhNhat": "Thả cả mẻ trong khoảng 1 giây",
+    "sucChua": "30 quả",
+    "nang": "3,6 kg",
+    "luuY": "Chân ray cách sàn robot khoảng 10 mm, không đặt tay vào đó. Phần lớn ốc ở thành bên là loại thường, phải siết lại trước mỗi trận.",
+    "modules": [],
+    "video": ""
+  },
+  {
+    "id": "mau3",
+    "ten": "Mẫu 3, đơn giản",
+    "manhNhat": "Dễ cắt từ nhiều vật liệu, nhiều đội làm được",
+    "sucChua": "16 quả",
+    "nang": "2,1 kg",
+    "luuY": "Thả trúng khoảng 9–14 trên 16 quả khi chạy trên thảm xốp, chỉ 4–7 quả nếu sàn trơn. Phần treo nên dùng nhôm cho bánh cóc.",
+    "modules": [],
+    "video": ""
+  },
+  {
+    "id": "linhCuuHoa",
+    "ten": "Lính cứu hỏa (bộ 3)",
+    "manhNhat": "Gom bóng cam",
+    "sucChua": "24 quả",
+    "nang": "1,8 kg",
+    "luuY": "Không phân biệt màu bóng.",
+    "modules": [],
+    "video": ""
+  },
+  {
+    "id": "nguoiTrongRung",
+    "ten": "Người trồng rừng (bộ 3)",
+    "manhNhat": "Rót bóng xanh lên núi",
+    "sucChua": "16 quả",
+    "nang": "2,2 kg",
+    "luuY": "Kết quả không đều, vẫn có 2–3 quả rơi ra ngoài mỗi chuyến.",
+    "modules": [],
+    "video": ""
+  },
+  {
+    "id": "leoNui",
+    "ten": "Leo núi (bộ 3)",
+    "manhNhat": "Cắm cờ và leo",
+    "sucChua": "Không chở bóng",
+    "nang": "1,7 kg",
+    "luuY": "Phải đỗ lệch không quá khoảng 15 mm thì cờ mới vào lỗ, trong khi luật cho phép sân lệch tới 25 mm.",
+    "modules": [],
+    "video": ""
+  }
+]

@@ -1,0 +1,159 @@
+{
+  "id": "m05",
+  "so": 5,
+  "ten": "Mâm xoay ba ngăn",
+  "nhom": "thu",
+  "viecTrenSan": "Thu và phân loại: xoay mâm để đưa đúng màu bóng ra cửa.",
+  "input": {
+    "joint": "xoay",
+    "nhan": "Xoay mâm",
+    "min": -3.141592653589793,
+    "max": 3.141592653589793
+  },
+  "parts": [
+    {
+      "id": "vo",
+      "ten": "Vỏ mâm",
+      "node": "vo",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0]
+    },
+    {
+      "id": "mam",
+      "ten": "Mâm ba ngăn",
+      "node": "mam",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0.08]
+    },
+    {
+      "id": "vit",
+      "ten": "Vít M3 × 14",
+      "node": "vit",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [0, 0, 0.13]
+    },
+    {
+      "id": "bong_xanh_0",
+      "ten": "Bóng xanh Ø40",
+      "node": "bong_xanh_0",
+      "vatLieu": "Bóng nhựa của sân",
+      "soLuong": 1,
+      "explode": [0, 0, 0.17]
+    },
+    {
+      "id": "bong_xanh_1",
+      "ten": "Bóng xanh Ø40",
+      "node": "bong_xanh_1",
+      "vatLieu": "Bóng nhựa của sân",
+      "soLuong": 1,
+      "explode": [0, 0, 0.17]
+    },
+    {
+      "id": "bong_cam",
+      "ten": "Bóng cam Ø40",
+      "node": "bong_cam",
+      "vatLieu": "Bóng nhựa của sân",
+      "soLuong": 1,
+      "explode": [0, 0, 0.17]
+    }
+  ],
+  "joints": [
+    {
+      "id": "xoay",
+      "kind": "revolute",
+      "a": "vo",
+      "b": "mam",
+      "origin": [0, 0, 0.013],
+      "axis": [0, 0, 1],
+      "limit": [-3.141592653589793, 3.141592653589793],
+      "at": 0.5235987755982988
+    },
+    {
+      "id": "lap_vit",
+      "kind": "fixed",
+      "a": "mam",
+      "b": "vit",
+      "origin": [0, 0, 0.049],
+      "axis": [0, 0, 1]
+    },
+    {
+      "id": "bong_1",
+      "kind": "fixed",
+      "a": "mam",
+      "b": "bong_xanh_0",
+      "origin": [0, 0.0315, 0.0292],
+      "axis": [0, 0, 1]
+    },
+    {
+      "id": "bong_2",
+      "kind": "fixed",
+      "a": "mam",
+      "b": "bong_xanh_1",
+      "origin": [-0.02728, -0.01575, 0.0292],
+      "axis": [0, 0, 1]
+    },
+    {
+      "id": "bong_3",
+      "kind": "fixed",
+      "a": "mam",
+      "b": "bong_cam",
+      "origin": [0.02728, -0.01575, 0.0292],
+      "axis": [0, 0, 1]
+    }
+  ],
+  "order": [
+    {
+      "parts": [
+        "vo"
+      ],
+      "viSaoSai": "Đặt vỏ lên bàn trước: mâm quay trong vỏ."
+    },
+    {
+      "parts": [
+        "mam"
+      ],
+      "truoc": [
+        "vo"
+      ],
+      "viSaoSai": "Mâm đặt vào trong vỏ, nên phải có vỏ trước."
+    },
+    {
+      "parts": [
+        "vit"
+      ],
+      "truoc": [
+        "mam"
+      ],
+      "viSaoSai": "Vít giữ mâm vào vỏ, nên đặt mâm trước."
+    },
+    {
+      "parts": [
+        "bong_xanh_0",
+        "bong_xanh_1"
+      ],
+      "truoc": [
+        "vit"
+      ],
+      "viSaoSai": "Thả bóng khi mâm đã bắt vít, mâm mới không bật ra."
+    },
+    {
+      "parts": [
+        "bong_cam"
+      ],
+      "truoc": [
+        "vit"
+      ],
+      "viSaoSai": "Thả bóng khi mâm đã bắt vít, mâm mới không bật ra."
+    }
+  ],
+  "readouts": [
+    {
+      "nhan": "Góc mâm",
+      "joint": "xoay",
+      "donVi": "deg"
+    }
+  ]
+}

@@ -1,0 +1,228 @@
+{
+  "id": "m06",
+  "so": 6,
+  "ten": "Thùng lật",
+  "nhom": "tha",
+  "viecTrenSan": "Thả bóng: lật thùng để đổ cả mẻ bóng một lúc.",
+  "input": {
+    "joint": "lat",
+    "nhan": "Quay tay quay lật thùng",
+    "min": 0,
+    "max": 2.007128639793479
+  },
+  "parts": [
+    {
+      "id": "khung",
+      "ten": "Giá thùng lật",
+      "node": "khung",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0]
+    },
+    {
+      "id": "thung",
+      "ten": "Thùng lật",
+      "node": "thung",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0.1]
+    },
+    {
+      "id": "truc",
+      "ten": "Trục lục giác 8 mm, dài 113 mm",
+      "node": "truc",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0.1, 0, 0]
+    },
+    {
+      "id": "tay",
+      "ten": "Tay quay",
+      "node": "tay",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0.08, 0, 0]
+    },
+    {
+      "id": "chan",
+      "ten": "Núm chặn trục",
+      "node": "chan",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [-0.08, 0, 0]
+    },
+    {
+      "id": "vit_0",
+      "ten": "Vít M3 × 10",
+      "node": "vit_0",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [0.11, 0, 0]
+    },
+    {
+      "id": "vit_1",
+      "ten": "Vít M3 × 10",
+      "node": "vit_1",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [-0.11, 0, 0]
+    },
+    {
+      "id": "bong_xanh_0",
+      "ten": "Bóng xanh Ø40",
+      "node": "bong_xanh_0",
+      "vatLieu": "Bóng nhựa của sân",
+      "soLuong": 1,
+      "explode": [0, 0, 0.19]
+    },
+    {
+      "id": "bong_xanh_1",
+      "ten": "Bóng xanh Ø40",
+      "node": "bong_xanh_1",
+      "vatLieu": "Bóng nhựa của sân",
+      "soLuong": 1,
+      "explode": [0, 0, 0.19]
+    }
+  ],
+  "joints": [
+    {
+      "id": "lat",
+      "kind": "revolute",
+      "a": "khung",
+      "b": "truc",
+      "origin": [0, -0.03, 0.06],
+      "axis": [1, 0, 0],
+      "limit": [0, 2.007128639793479],
+      "at": 0
+    },
+    {
+      "id": "lap_tay",
+      "kind": "fixed",
+      "a": "truc",
+      "b": "tay",
+      "origin": [0.0565, -0.03, 0.06],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "lap_chan",
+      "kind": "fixed",
+      "a": "truc",
+      "b": "chan",
+      "origin": [-0.0565, -0.03, 0.06],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "vit_tay",
+      "kind": "fixed",
+      "a": "tay",
+      "b": "vit_0",
+      "origin": [0.0585, -0.03, 0.06],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "vit_chan",
+      "kind": "fixed",
+      "a": "chan",
+      "b": "vit_1",
+      "origin": [-0.0585, -0.03, 0.06],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "lap_thung",
+      "kind": "fixed",
+      "a": "truc",
+      "b": "thung",
+      "origin": [0, -0.03, 0.06],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "bong_1",
+      "kind": "fixed",
+      "a": "thung",
+      "b": "bong_xanh_0",
+      "origin": [-0.021, -0.012, 0.088],
+      "axis": [0, 0, 1]
+    },
+    {
+      "id": "bong_2",
+      "kind": "fixed",
+      "a": "thung",
+      "b": "bong_xanh_1",
+      "origin": [0.021, -0.012, 0.088],
+      "axis": [0, 0, 1]
+    }
+  ],
+  "order": [
+    {
+      "parts": [
+        "khung"
+      ],
+      "viSaoSai": "Đặt giá lên bàn trước: thùng treo trên giá."
+    },
+    {
+      "parts": [
+        "thung"
+      ],
+      "truoc": [
+        "khung"
+      ],
+      "viSaoSai": "Thùng nằm giữa hai vách giá, nên phải có giá trước."
+    },
+    {
+      "parts": [
+        "truc"
+      ],
+      "truoc": [
+        "thung"
+      ],
+      "viSaoSai": "Phải giữ chi tiết giữa hai vách trước, rồi mới xỏ trục qua."
+    },
+    {
+      "parts": [
+        "tay"
+      ],
+      "truoc": [
+        "truc"
+      ],
+      "viSaoSai": "Tay quay lồng vào đầu trục, nên phải có trục trước."
+    },
+    {
+      "parts": [
+        "chan"
+      ],
+      "truoc": [
+        "truc"
+      ],
+      "viSaoSai": "Núm chặn lồng vào đầu kia của trục, nên phải có trục trước."
+    },
+    {
+      "parts": [
+        "vit_0",
+        "vit_1"
+      ],
+      "truoc": [
+        "tay",
+        "chan"
+      ],
+      "viSaoSai": "Vít siết tay quay và núm vào trục, nên lắp hai chi tiết đó trước."
+    },
+    {
+      "parts": [
+        "bong_xanh_0",
+        "bong_xanh_1"
+      ],
+      "truoc": [
+        "vit_0",
+        "vit_1"
+      ],
+      "viSaoSai": "Bỏ bóng vào khi thùng đã bắt chặt vào trục, thùng mới không lật bất ngờ."
+    }
+  ],
+  "readouts": [
+    {
+      "nhan": "Góc thùng",
+      "joint": "lat",
+      "donVi": "deg"
+    }
+  ]
+}

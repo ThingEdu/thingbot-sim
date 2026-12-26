@@ -1,0 +1,291 @@
+{
+  "id": "m01",
+  "so": 1,
+  "ten": "Tời cóc kéo móc",
+  "nhom": "du",
+  "viecTrenSan": "Đu xà: quay tời cuốn dây, kéo móc xuống để nhấc robot lên xà.",
+  "ghiChu": "Cỡ học: module nhỏ để hiểu cơ cấu, chưa với tới xà 657 mm trên sân. Trong Workshop, móc chưa chạy theo tời (dây không mô phỏng).",
+  "input": {
+    "joint": "quay",
+    "nhan": "Quay tay quay tời",
+    "min": 0,
+    "max": 12.566370614359172
+  },
+  "parts": [
+    {
+      "id": "khung",
+      "ten": "Khung tời",
+      "node": "khung",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0]
+    },
+    {
+      "id": "tang",
+      "ten": "Tang tời và bánh cóc",
+      "node": "tang",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0.08]
+    },
+    {
+      "id": "truc",
+      "ten": "Trục lục giác 8 mm, dài 61 mm",
+      "node": "truc",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0.1, 0, 0]
+    },
+    {
+      "id": "tay",
+      "ten": "Tay quay",
+      "node": "tay",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0.07, 0, 0]
+    },
+    {
+      "id": "chan",
+      "ten": "Núm chặn trục",
+      "node": "chan",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [-0.07, 0, 0]
+    },
+    {
+      "id": "vit_0",
+      "ten": "Vít M3 × 10",
+      "node": "vit_0",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [0.1, 0, 0]
+    },
+    {
+      "id": "vit_1",
+      "ten": "Vít M3 × 10",
+      "node": "vit_1",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [-0.1, 0, 0]
+    },
+    {
+      "id": "coc",
+      "ten": "Con cóc hãm",
+      "node": "coc",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0.07]
+    },
+    {
+      "id": "vit_coc",
+      "ten": "Vít M3 × 16",
+      "node": "vit_coc",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [-0.09, 0, 0]
+    },
+    {
+      "id": "moc",
+      "ten": "Thanh trượt có móc",
+      "node": "moc",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0.12]
+    },
+    {
+      "id": "xa",
+      "ten": "Đoạn thanh xà Ø20",
+      "node": "xa",
+      "vatLieu": "Ống nhôm, mua sẵn",
+      "soLuong": 1,
+      "explode": [0.16, 0, 0]
+    }
+  ],
+  "joints": [
+    {
+      "id": "quay",
+      "kind": "revolute",
+      "a": "khung",
+      "b": "truc",
+      "origin": [0, -0.01, 0.046],
+      "axis": [1, 0, 0],
+      "limit": [0, 12.566370614359172],
+      "at": 0,
+      "ratchet": 1
+    },
+    {
+      "id": "lap_tay",
+      "kind": "fixed",
+      "a": "truc",
+      "b": "tay",
+      "origin": [0.0305, -0.01, 0.046],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "lap_chan",
+      "kind": "fixed",
+      "a": "truc",
+      "b": "chan",
+      "origin": [-0.0305, -0.01, 0.046],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "vit_tay",
+      "kind": "fixed",
+      "a": "tay",
+      "b": "vit_0",
+      "origin": [0.0325, -0.01, 0.046],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "vit_chan",
+      "kind": "fixed",
+      "a": "chan",
+      "b": "vit_1",
+      "origin": [-0.0325, -0.01, 0.046],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "lap_tang",
+      "kind": "fixed",
+      "a": "truc",
+      "b": "tang",
+      "origin": [0, -0.01, 0.046],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "nhac_coc",
+      "kind": "revolute",
+      "a": "khung",
+      "b": "coc",
+      "origin": [-0.0165, 0.014, 0.064],
+      "axis": [1, 0, 0],
+      "limit": [-0.4363323129985824, 0],
+      "at": 0
+    },
+    {
+      "id": "lap_vit_coc",
+      "kind": "fixed",
+      "a": "khung",
+      "b": "vit_coc",
+      "origin": [-0.024, 0.014, 0.064],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "keo",
+      "kind": "slider",
+      "a": "khung",
+      "b": "moc",
+      "origin": [0, 0.04, 0.034],
+      "axis": [0, 0, 1],
+      "limit": [0, 0.07],
+      "at": 0.045
+    },
+    {
+      "id": "treo",
+      "kind": "fixed",
+      "a": "moc",
+      "b": "xa",
+      "origin": [0, 0.022, 0.2039],
+      "axis": [0, 0, 1]
+    }
+  ],
+  "order": [
+    {
+      "parts": [
+        "khung"
+      ],
+      "viSaoSai": "Đặt khung tời lên bàn trước: mọi chi tiết khác bắt vào khung."
+    },
+    {
+      "parts": [
+        "tang"
+      ],
+      "truoc": [
+        "khung"
+      ],
+      "viSaoSai": "Tang tời nằm giữa hai vách khung, nên phải có khung trước."
+    },
+    {
+      "parts": [
+        "truc"
+      ],
+      "truoc": [
+        "tang"
+      ],
+      "viSaoSai": "Phải giữ chi tiết giữa hai vách trước, rồi mới xỏ trục qua."
+    },
+    {
+      "parts": [
+        "tay"
+      ],
+      "truoc": [
+        "truc"
+      ],
+      "viSaoSai": "Tay quay lồng vào đầu trục, nên phải có trục trước."
+    },
+    {
+      "parts": [
+        "chan"
+      ],
+      "truoc": [
+        "truc"
+      ],
+      "viSaoSai": "Núm chặn lồng vào đầu kia của trục, nên phải có trục trước."
+    },
+    {
+      "parts": [
+        "vit_0",
+        "vit_1"
+      ],
+      "truoc": [
+        "tay",
+        "chan"
+      ],
+      "viSaoSai": "Vít siết tay quay và núm vào trục, nên lắp hai chi tiết đó trước."
+    },
+    {
+      "parts": [
+        "coc"
+      ],
+      "truoc": [
+        "tang"
+      ],
+      "viSaoSai": "Con cóc tì vào răng của tang, nên lắp tang trước."
+    },
+    {
+      "parts": [
+        "vit_coc"
+      ],
+      "truoc": [
+        "coc"
+      ],
+      "viSaoSai": "Vít này làm chốt cho con cóc, nên đặt con cóc vào trước."
+    },
+    {
+      "parts": [
+        "moc"
+      ],
+      "truoc": [
+        "tang"
+      ],
+      "viSaoSai": "Dây buộc từ móc vào tang, nên lắp tang trước rồi mới thả móc vào cột."
+    },
+    {
+      "parts": [
+        "xa"
+      ],
+      "truoc": [
+        "moc"
+      ],
+      "viSaoSai": "Thanh xà chỉ móc thử được khi đã có móc."
+    }
+  ],
+  "readouts": [
+    {
+      "nhan": "Góc tay quay",
+      "joint": "quay",
+      "donVi": "deg"
+    }
+  ]
+}

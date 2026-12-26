@@ -1,0 +1,136 @@
+{
+  "id": "m04",
+  "so": 4,
+  "ten": "Phễu cửa một chiều",
+  "nhom": "thu",
+  "viecTrenSan": "Thu bóng: bóng đẩy cửa đi vào, nhưng không lăn ra được.",
+  "ghiChu": "Module này không có tay quay: kéo thanh trượt như bóng đang đẩy cửa.",
+  "input": {
+    "joint": "lat",
+    "nhan": "Bóng đẩy cửa",
+    "min": 0,
+    "max": 1.3962634015954636
+  },
+  "parts": [
+    {
+      "id": "khung",
+      "ten": "Khung phễu",
+      "node": "khung",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0]
+    },
+    {
+      "id": "cua",
+      "ten": "Cửa lật một chiều",
+      "node": "cua",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0.08]
+    },
+    {
+      "id": "vit_0",
+      "ten": "Vít M3 × 12",
+      "node": "vit_0",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [0.07, 0, 0]
+    },
+    {
+      "id": "vit_1",
+      "ten": "Vít M3 × 12",
+      "node": "vit_1",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [-0.07, 0, 0]
+    },
+    {
+      "id": "bong",
+      "ten": "Bóng xanh Ø40",
+      "node": "bong",
+      "vatLieu": "Bóng nhựa của sân",
+      "soLuong": 1,
+      "explode": [0, -0.08, 0]
+    }
+  ],
+  "joints": [
+    {
+      "id": "lat",
+      "kind": "revolute",
+      "a": "khung",
+      "b": "cua",
+      "origin": [0, 0, 0.054],
+      "axis": [1, 0, 0],
+      "limit": [0, 1.3962634015954636],
+      "at": 0
+    },
+    {
+      "id": "lap_vit_phai",
+      "kind": "fixed",
+      "a": "khung",
+      "b": "vit_0",
+      "origin": [0.031, 0, 0.054],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "lap_vit_trai",
+      "kind": "fixed",
+      "a": "khung",
+      "b": "vit_1",
+      "origin": [-0.031, 0, 0.054],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "bong_vao",
+      "kind": "fixed",
+      "a": "khung",
+      "b": "bong",
+      "origin": [0, -0.046, 0.024],
+      "axis": [0, 0, 1]
+    }
+  ],
+  "order": [
+    {
+      "parts": [
+        "khung"
+      ],
+      "viSaoSai": "Đặt khung phễu lên bàn trước: cửa treo vào khung."
+    },
+    {
+      "parts": [
+        "cua"
+      ],
+      "truoc": [
+        "khung"
+      ],
+      "viSaoSai": "Cửa treo giữa hai vách khung, nên phải có khung trước."
+    },
+    {
+      "parts": [
+        "vit_0",
+        "vit_1"
+      ],
+      "truoc": [
+        "cua"
+      ],
+      "viSaoSai": "Hai vít làm bản lề cho cửa, nên đặt cửa vào trước."
+    },
+    {
+      "parts": [
+        "bong"
+      ],
+      "truoc": [
+        "vit_0",
+        "vit_1"
+      ],
+      "viSaoSai": "Đẩy thử bóng khi cửa đã có bản lề."
+    }
+  ],
+  "readouts": [
+    {
+      "nhan": "Cửa mở",
+      "joint": "lat",
+      "donVi": "deg"
+    }
+  ]
+}

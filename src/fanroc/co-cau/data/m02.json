@@ -1,0 +1,253 @@
+{
+  "id": "m02",
+  "so": 2,
+  "ten": "Móc tự khoá",
+  "nhom": "du",
+  "viecTrenSan": "Đu xà: móc vào xà rồi tự khoá, robot không tuột.",
+  "ghiChu": "Cỡ học: module nhỏ để hiểu cơ cấu, chưa với tới xà 657 mm trên sân.",
+  "input": {
+    "joint": "luoi_ga",
+    "nhan": "Nâng lưỡi gà",
+    "min": 0,
+    "max": 1.361356816555577
+  },
+  "parts": [
+    {
+      "id": "de",
+      "ten": "Đế cắm móc",
+      "node": "de",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0]
+    },
+    {
+      "id": "moc",
+      "ten": "Thân móc tự khoá",
+      "node": "moc",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, 0, 0.08]
+    },
+    {
+      "id": "vit_0",
+      "ten": "Vít M3 × 30",
+      "node": "vit_0",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [0.08, 0, 0]
+    },
+    {
+      "id": "vit_1",
+      "ten": "Vít M3 × 30",
+      "node": "vit_1",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [0.08, 0, 0]
+    },
+    {
+      "id": "oc_0",
+      "ten": "Đai ốc tự hãm M3",
+      "node": "oc_0",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [-0.07, 0, 0]
+    },
+    {
+      "id": "oc_1",
+      "ten": "Đai ốc tự hãm M3",
+      "node": "oc_1",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [-0.07, 0, 0]
+    },
+    {
+      "id": "ga",
+      "ten": "Lưỡi gà",
+      "node": "ga",
+      "vatLieu": "Nhựa PLA, in 3D",
+      "soLuong": 1,
+      "explode": [0, -0.07, 0]
+    },
+    {
+      "id": "vit_ga",
+      "ten": "Vít M3 × 20",
+      "node": "vit_ga",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [0.08, 0, 0]
+    },
+    {
+      "id": "oc_ga",
+      "ten": "Đai ốc tự hãm M3",
+      "node": "oc_ga",
+      "vatLieu": "Inox, mua sẵn",
+      "soLuong": 1,
+      "explode": [-0.07, 0, 0]
+    },
+    {
+      "id": "xa",
+      "ten": "Đoạn thanh xà Ø20",
+      "node": "xa",
+      "vatLieu": "Ống nhôm, mua sẵn",
+      "soLuong": 1,
+      "explode": [0.16, 0, 0]
+    }
+  ],
+  "joints": [
+    {
+      "id": "cam",
+      "kind": "fixed",
+      "a": "de",
+      "b": "moc",
+      "origin": [0, 0, 0.004],
+      "axis": [0, 0, 1]
+    },
+    {
+      "id": "luoi_ga",
+      "kind": "revolute",
+      "a": "moc",
+      "b": "ga",
+      "origin": [0, -0.03, 0.107],
+      "axis": [1, 0, 0],
+      "limit": [0, 1.361356816555577],
+      "at": 0
+    },
+    {
+      "id": "lap_vit_ga",
+      "kind": "fixed",
+      "a": "moc",
+      "b": "vit_ga",
+      "origin": [0.007, -0.03, 0.107],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "lap_oc_ga",
+      "kind": "fixed",
+      "a": "moc",
+      "b": "oc_ga",
+      "origin": [-0.007, -0.03, 0.107],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "lap_vit_0",
+      "kind": "fixed",
+      "a": "de",
+      "b": "vit_0",
+      "origin": [0.013, -0.006, 0.017],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "lap_vit_1",
+      "kind": "fixed",
+      "a": "de",
+      "b": "vit_1",
+      "origin": [0.013, 0.006, 0.017],
+      "axis": [1, 0, 0]
+    },
+    {
+      "id": "lap_oc_0",
+      "kind": "fixed",
+      "a": "de",
+      "b": "oc_0",
+      "origin": [-0.013, -0.006, 0.017],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "lap_oc_1",
+      "kind": "fixed",
+      "a": "de",
+      "b": "oc_1",
+      "origin": [-0.013, 0.006, 0.017],
+      "axis": [-1, 0, 0]
+    },
+    {
+      "id": "treo",
+      "kind": "fixed",
+      "a": "moc",
+      "b": "xa",
+      "origin": [0, 0, 0.09055],
+      "axis": [0, 0, 1]
+    }
+  ],
+  "order": [
+    {
+      "parts": [
+        "de"
+      ],
+      "viSaoSai": "Đặt đế lên bàn trước: thân móc cắm vào đế."
+    },
+    {
+      "parts": [
+        "moc"
+      ],
+      "truoc": [
+        "de"
+      ],
+      "viSaoSai": "Thân móc cắm vào lỗ của đế, nên phải có đế trước."
+    },
+    {
+      "parts": [
+        "vit_0",
+        "vit_1"
+      ],
+      "truoc": [
+        "moc"
+      ],
+      "viSaoSai": "Hai vít xuyên qua chân móc, nên cắm móc vào đế trước."
+    },
+    {
+      "parts": [
+        "oc_0",
+        "oc_1"
+      ],
+      "truoc": [
+        "vit_0",
+        "vit_1"
+      ],
+      "viSaoSai": "Đai ốc vặn vào đầu vít, nên phải xỏ vít trước."
+    },
+    {
+      "parts": [
+        "ga"
+      ],
+      "truoc": [
+        "moc"
+      ],
+      "viSaoSai": "Lưỡi gà đặt vào khe trên thân móc, nên phải có thân móc trước."
+    },
+    {
+      "parts": [
+        "vit_ga"
+      ],
+      "truoc": [
+        "ga"
+      ],
+      "viSaoSai": "Vít này làm bản lề cho lưỡi gà, nên đặt lưỡi gà vào khe trước."
+    },
+    {
+      "parts": [
+        "oc_ga"
+      ],
+      "truoc": [
+        "vit_ga"
+      ],
+      "viSaoSai": "Đai ốc vặn vào đầu vít bản lề, nên xỏ vít trước."
+    },
+    {
+      "parts": [
+        "xa"
+      ],
+      "truoc": [
+        "ga"
+      ],
+      "viSaoSai": "Lùa thử xà khi lưỡi gà đã lắp, mới thấy nó khoá lại."
+    }
+  ],
+  "readouts": [
+    {
+      "nhan": "Lưỡi gà mở",
+      "joint": "luoi_ga",
+      "donVi": "deg"
+    }
+  ]
+}
