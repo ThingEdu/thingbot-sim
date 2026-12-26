@@ -55,5 +55,5 @@ test('apiNoiBoWeb: gọi cùng nguồn (đường dẫn tương đối), cookie 
   await api.dsNoiBo()
   await api.xemNoiBo('abcdefghij')
   assert.deepEqual(goi.map((x) => x.url), ['/api/noi-bo', '/api/noi-bo/abcdefghij'])
-  assert.ok(goi.every((x) => x.init.credentials === 'include' && !(x.init.headers as Record<string, string>).authorization))
+  assert.ok(goi.every((x) => x.init.credentials === 'same-origin' && !(x.init.headers as Record<string, string>).authorization))
 })

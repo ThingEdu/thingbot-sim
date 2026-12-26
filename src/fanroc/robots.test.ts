@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chuteExit, portMap, rackExtent, rackOverhang, ROBOTS, ruleChecks } from './robots.ts'
+import { chuteExit, heldSlot, portMap, rackExtent, rackOverhang, ROBOTS, ruleChecks } from './robots.ts'
 import { ZONES } from './layout.ts'
 
 test('portMap Maker diff2 + TT: L=M1, R=M2, nâng=M4, không hút (Human Player nạp bóng)', () => {
@@ -189,4 +189,22 @@ test('R166: robot có cờ — lúc xuất phát (tay S1 thu, thùng hạ) cả 
     const r01 = ruleChecks({ type: d.type, drive: d.drives[0], actuator: 'tt' }, 0).find((c) => /^R01/.test(c.text))!
     assert.ok(r01.ok === true && r01.text.includes(`× ${Math.round(e.y1 * 1000)} mm`), r01.text)
   }
+})
+
+test('Ba mẫu từ bộ 6 robot (26/12): đúng luật với mọi đế; bóng đang chở nằm trong khung lúc xuất phát, không trùng chỗ', () => {
+  for (const type of ['thungLat', 'thangTruot', 'cuuHoa'] as const) {
+    const def = ROBOTS[type]
+    for (const drive of def.drives) for (const actuator of ['tt', 's360'] as const) {
+      const r = ruleChecks({ type, drive, actuator }, 0)
+      assert.ok(r.every((c) => c.ok === true), `${type}/${drive}/${actuator}: ${JSON.stringify(r)}`)
+    }
+    assert.ok(def.size.h <= 0.5, `${type}: trần thiết kế 500 mm`)
+    // Thùng Lật: lớp bóng trên cùng được vun hơn miệng thùng tối đa 1 cm.
+    const at = Array.from({ length: def.storage }, (_, n) => heldSlot(def, n, 0, 0)!)
+    for (const [i, p] of at.entries()) {
+      assert.ok(Math.abs(p.x) + 0.02 <= def.size.w / 2 && Math.abs(p.z) + 0.02 <= def.size.l / 2 && p.y + 0.02 <= def.size.h + (def.dump ? 0.01 : 0), `${type} quả ${i}: ${JSON.stringify(p)}`)
+      for (const q of at.slice(0, i)) assert.ok(Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) >= 0.035, `${type} quả ${i} trùng chỗ`)
+    }
+  }
+  assert.equal(heldSlot(ROBOTS.maker, 0, 0, 0), null)
 })

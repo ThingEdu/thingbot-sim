@@ -38,6 +38,9 @@ button{font:inherit;cursor:pointer}button.chinh{margin-top:12px;background:#ff7a
 button.phu{margin-top:10px;background:#16264f;color:#dbe4fb;border:1px solid #2a3d72;border-radius:10px;padding:8px 14px}
 button.nguy{background:#c22a3a;color:#fff;border:0;border-radius:10px;padding:10px 18px;font-weight:800;margin-top:12px}
 button:disabled{opacity:.45;cursor:not-allowed}.thanh{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.thanh label{margin:0}.thanh input{width:90px}
+.dt{display:none}
+@media(max-width:700px){main{padding:10px}.card{padding:10px}th,td{padding:7px 6px}.dt{display:table-cell}span.dt{display:block;white-space:normal;font-size:12px;font-weight:400}
+.mt{display:none}.bxh td.ten{white-space:normal;min-width:110px}}
 .goiy{color:#ffd08a;font-size:13px;margin:6px 0}.err{color:#ff8f8f;margin-top:8px}.ok{color:#9ff0c2;margin-top:8px}
 .lien{display:flex;gap:8px}.lien input{flex:1}.lien button{margin-top:0}
 `
@@ -76,9 +79,10 @@ const TT_LUOT: Record<string, string> = { cho: 'Chưa bắt đầu', dangThi: '�
 function veBang(l: LuotCongKhai, nowSrv: number, matTu: Record<string, number>): string {
   const dong = dongHang(l, nowSrv, matTu)
   const cot = l.de?.lapTrinh.map((x) => esc(x.title)) ?? Array.from({ length: dong[0]?.o.length ?? 0 }, (_, i) => `Nhiệm vụ ${i + 1}`)
-  const dau = `<tr><th class="n">Hạng</th><th>Đội</th><th>Trường</th>${cot.map((c) => `<th class="n">${c}</th>`).join('')}<th class="n">Lái tay</th><th class="n">Tổng</th><th>Trạng thái</th></tr>`
-  const than = dong.map((d) => `<tr class="${d.hang === 1 && d.tong > 0 ? 'top1' : ''}"><td class="n">${d.hang}</td><td>${esc(d.ten)}</td><td class="mo">${esc(d.truong)}</td>${d.o.map((o) => `<td class="n">${o}</td>`).join('')}<td class="n">${esc(d.lai)}</td><td class="n"><b>${d.tong}</b></td><td>${esc(d.trangThai)}</td></tr>`).join('')
-  return `<table>${dau}${than || '<tr><td>Chưa có đội.</td></tr>'}</table>`
+  // Điện thoại (.dt): Tổng đứng ngay sau tên đội, trường nằm dưới tên, trạng thái và điểm từng nhiệm vụ kéo ngang để xem.
+  const dau = `<tr><th class="n">Hạng</th><th>Đội</th><th class="n dt">Tổng</th><th class="mt">Trường</th>${cot.map((c) => `<th class="n">${c}</th>`).join('')}<th class="n">Lái tay</th><th class="n mt">Tổng</th><th>Trạng thái</th></tr>`
+  const than = dong.map((d) => `<tr class="${d.hang === 1 && d.tong > 0 ? 'top1' : ''}"><td class="n">${d.hang}</td><td class="ten">${esc(d.ten)}<span class="mo dt">${esc(d.truong)}</span></td><td class="n dt"><b>${d.tong}</b></td><td class="mo mt">${esc(d.truong)}</td>${d.o.map((o) => `<td class="n">${o}</td>`).join('')}<td class="n">${esc(d.lai)}</td><td class="n mt"><b>${d.tong}</b></td><td>${esc(d.trangThai)}</td></tr>`).join('')
+  return `<table class="bxh">${dau}${than || '<tr><td>Chưa có đội.</td></tr>'}</table>`
 }
 
 function veGio(l: LuotCongKhai, nowSrv: number): string {
@@ -91,9 +95,9 @@ function veGio(l: LuotCongKhai, nowSrv: number): string {
 
 /**
  * Tải + SSE + nhịp 1 s cho một lượt. `url`/`sse`: đường API; `dung(l)` chạy mỗi lần có dữ liệu mới; `nhip()` mỗi giây.
- * SSE chỉ báo "có đổi" ⇒ tải lại; rớt thì nối lại sau 3 s (liên tục thì 30 s); thêm tải bù 15 s/lần (hạn chót theo giờ).
+ * `daXoa()` khi Ban tổ chức xoá lượt. SSE chỉ báo "có đổi" ⇒ tải lại; rớt thì nối lại sau 3 s (liên tục thì 30 s); thêm tải bù 15 s/lần (hạn chót theo giờ).
  */
-function theoDoi(url: string, sse: string, live: HTMLElement, dangNhap: boolean, dung: (l: LuotCongKhai) => void, nhip: () => void) {
+function theoDoi(url: string, sse: string, live: HTMLElement, dangNhap: boolean, dung: (l: LuotCongKhai) => void, nhip: () => void, daXoa: () => void) {
   let lech = 0
   const matTu: Record<string, number> = {}
   let seq = 0
@@ -118,6 +122,7 @@ function theoDoi(url: string, sse: string, live: HTMLElement, dangNhap: boolean,
     const doi = () => tai().then(() => { live.className = 'live'; live.textContent = `● trực tiếp · cập nhật ${gio(Date.now())}` }).catch(() => {})
     es.addEventListener('doi', doi)
     es.addEventListener('bat-dau', doi)
+    es.addEventListener('xoa', () => { es.close(); daXoa() })
     es.onerror = () => {
       es.close()
       loi++
@@ -151,7 +156,7 @@ async function trangXem(ma: string): Promise<void> {
     l = x
     tieu.innerHTML = `<h2 style="margin:0">${esc(x.ten)}</h2><div class="sub">${esc(x.vung)}${x.de ? ` · ${esc(x.de.ten)}` : ''}</div>`
     ve()
-  }, ve)
+  }, ve, () => { l = null; gioEl.innerHTML = ''; bang.textContent = 'Ban tổ chức đã xoá lượt thi này.'; live.textContent = '' })
   await td.tai().catch(() => { live.className = 'live off'; live.textContent = 'Chưa tải được bảng — đang thử lại…'; bang.textContent = 'Chưa tải được bảng — đang thử lại…' })
   td.noi() // tải bù 15 s/lần của theoDoi tiếp tục thử
 }
@@ -171,24 +176,42 @@ async function trangDanhSach(): Promise<void> {
   the.innerHTML = `<h2>Lượt thi</h2>${dong ? `<table><tr><th>Tên</th><th>Vùng</th><th>Loại</th><th>Trạng thái</th><th class="n">Số đội</th></tr>${dong}</table>` : '<div class="mo">Chưa có lượt thi nào.</div>'}${admin ? '' : '<p class="sub">Thi trong ứng dụng TiFa 0.9.9 trở lên; trang này chỉ cho Ban tổ chức điều khiển.</p>'}`
   main.append(the)
   if (!admin) return
-  let de: DeTomTat[] = []
-  try { de = await get<DeTomTat[]>('/api/thi/de') } catch { /* chưa có quyền xem đề */ }
+  const de = await taiDe()
   main.append(khungTaoLuot(de.filter((x) => !x.dauThu)))
   // Khung Soạn đề: máy chủ không có cờ `soanDe` ở GET /api/thi/de (trả mảng), nên thăm dò đề đấu thử công khai bằng API chỉ
   // dành cho người soạn: 403 ⇒ không phải người soạn đề ⇒ ẩn khung.
-  let soan = false
-  try { await get('/api/thi/de/dau-thu'); soan = true } catch { /* không thuộc SOAN_DE */ }
-  if (soan) main.append(khungSoanDe(de.filter((x) => !x.dauThu)))
+  // 403 thì nói rõ vì sao không có khung và cách xin quyền; lỗi khác (mất mạng) thì nói là chưa kiểm được.
+  let loi: { status?: number } | null = null
+  try { await get('/api/thi/de/dau-thu') } catch (e) { loi = e as { status?: number } }
+  main.append(loi ? khungChuaSoanDe(toi.username, loi.status === 403) : khungSoanDe(de.filter((x) => !x.dauThu)))
+}
+
+/** Danh sách đề thật (không kèm nội dung); lỗi thì rỗng. */
+const taiDe = () => get<DeTomTat[]>('/api/thi/de').catch((): DeTomTat[] => [])
+
+function khungChuaSoanDe(taiKhoan: string, chuaQuyen: boolean): HTMLElement {
+  const the = document.createElement('div')
+  the.className = 'card'
+  the.innerHTML = `<h2>Soạn đề</h2>${chuaQuyen
+    ? `<div class="goiy">Tài khoản <b>${esc(taiKhoan)}</b> tạo và điều khiển được lượt thi, nhưng chưa có quyền soạn đề.</div>
+      <p class="sub">Để soạn đề mới, nhờ người quản trị máy chủ TiFa thêm tài khoản này vào danh sách người soạn đề (SOAN_DE), rồi tải lại trang. Đề do người soạn lưu sẽ tự có trong ô «Đề» ở khung Tạo lượt thi.</p>`
+    : '<div class="goiy">Chưa kiểm tra được quyền soạn đề. Tải lại trang để thử lại.</div>'}`
+  return the
 }
 
 const tuyChonDe = (de: DeTomTat[]) => de.map((d) => `<option value="${esc(d.id)}">${esc(d.ten)} · ${d.phut} phút${d.daDung ? ' · đã dùng' : ''}</option>`).join('') || '<option value="">(chưa có đề)</option>'
 
-function khungTaoLuot(deDau: DeTomTat[]): HTMLElement {
+interface BanSua { ten: string; vung: string; deId: string; gioHen?: number; doi: string }
+/** Mốc giờ ⇒ giá trị ô datetime-local (giờ của máy đang mở trang). */
+const oGio = (t: number) => new Date(t - new Date(t).getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+
+/** Form lượt thi: không có `sua` ⇒ tạo mới; có `sua` ⇒ sửa lượt `sua.id`, lưu xong gọi `sua.xong`. */
+function khungTaoLuot(deDau: DeTomTat[], sua?: { id: string; cu: BanSua; xong: () => void }): HTMLElement {
   const the = document.createElement('div')
   the.className = 'card'
   let de = deDau
   const tuyChon = tuyChonDe(de)
-  the.innerHTML = `<h2>Tạo lượt thi</h2>
+  the.innerHTML = `<h2>${sua ? 'Sửa lượt thi' : 'Tạo lượt thi'}</h2>${sua ? '<div class="sub">Sửa được tới khi bấm Bắt đầu. Lượt đấu thử đổi theo cùng tên và danh sách đội.</div>' : ''}
   <form>
     <div class="row"><div><label>Tên lượt thi</label><input name="ten" required maxlength="120" placeholder="Vòng loại Hà Nội"></div>
     <div><label>Vùng</label><input name="vung" maxlength="120" placeholder="Hà Nội"></div>
@@ -197,11 +220,19 @@ function khungTaoLuot(deDau: DeTomTat[]): HTMLElement {
     <div class="goiy" data-da-dung hidden>Đề này đã dùng cho một lượt thi thật nên nội dung đã lộ: lượt thật khác không bắt đầu được với đề này (chỉ người soạn đề được). Hãy chọn đề chưa dùng.</div>
     <label>Đội, mỗi dòng: Tên đội; Trường; Tỉnh; tài khoản mentor</label>
     <textarea name="doi" placeholder="Rồng Lửa; THCS Lê Lợi; Hà Nội; mentor1"></textarea><div class="mo" data-dem></div>
-    <button class="chinh" type="submit">Tạo lượt thi (kèm lượt đấu thử)</button><div class="err" data-loi></div>
+    <button class="chinh" type="submit">${sua ? 'Lưu thay đổi' : 'Tạo lượt thi (kèm lượt đấu thử)'}</button>${sua ? ' <button class="nguy" type="button" data-xoa-luot>Xoá lượt thi</button>' : ''}<div class="err" data-loi></div>
   </form>`
   const form = the.querySelector('form')!
   const sel = form.querySelector<HTMLSelectElement>('select')!
   const ta = form.querySelector('textarea')!
+  if (sua) {
+    const o = (n: string) => form.querySelector<HTMLInputElement>(`[name=${n}]`)!
+    o('ten').value = sua.cu.ten
+    o('vung').value = sua.cu.vung
+    o('gioHen').value = sua.cu.gioHen ? oGio(sua.cu.gioHen) : ''
+    sel.value = sua.cu.deId
+    ta.value = sua.cu.doi
+  }
   const canh = () => { the.querySelector<HTMLElement>('[data-da-dung]')!.hidden = !de.find((d) => d.id === sel.value)?.daDung }
   const dem = () => { the.querySelector('[data-dem]')!.textContent = `${ta.value.split(/\r?\n/).filter((x) => x.trim()).length} đội` }
   sel.addEventListener('change', canh)
@@ -225,10 +256,31 @@ function khungTaoLuot(deDau: DeTomTat[]): HTMLElement {
     nut.disabled = true
     const f = new FormData(form)
     const hen = String(f.get('gioHen') ?? '')
+    const than = { ten: f.get('ten'), vung: f.get('vung'), deId: f.get('deId'), doi: ta.value, ...(hen ? { gioHen: new Date(hen).getTime() } : {}) }
+    loi.className = 'err'
     try {
-      const r = await gui('/api/thi', 'POST', { ten: f.get('ten'), vung: f.get('vung'), deId: f.get('deId'), doi: ta.value, ...(hen ? { gioHen: new Date(hen).getTime() } : {}) })
-      location.href = `/thi/${r.id}`
+      if (sua) {
+        await gui(`/api/thi/${sua.id}`, 'PUT', than)
+        loi.className = 'ok'
+        loi.textContent = 'Đã lưu thay đổi.'
+        nut.disabled = false
+        sua.xong()
+      } else location.href = `/thi/${(await gui('/api/thi', 'POST', than)).id}`
     } catch (x) { loi.textContent = (x as Error).message; nut.disabled = false }
+  })
+  the.querySelector<HTMLButtonElement>('[data-xoa-luot]')?.addEventListener('click', async (e) => {
+    const nut = e.currentTarget as HTMLButtonElement
+    if (!sua || !confirm(`Xoá lượt thi «${sua.cu.ten}» và lượt đấu thử đi kèm? Đường dẫn xem công khai cũng mất.`)) return
+    nut.disabled = true
+    try {
+      await gui(`/api/thi/${sua.id}`, 'DELETE', {})
+      location.href = '/thi'
+    } catch (x) {
+      const loi = the.querySelector<HTMLElement>('[data-loi]')!
+      loi.className = 'err'
+      loi.textContent = (x as Error).message
+      nut.disabled = false
+    }
   })
   return the
 }
@@ -354,6 +406,7 @@ async function trangLuot(id: string): Promise<void> {
   live.className = 'live off'
   live.textContent = 'đang tải…'
   main.append(tieu, gioEl, dieu, bang, mat, live)
+  let khungSua: HTMLElement | null = null // có khi lượt thật chưa bắt đầu; dựng một lần để không mất chữ đang gõ
   let l: LuotBtc | null = null
   let phutCong = '5'
   let loiCuoi = '' // lỗi máy chủ của thao tác gần nhất, giữ qua các lần vẽ lại đến khi có thao tác mới
@@ -398,7 +451,8 @@ async function trangLuot(id: string): Promise<void> {
     veDieu(l)
     veMat(l)
     ve()
-  }, ve)
+    if (l.trangThai !== 'cho') khungSua?.remove()
+  }, ve, () => { location.href = '/thi' })
   const lenh = async (viec: string, body?: unknown) => {
     if (dangGui) return // đang có một thao tác chưa xong
     dangGui = true
@@ -435,6 +489,12 @@ async function trangLuot(id: string): Promise<void> {
   })
   await td.tai()
   td.noi()
+  const nay = l as LuotBtc | null
+  if (nay && nay.trangThai === 'cho' && !nay.dauThu) {
+    const [de, cu] = await Promise.all([taiDe(), get<BanSua>(`/api/thi/${id}/sua`)])
+    khungSua = khungTaoLuot(de.filter((x) => !x.dauThu), { id, cu, xong: () => void td.tai().catch(() => {}) })
+    if ((l as LuotBtc | null)?.trangThai === 'cho') mat.after(khungSua)
+  }
 }
 
 const mXem = /^\/thi\/xem\/([a-z2-7]{16})\/?$/.exec(location.pathname)

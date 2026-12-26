@@ -356,3 +356,12 @@ test('đội hình mặc định (R162, ghế SEATS, 6 seed mỗi mức): Khó >
     assert.ok(touched >= 5, `Dễ: ${type} chỉ chạm xà ${touched}/6 trận`)
   })
 })
+
+test('ba mẫu 26/12 (1 trận Khó, robot máy lái, đội hình trộn): Thang Trượt và Cứu Hỏa đổ được Rãnh 2–3; cả 4 robot leo tới Nước', async () => {
+  const cfgs = (['thangTruot', 'thungLat', 'cuuHoa', 'thungLat'] as const).map((type): RobotConfig => ({ type, drive: 'diff2', actuator: 'tt' }))
+  const r = await playAgents({ cfgs, skills: ['hard', 'hard', 'hard', 'hard'], teams: TEAMS, seed: 1, order: ORDER })
+  const high = r.tally.mtn.reduce((s, tiers) => s + tiers[1].g + tiers[2].g, 0)
+  console.log(`Thang Trượt + Thùng Lật / Cứu Hỏa + Thùng Lật: ${r.match}; ${high} bóng xanh ở Rãnh 2–3`)
+  assert.ok(high >= 10, `${high} bóng xanh ở Rãnh 2–3`)
+  assert.deepEqual([...r.tally.climbs.red, ...r.tally.climbs.blue], ['water', 'water', 'water', 'water'])
+})
