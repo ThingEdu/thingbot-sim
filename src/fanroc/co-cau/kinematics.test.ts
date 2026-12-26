@@ -82,3 +82,11 @@ test('poseDeltas: khớp con quay theo trục đã bị cha xoay', () => {
   const p = apDelta(r.d, [0, 0, 1]);
   gan(p[0], 1); gan(p[1], 0); gan(p[2], 0);
 });
+test('drive tương đối: b = at_b + ratio × (from − at_from)', () => {
+  const t2: Joint = { ...tay, at: 1 };
+  const m2: Joint = { ...moc, at: 0.04, drive: { from: 'tay', ratio: -0.01 } };
+  const d = mk([t2, m2], ['khung', 'truc', 'm']);
+  gan(solve(d, 1, S0).values.moc, 0.04); // ở tư thế GLB ⇒ đúng at của moc
+  gan(solve(d, 3, S0).values.moc, 0.04 - 0.01 * 2);
+  gan(solve(d, 6, S0).values.moc, 0); // −0,01 kẹp theo limit [0, 0.05]
+});

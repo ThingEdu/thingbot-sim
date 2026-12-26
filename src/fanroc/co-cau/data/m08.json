@@ -4,12 +4,11 @@
   "ten": "Thang thanh răng",
   "nhom": "tha",
   "viecTrenSan": "Nâng rồi thả: bánh răng đẩy thanh răng, nâng giỏ bóng lên cao.",
-  "ghiChu": "Thanh trượt điều khiển độ nâng của giỏ; tay quay quay theo đúng tỉ số bánh răng.",
   "input": {
-    "joint": "nang",
+    "joint": "quay",
     "nhan": "Quay tay quay nâng giỏ",
-    "min": 0,
-    "max": 0.085
+    "min": -6.071428571428572,
+    "max": 0
   },
   "parts": [
     {
@@ -134,7 +133,11 @@
       "origin": [0, 0, 0.006],
       "axis": [0, 0, 1],
       "limit": [0, 0.085],
-      "at": 0
+      "at": 0,
+      "drive": {
+        "from": "quay",
+        "ratio": -0.014
+      }
     },
     {
       "id": "quay",
@@ -142,11 +145,7 @@
       "a": "cot",
       "b": "truc",
       "origin": [0, 0.0217, 0.104],
-      "axis": [1, 0, 0],
-      "drive": {
-        "from": "nang",
-        "ratio": -71.42857142857143
-      }
+      "axis": [1, 0, 0]
     },
     {
       "id": "lap_tay",

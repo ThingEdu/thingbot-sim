@@ -4,7 +4,7 @@
   "ten": "Tời cóc kéo móc",
   "nhom": "du",
   "viecTrenSan": "Đu xà: quay tời cuốn dây, kéo móc xuống để nhấc robot lên xà.",
-  "ghiChu": "Cỡ học: module nhỏ để hiểu cơ cấu, chưa với tới xà 657 mm trên sân. Trong Workshop, móc chưa chạy theo tời (dây không mô phỏng).",
+  "ghiChu": "Cỡ học: module nhỏ để hiểu cơ cấu, chưa với tới xà 657 mm trên sân. Quay tời thì dây cuốn vào tang, kéo móc xuống 9 mm mỗi radian.",
   "input": {
     "joint": "quay",
     "nhan": "Quay tay quay tời",
@@ -179,7 +179,11 @@
       "origin": [0, 0.04, 0.034],
       "axis": [0, 0, 1],
       "limit": [0, 0.07],
-      "at": 0.045
+      "at": 0.045,
+      "drive": {
+        "from": "quay",
+        "ratio": -0.009
+      }
     },
     {
       "id": "treo",
@@ -286,6 +290,11 @@
       "nhan": "Góc tay quay",
       "joint": "quay",
       "donVi": "deg"
+    },
+    {
+      "nhan": "Vị trí móc trên cột",
+      "joint": "keo",
+      "donVi": "mm"
     }
   ]
 }

@@ -282,7 +282,7 @@
     "buoc": [
       "Kéo thanh Rã hết cỡ. Tìm bánh răng và thanh răng.",
       "Ghép lại đúng thứ tự.",
-      "Ở chế độ Chạy, nâng giỏ lên 80 mm. Đọc góc tay quay.",
+      "Ở chế độ Chạy, quay tay quay cho giỏ lên 80 mm. Đọc góc tay quay.",
       "Trả lời câu hỏi."
     ],
     "kiemTra": [
@@ -294,8 +294,8 @@
       },
       {
         "kieu": "quayToi",
-        "joint": "nang",
-        "giaTri": 0.08
+        "joint": "quay",
+        "giaTri": -5.714285714285714
       },
       {
         "kieu": "chon",

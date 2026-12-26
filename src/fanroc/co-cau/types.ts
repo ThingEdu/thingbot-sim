@@ -16,7 +16,7 @@ export interface Joint {
   limit?: [number, number];
   /** giá trị khớp ở tư thế trong GLB (mặc định 0) */
   at?: number;
-  /** giá trị = ratio × giá trị khớp `from` (rad/rad hoặc m/rad) */
+  /** giá trị = at + ratio × (giá trị khớp `from` − at của `from`) (rad/rad, m/rad hoặc rad/m) */
   drive?: { from: string; ratio: number };
   /** chỉ cho đổi theo dấu này, trừ khi nhả cóc */
   ratchet?: 1 | -1;

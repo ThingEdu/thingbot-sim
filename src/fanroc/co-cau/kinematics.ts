@@ -8,6 +8,7 @@ const kep = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
  * revolute/slider (khớp `fixed` không có trong `values`). Khớp không bị dẫn
  * và không phải input giữ giá trị `at` (mặc định 0).
  * Thứ tự: kẹp input theo [min,max] → kẹp `limit` → cóc → lan truyền `drive`.
+ * `drive` tính tương đối so với tư thế GLB: b = at_b + ratio × (from − at_from).
  * Cóc (`ratchet`): khi `nhaCoc=false`, giữ giá trị lớn nhất theo dấu (lưu trong state.coc).
  */
 export function solve(
@@ -44,7 +45,10 @@ export function solve(
     dangTinh.add(id);
     let raw: number;
     if (id === def.input.joint) raw = kep(input, def.input.min, def.input.max);
-    else if (j.drive) raw = j.drive.ratio * tinh(j.drive.from);
+    else if (j.drive) {
+      const from = byId.get(j.drive.from);
+      raw = (j.at ?? 0) + j.drive.ratio * (tinh(j.drive.from) - (from?.at ?? 0));
+    }
     else raw = j.at ?? 0;
     dangTinh.delete(id);
     return (values[id] = finish(j, raw));
