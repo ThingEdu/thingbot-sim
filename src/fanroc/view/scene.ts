@@ -4,6 +4,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { BALL_R, FIELD, HOLE, LADDER, LADDERS, MOUNTAINS, PEAK_Y, TIERS, WALL_H, WALL_T, ZONES, holeCentres, type Rect } from '../layout.ts'
+import { heldSlot } from '../robots.ts'
 import type { FanrocWorld } from '../world.ts'
 import type { RobotBody } from '../robot.ts'
 import type { Match } from '../match.ts'
@@ -829,7 +830,9 @@ export function createScene(el: HTMLElement): FanrocScene {
         const r = robots[o.r]
         // Mẫu Maker: bóng nối nhau theo lồng ống cong, quả ra trước nằm ở vòng cửa ra. Robot khác: chồng trên thân, 3 quả một hàng.
         const lift = r.def.type === 'co' ? r.extend : 0
+        const own = heldSlot(r.def, o.n, r.extend, r.armFrac)
         if (r.def.cad === 'maker') cadToModel(r.def, chuteSlot(o.n, tmp, chuteExitModel(r.def, r.armFrac, exitTmp))).multiplyScalar(0.001)
+        else if (own) tmp.set(own.x, own.y, own.z)
         // Lô Cuốn: bóng nằm trong máng cam ngay sau trục khung, hai quả một hàng.
         else if (r.def.trough) {
           // Máng Nghiêng: bóng xếp một hàng từ cửa ra (quả 0) ngược lên đầu cao của máng.

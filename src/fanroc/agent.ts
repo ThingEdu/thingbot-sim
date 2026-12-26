@@ -106,6 +106,8 @@ const APPROACH_MIN = 0.4
 const TURN_CLEAR = 0.2
 /** Mức vươn của thanh trượt để bóng rơi vào Rãnh 1 / 2 / 3 khi mũi xe chạm gờ (đo trên sân CAD với Mẫu Maker). */
 const DROP_EXTEND = [0, 0.02, 0.08]
+/** Mức nâng giỏ Thang Trượt để bóng rơi vào Rãnh 1 / 2 / 3 khi mũi xe chạm gờ (đo trên sân, 26/12). */
+const DROP_LIFT = [0, 0.03, 0.18]
 /** Servo nâng cửa lồng (S1 / 180) để bóng rơi vào Rãnh 1 / 2 / 3 khi mũi xe chạm gờ (đo trên sân với Maker Nâng). */
 const CHUTE_FRAC = [0, 0.67, 1]
 /** Cắm cờ: tiến vào mặt 0 của núi (lỗ cờ lệch về phía này) theo đường thẳng qua lỗ; thử lại với các góc lệch (rad). */
@@ -799,10 +801,10 @@ export class Agent {
   private mountainTask(view: AgentView, anyColor: boolean): Task | null {
     const tally = view.match.tally()
     const nGreen = this.robot.stored.filter((i) => view.world.balls[i].color === 'g').length || 1
-    // Rãnh với tới được: robot có thanh trượt vươn tới trước (DROP_EXTEND) hoặc servo nâng cửa lồng (CHUTE_FRAC) mới đổ
+    // Rãnh với tới được: robot có thanh trượt vươn tới trước (DROP_EXTEND), giỏ nâng (DROP_LIFT) hoặc servo nâng cửa lồng (CHUTE_FRAC) mới đổ
     // được Rãnh 2 / 3; còn lại (vd. Mẫu Maker: lồng không nâng hạ) thả ở rãnh mũi xe chạm — Rãnh 1.
     const def = this.robot.def
-    const reach = LIFT_AXIS[def.type] === 'forward' || def.chuteLift ? [0, 1, 2] : [0]
+    const reach = LIFT_AXIS[def.type] === 'forward' || def.chuteLift || def.ramp ? [0, 1, 2] : [0]
     let best: Task | null = null
     let bestV = -Infinity
     for (let m = 0; m < MOUNTAINS.length; m++) {
@@ -1208,7 +1210,7 @@ export class Agent {
       this.pushTo(h, CMD_MIN, r.def.chuteBehind)
       const k = t.plan[0] ?? t.plan[t.plan.length - 1] ?? 1
       // Chỉ robot có thanh trượt vươn tới trước mới đẩy điểm xả ra các rãnh xa; còn lại thả ở rãnh mũi xe chạm.
-      const want = LIFT_AXIS[r.def.type] === 'forward' ? DROP_EXTEND[k] : 0
+      const want = LIFT_AXIS[r.def.type] === 'forward' ? DROP_EXTEND[k] : r.def.ramp ? DROP_LIFT[k] : 0
       if (r.def.chuteLift) this.cmd.chute = CHUTE_FRAC[k]
       const err = want - r.extend
       this.cmd.lift = this.ports.lift ? (err > 0.004 ? 1 : err < -0.004 ? -1 : 0) : 0
@@ -1626,6 +1628,7 @@ export class Agent {
       else out[p.lift] = c.lift * 100
     }
     if (r.def.chuteLift) out.S1 = Math.round(c.chute * 180)
+    else if (r.def.dump) out.S1 = c.release ? r.def.dump.full : 0
     else if (r.def.servos.S1) out.S1 = c.s1 ? 180 : 0
     if (r.def.flag) out.S2 = c.plant ? 30 : 150
     else if (r.compartments) out.S2 = c.sel === 'g' ? 150 : 30

@@ -29,7 +29,7 @@ const LIFT_V_S360 = 0.06
 const MOUTH_SIDE = 0.02
 const MOUTH_DEPTH = 0.05
 const MOUTH_H = 0.06
-/** Cửa xả mở: mỗi RELEASE_EVERY giây thả 1 bóng với vận tốc RELEASE_V tới trước. */
+/** Cửa xả mở: mỗi RELEASE_EVERY giây thả 1 bóng (Thùng Lật: một lượt `dump.lanes` bóng) với vận tốc RELEASE_V tới trước. */
 const RELEASE_EVERY = 0.25
 const RELEASE_V = 0.2
 /** Khung lô chỉ cuốn được bóng khi nghiêng không quá 15° (đầu khung gần sát sân). */
@@ -94,6 +94,10 @@ export class RobotBody {
   /** Kẹp cờ đang đóng; S2 null (chưa ra lệnh) giữ nguyên trạng thái. */
   private gripClosed = true
   private releaseWait = 0
+  /** Cửa xả S3 đang mở (Thang Trượt: cửa là máng dốc nhô trước mũi). */
+  private gateOpen = false
+  /** Thùng lật: làn (0…lanes − 1) của quả đổ ra kế tiếp. */
+  private lane = 0
   /** Góc móc ở bước trước (bám xà khi móc vừa từ giơ chuyển sang hạ). */
   private lastHookDeg = 0
 
@@ -170,7 +174,8 @@ export class RobotBody {
   /** Phần nhô ra trước mũi xe (vươn + tay kẹp, hoặc cửa lồng nâng bằng servo vượt mũi khung), m. */
   get forwardExtension(): number {
     const rack = this.def.rack?.forward ? this.rackOver : 0
-    return this.forwardExtend + rack + armOverhang(this.def, this.armFrac) + (this.def.chuteBehind ? 0 : Math.max(0, chuteExit(this.def, this.armFrac)?.reach ?? 0))
+    const ramp = this.def.ramp && this.gateOpen ? this.def.release.reach : 0
+    return this.forwardExtend + rack + ramp + armOverhang(this.def, this.armFrac) + (this.def.chuteBehind ? 0 : Math.max(0, chuteExit(this.def, this.armFrac)?.reach ?? 0))
   }
 
   /** Phần nhô ra sau đuôi xe (thanh răng lùi ra sau của Maker Nâng / Hút / Pro), m. */
@@ -256,8 +261,8 @@ export class RobotBody {
     this.release(ports, dt)
     if (ports.S1 !== null) {
       const goal = Math.max(0, Math.min(1, ports.S1 / 180))
-      // Khung lô nặng: MG996R quay hết 180° mất ~0,7 s, không nhảy tức thì như tay kẹp nhẹ.
-      const step = this.def.tilt ? TILT_RATE * dt : Infinity
+      // Khung lô / thùng bóng nặng: MG996R quay hết 180° mất ~0,7 s, không nhảy tức thì như tay kẹp nhẹ.
+      const step = this.def.tilt || this.def.dump ? TILT_RATE * dt : Infinity
       this.armFrac += Math.max(-step, Math.min(step, goal - this.armFrac))
     }
     this.flag(ports)
@@ -401,7 +406,12 @@ export class RobotBody {
 
   private release(ports: PortValues, dt: number): void {
     // Ruling R33: chỉ robot có cửa xả S3 mới xả bóng theo lệnh S3 (Xe Ủi không có S3). Lô Cuốn: lô quay ra là nhả bóng.
-    const open = this.def.tilt ? this.rollerOut(ports) : this.def.servos.S3 !== undefined && (ports.S3 ?? 0) >= SERVO_ON
+    // Thùng Lật: thùng nghiêng quá góc `dump.open` là bóng lăn ra, không có cửa.
+    const { dump } = this.def
+    const open = dump
+      ? this.armFrac * 180 >= dump.open
+      : this.def.tilt ? this.rollerOut(ports) : this.def.servos.S3 !== undefined && (ports.S3 ?? 0) >= SERVO_ON
+    this.gateOpen = open
     if (!open) {
       this.releaseWait = 0
       return
@@ -415,11 +425,17 @@ export class RobotBody {
       if (i !== undefined) this.stored.splice(this.stored.indexOf(i), 1)
     } else i = this.stored.shift()
     if (i === undefined) return
-    this.releaseWait = RELEASE_EVERY
+    this.releaseWait = dump ? RELEASE_EVERY / dump.lanes : RELEASE_EVERY
     const { f } = this.axes()
     const v = this.body.linvel()
     const out = this.def.chuteBehind ? -RELEASE_V : RELEASE_V // bóng lăn ra phía cửa ra (đuôi với Mẫu Maker)
-    this.world.placeBall(i, this.releasePoint(), { x: v.x + f.x * out, y: 0, z: v.z + f.z * out })
+    let at = this.releasePoint()
+    if (dump) {
+      const pitch = dump.width / dump.lanes
+      at = this.ahead(chuteExit(this.def, this.armFrac)!.reach, at.y - this.body.translation().y, (this.lane - (dump.lanes - 1) / 2) * pitch)
+      this.lane = (this.lane + 1) % dump.lanes
+    }
+    this.world.placeBall(i, at, { x: v.x + f.x * out, y: 0, z: v.z + f.z * out })
   }
 
   /** Lô đang quay ra (servo 360 dưới 80°, hoặc động cơ lùi quá vùng chết). */

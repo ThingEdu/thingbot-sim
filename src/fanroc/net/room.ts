@@ -10,7 +10,7 @@ import { NEUTRAL, type PortValues } from '../ports.ts'
 import type { Data, Transport } from './transport.ts'
 
 /** Phiên bản giao thức; hai máy khác số này không vào trận được. */
-export const PROTO = 1
+export const PROTO = 2
 /** Không nhận thư của bên kia chừng này ms ⇒ coi là rớt mạng. */
 export const SILENCE_MS = 2000
 /** Máy khách rớt: chờ nối lại chừng này ms (sau đó robot Xanh đứng yên tới hết trận); máy khách thử nối lại chừng ấy. */
