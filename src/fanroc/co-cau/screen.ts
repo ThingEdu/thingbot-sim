@@ -87,7 +87,11 @@ export function bangChiTiet(def: ModuleDef): { ten: string; vatLieu: string; soL
 
 // ---------------- Phần DOM ----------------
 
-export type CuPanelFactory = (host: HTMLElement, ctx: () => { module: string; chiTiet?: string }) => void;
+/**
+ * Khung hỏi Cú Mentor (Task 7). Dựng một lần trong `host` khi mở màn; `ctx()` đọc module / chi tiết đang chọn tại lúc
+ * hỏi (nên không dựng lại khi đổi module). Có thể trả về hàm dọn dẹp: màn gọi nó khi giải phóng (rời màn).
+ */
+export type CuPanelFactory = (host: HTMLElement, ctx: () => { module: string; chiTiet?: string }) => (() => void) | void;
 
 export interface CoCauScreenDeps {
   /** tạo khung 3D trong phần tử cho trước (createCoCauView) */
@@ -319,6 +323,12 @@ export function createCoCauScreen(root: HTMLElement, deps: CoCauScreenDeps): { d
   const renderTools = () => {
     tools.replaceChildren();
     tools.dataset.tools = mode;
+    // Đang tải / tải hỏng: không có công cụ nào (không để công cụ của module trước chạm vào nhiệm vụ module mới).
+    if (!loaded) {
+      tools.dataset.tools = 'cho';
+      tools.append(el('div', undefined, 'Công cụ hiện khi hình module tải xong.'));
+      return;
+    }
     const gocNhin = nut('Góc nhìn ban đầu', () => view.resetCamera());
     if (mode === 'xem') {
       tools.append(el('h4', undefined, 'Xem'), el('div', undefined, 'Kéo để xoay, cuộn / chụm hai ngón để phóng, chuột phải hoặc hai ngón để kéo. Bấm một chi tiết để xem tên.'));
@@ -539,6 +549,7 @@ export function createCoCauScreen(root: HTMLElement, deps: CoCauScreenDeps): { d
     hidden = [];
     selected = null;
     loaded = false;
+    renderTools();
     card.hidden = true;
     renderList();
     renderHead();
@@ -565,11 +576,12 @@ export function createCoCauScreen(root: HTMLElement, deps: CoCauScreenDeps): { d
     }
   };
 
-  // Khung hỏi Cú Mentor (Task 7) — không có `cu` thì không có khung chat.
+  // Khung hỏi Cú Mentor (Task 7) — không có `cu` thì không có khung chat. Dựng một lần, dọn khi rời màn.
+  let cuDon: (() => void) | null = null;
   if (deps.cu) {
     const cuHost = el('div', 'cc-box cc-cu');
     right.append(cuHost);
-    deps.cu(cuHost, () => ({ module: def.id, ...(selected ? { chiTiet: selected } : {}) }));
+    cuDon = deps.cu(cuHost, () => ({ module: def.id, ...(selected ? { chiTiet: selected } : {}) })) ?? null;
   }
 
   view.onPick((id) => {
@@ -588,6 +600,8 @@ export function createCoCauScreen(root: HTMLElement, deps: CoCauScreenDeps): { d
   return {
     dispose() {
       loadToken++;
+      cuDon?.();
+      cuDon = null;
       view.dispose();
       root.replaceChildren();
     },

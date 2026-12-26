@@ -6,7 +6,7 @@
     "buoc": [
       "Kéo thanh Rã hết cỡ. Tìm tang tời và con cóc hãm.",
       "Ghép lại đúng thứ tự.",
-      "Ở chế độ Chạy, quay tay quay đủ một vòng, rồi thử quay ngược lại.",
+      "Ở chế độ Chạy, quay tay quay tới khi móc xuống hết cỡ (khoảng 270°), rồi thử quay ngược lại.",
       "Trả lời câu hỏi."
     ],
     "kiemTra": [
@@ -19,7 +19,7 @@
       {
         "kieu": "quayToi",
         "joint": "quay",
-        "giaTri": 6.283185307179586
+        "giaTri": 4.75
       },
       {
         "kieu": "chon",

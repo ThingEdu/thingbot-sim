@@ -83,16 +83,20 @@ export function createCoCauView(canvasHost: HTMLElement): CoCauView {
   let loadToken = 0;
   const clock = new THREE.Clock();
 
+  /** Giải phóng hình học + vật liệu của mọi lưới trong cây. */
+  const giaiPhong = (obj: THREE.Object3D) => {
+    obj.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) {
+        m.geometry.dispose();
+        for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.dispose();
+      }
+    });
+  };
   const disposeModel = () => {
     for (const c of [...root.children]) {
       root.remove(c);
-      c.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.isMesh) {
-          m.geometry.dispose();
-          for (const mat of Array.isArray(m.material) ? m.material : [m.material]) mat.dispose();
-        }
-      });
+      giaiPhong(c);
     }
     parts = [];
   };
@@ -240,7 +244,7 @@ export function createCoCauView(canvasHost: HTMLElement): CoCauView {
       const { GLTFLoader } = await import('three/examples/jsm/loaders/GLTFLoader.js');
       const gltf = await new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}workshop/${next.id}.glb`);
       if (mine !== loadToken || !alive) {
-        gltf.scene.traverse((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.dispose());
+        giaiPhong(gltf.scene);
         return;
       }
       const byName = new Map<string, THREE.Object3D>();
@@ -248,7 +252,10 @@ export function createCoCauView(canvasHost: HTMLElement): CoCauView {
         if (o.name) byName.set(o.name, o);
       });
       const thieu = next.parts.filter((p) => !byName.has(p.node)).map((p) => p.node);
-      if (thieu.length) throw new Error(`GLB ${next.id} thiếu chi tiết: ${thieu.join(', ')}`);
+      if (thieu.length) {
+        giaiPhong(gltf.scene);
+        throw new Error(`GLB ${next.id} thiếu chi tiết: ${thieu.join(', ')}`);
+      }
       disposeModel();
       gltf.scene.updateMatrixWorld(true);
       modelBox = new THREE.Box3();

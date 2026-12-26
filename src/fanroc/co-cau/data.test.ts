@@ -171,3 +171,13 @@ test('7 robot mẫu đúng id, video rỗng hoặc https', () => {
     assert.ok(Array.isArray(r.modules), r.id);
   }
 });
+
+test('nv01: quay tới trước khi móc chạm giới hạn hành trình (không quá hành trình móc)', () => {
+  const n = NHIEM_VU.find((x) => x.id === 'nv01')!;
+  const q = n.kiemTra.find((k) => k.kieu === 'quayToi');
+  assert.ok(q && q.kieu === 'quayToi' && q.joint === 'quay');
+  const keo = byId.m01.joints.find((j) => j.id === 'keo')!;
+  const truoc = solve(byId.m01, q.giaTri - 0.01, { coc: {}, nhaCoc: false }).values.keo;
+  const toi = solve(byId.m01, q.giaTri, { coc: {}, nhaCoc: false }).values.keo;
+  assert.ok(toi > keo.limit![0] && toi < truoc, `móc còn chạy ở ${q.giaTri} rad (keo = ${toi})`);
+});
