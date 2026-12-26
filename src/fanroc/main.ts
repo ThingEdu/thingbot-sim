@@ -40,6 +40,7 @@ import { FANROC_2026 } from './season.ts'
 import { createShell, highlightCpp, serialNews, serialPatch, type InputKind, type SerialMark } from './ui/shell.ts'
 import { chrome, defaultCamera, type Screen } from './ui/router.ts'
 import { createCoCauScreen } from './ui/co-cau.ts'
+import type { CuPanelFactory } from './co-cau/screen.ts'
 import { kiemTraCoCau } from './co-cau/gate.ts'
 import { createHome, createPick, programText, robotName, type HomeInfo, type HomeItem } from './ui/home.ts'
 import { createRules } from './ui/rules.ts'
@@ -739,7 +740,21 @@ async function start(): Promise<void> {
     },
     settings: () => popover.toggle(settingsCtx()),
   })
-  const coCauScreen = createCoCauScreen(overlay, { home: () => void go('home') })
+  // Khung hỏi Cú Mentor nằm trong chunk riêng, chỉ tải khi mở Workshop (không nặng thêm gói trang thi đấu).
+  const cuKhung: CuPanelFactory = (host, ctx) => {
+    let huy = false
+    let don: (() => void) | void
+    void import('./co-cau/cu-panel.ts')
+      .then((m) => {
+        if (!huy) don = m.taoKhungCu(fetch, mayChu())(host, ctx)
+      })
+      .catch((e: unknown) => console.warn('Khung hỏi Cú:', e))
+    return () => {
+      huy = true
+      don?.()
+    }
+  }
+  const coCauScreen = createCoCauScreen(overlay, { home: () => void go('home'), cu: cuKhung })
   // Ô Thiết kế (Workshop cơ cấu): chỉ khi bản web ở máy chủ TiFa (hay ?workshop=1) và mentor / admin đã đăng nhập.
   void kiemTraCoCau(fetch, mayChu(), { tauri: tauriInvoke() !== null, host: location.host, search: location.search }).then((ok) => home.setThietKe(ok))
   const pick = createPick(

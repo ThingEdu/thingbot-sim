@@ -581,7 +581,10 @@ export function createCoCauScreen(root: HTMLElement, deps: CoCauScreenDeps): { d
   if (deps.cu) {
     const cuHost = el('div', 'cc-box cc-cu');
     right.append(cuHost);
-    cuDon = deps.cu(cuHost, () => ({ module: def.id, ...(selected ? { chiTiet: selected } : {}) })) ?? null;
+    cuDon = deps.cu(cuHost, () => {
+      const ten = def.parts.find((p) => p.id === selected)?.ten;
+      return { module: def.id, ...(ten ? { chiTiet: ten } : {}) };
+    }) ?? null;
   }
 
   view.onPick((id) => {
