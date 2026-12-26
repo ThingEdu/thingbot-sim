@@ -24,10 +24,10 @@ const asIndex = (): Plugin => ({
 })
 
 /**
- * Từ public/ chỉ chép những gì game dùng: media/ của scratch-blocks (vùng khối). public/board/ là ảnh mạch của bài học,
+ * Từ public/ chỉ chép những gì game dùng: media/ của scratch-blocks (vùng khối), workshop/ (hình GLB Workshop cơ cấu). public/board/ là ảnh mạch của bài học,
  * game không dùng ⇒ không chép (publicDir tắt).
  */
-const GAME_PUBLIC = ['media']
+const GAME_PUBLIC = ['media', 'workshop']
 const copyGamePublic = (): Plugin => ({
   name: 'fanroc-game-public',
   apply: 'build',

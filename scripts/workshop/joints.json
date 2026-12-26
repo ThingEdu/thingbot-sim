@@ -1,0 +1,761 @@
+{
+ "m01": [
+  {
+   "id": "quay",
+   "kind": "revolute",
+   "a": "khung",
+   "b": "truc",
+   "origin": [0,-0.01,0.046],
+   "axis": [1,0,0],
+   "limit": [0,12.566370614359172],
+   "at": 0
+  },
+  {
+   "id": "lap_tay",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "tay",
+   "origin": [0.0305,-0.01,0.046],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "lap_chan",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "chan",
+   "origin": [-0.0305,-0.01,0.046],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "vit_tay",
+   "kind": "fixed",
+   "a": "tay",
+   "b": "vit_0",
+   "origin": [0.0325,-0.01,0.046],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "vit_chan",
+   "kind": "fixed",
+   "a": "chan",
+   "b": "vit_1",
+   "origin": [-0.0325,-0.01,0.046],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "lap_tang",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "tang",
+   "origin": [0,-0.01,0.046],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "nhac_coc",
+   "kind": "revolute",
+   "a": "khung",
+   "b": "coc",
+   "origin": [-0.0165,0.014,0.064],
+   "axis": [1,0,0],
+   "limit": [-0.4363323129985824,0],
+   "at": 0
+  },
+  {
+   "id": "lap_vit_coc",
+   "kind": "fixed",
+   "a": "khung",
+   "b": "vit_coc",
+   "origin": [-0.024,0.014,0.064],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "keo",
+   "kind": "slider",
+   "a": "khung",
+   "b": "moc",
+   "origin": [0,0.04,0.034],
+   "axis": [0,0,1],
+   "limit": [0,0.07],
+   "at": 0.045
+  },
+  {
+   "id": "treo",
+   "kind": "fixed",
+   "a": "moc",
+   "b": "xa",
+   "origin": [0,0.022,0.2039],
+   "axis": [0,0,1]
+  }
+ ],
+ "m02": [
+  {
+   "id": "cam",
+   "kind": "fixed",
+   "a": "de",
+   "b": "moc",
+   "origin": [0,0,0.004],
+   "axis": [0,0,1]
+  },
+  {
+   "id": "luoi_ga",
+   "kind": "revolute",
+   "a": "moc",
+   "b": "ga",
+   "origin": [0,-0.03,0.107],
+   "axis": [1,0,0],
+   "limit": [0,1.361356816555577],
+   "at": 0
+  },
+  {
+   "id": "lap_vit_ga",
+   "kind": "fixed",
+   "a": "moc",
+   "b": "vit_ga",
+   "origin": [0.007,-0.03,0.107],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "lap_oc_ga",
+   "kind": "fixed",
+   "a": "moc",
+   "b": "oc_ga",
+   "origin": [-0.007,-0.03,0.107],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "lap_vit",
+   "kind": "fixed",
+   "a": "de",
+   "b": "vit",
+   "origin": [0.013,-0.006,0.017],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "lap_oc",
+   "kind": "fixed",
+   "a": "de",
+   "b": "oc",
+   "origin": [-0.013,-0.006,0.017],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "treo",
+   "kind": "fixed",
+   "a": "moc",
+   "b": "xa",
+   "origin": [0,0,0.09055],
+   "axis": [0,0,1]
+  }
+ ],
+ "m03": [
+  {
+   "id": "quay",
+   "kind": "revolute",
+   "a": "khung",
+   "b": "truc",
+   "origin": [0,-0.03,0.059],
+   "axis": [1,0,0],
+   "limit": [0,6.283185307179586],
+   "at": 0
+  },
+  {
+   "id": "lap_tay",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "tay",
+   "origin": [0.0375,-0.03,0.059],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "lap_chan",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "chan",
+   "origin": [-0.0375,-0.03,0.059],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "vit_tay",
+   "kind": "fixed",
+   "a": "tay",
+   "b": "vit_0",
+   "origin": [0.0395,-0.03,0.059],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "vit_chan",
+   "kind": "fixed",
+   "a": "chan",
+   "b": "vit_1",
+   "origin": [-0.0395,-0.03,0.059],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "lap_sao_phai",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "sao_0",
+   "origin": [0,-0.03,0.059],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "lap_sao_trai",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "sao_1",
+   "origin": [0,-0.03,0.059],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "cang_day",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "day",
+   "origin": [0,-0.03,0.059],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "bong_vao",
+   "kind": "fixed",
+   "a": "khung",
+   "b": "bong_0",
+   "origin": [0,-0.076,0.02],
+   "axis": [0,0,1]
+  },
+  {
+   "id": "bong_trong",
+   "kind": "fixed",
+   "a": "khung",
+   "b": "bong_1",
+   "origin": [0,0.0275,0.024],
+   "axis": [0,0,1]
+  }
+ ],
+ "m04": [
+  {
+   "id": "lat",
+   "kind": "revolute",
+   "a": "khung",
+   "b": "cua",
+   "origin": [0,0,0.054],
+   "axis": [1,0,0],
+   "limit": [0,1.3962634015954636],
+   "at": 0
+  },
+  {
+   "id": "lap_vit_phai",
+   "kind": "fixed",
+   "a": "khung",
+   "b": "vit_0",
+   "origin": [0.031,0,0.054],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "lap_vit_trai",
+   "kind": "fixed",
+   "a": "khung",
+   "b": "vit_1",
+   "origin": [-0.031,0,0.054],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "bong_vao",
+   "kind": "fixed",
+   "a": "khung",
+   "b": "bong",
+   "origin": [0,-0.046,0.024],
+   "axis": [0,0,1]
+  }
+ ],
+ "m05": [
+  {
+   "id": "xoay",
+   "kind": "revolute",
+   "a": "vo",
+   "b": "mam",
+   "origin": [0,0,0.013],
+   "axis": [0,0,1],
+   "limit": [-3.141592653589793,3.141592653589793],
+   "at": 0.5235987755982988
+  },
+  {
+   "id": "lap_vit",
+   "kind": "fixed",
+   "a": "mam",
+   "b": "vit",
+   "origin": [0,0,0.049],
+   "axis": [0,0,1]
+  },
+  {
+   "id": "bong_1",
+   "kind": "fixed",
+   "a": "mam",
+   "b": "bong_xanh_0",
+   "origin": [0,0.0315,0.0292],
+   "axis": [0,0,1]
+  },
+  {
+   "id": "bong_2",
+   "kind": "fixed",
+   "a": "mam",
+   "b": "bong_xanh_1",
+   "origin": [-0.02728,-0.01575,0.0292],
+   "axis": [0,0,1]
+  },
+  {
+   "id": "bong_3",
+   "kind": "fixed",
+   "a": "mam",
+   "b": "bong_cam",
+   "origin": [0.02728,-0.01575,0.0292],
+   "axis": [0,0,1]
+  }
+ ],
+ "m06": [
+  {
+   "id": "lat",
+   "kind": "revolute",
+   "a": "khung",
+   "b": "truc",
+   "origin": [0,-0.03,0.06],
+   "axis": [1,0,0],
+   "limit": [0,2.007128639793479],
+   "at": 0
+  },
+  {
+   "id": "lap_tay",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "tay",
+   "origin": [0.0565,-0.03,0.06],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "lap_chan",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "chan",
+   "origin": [-0.0565,-0.03,0.06],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "vit_tay",
+   "kind": "fixed",
+   "a": "tay",
+   "b": "vit_0",
+   "origin": [0.0585,-0.03,0.06],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "vit_chan",
+   "kind": "fixed",
+   "a": "chan",
+   "b": "vit_1",
+   "origin": [-0.0585,-0.03,0.06],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "lap_thung",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "thung",
+   "origin": [0,-0.03,0.06],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "bong_1",
+   "kind": "fixed",
+   "a": "thung",
+   "b": "bong_xanh_0",
+   "origin": [-0.021,-0.012,0.088],
+   "axis": [0,0,1]
+  },
+  {
+   "id": "bong_2",
+   "kind": "fixed",
+   "a": "thung",
+   "b": "bong_xanh_1",
+   "origin": [0.021,-0.012,0.088],
+   "axis": [0,0,1]
+  }
+ ],
+ "m07": [
+  {
+   "id": "quay",
+   "kind": "revolute",
+   "a": "mang",
+   "b": "truc",
+   "origin": [0,-0.02443,0.0848],
+   "axis": [1,0,0],
+   "limit": [-12.566370614359172,0],
+   "at": 0
+  },
+  {
+   "id": "lap_tay",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "tay",
+   "origin": [0.0325,-0.02443,0.0848],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "lap_chan",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "chan",
+   "origin": [-0.0325,-0.02443,0.0848],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "vit_tay",
+   "kind": "fixed",
+   "a": "tay",
+   "b": "vit_0",
+   "origin": [0.0345,-0.02443,0.0848],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "vit_chan",
+   "kind": "fixed",
+   "a": "chan",
+   "b": "vit_1",
+   "origin": [-0.0345,-0.02443,0.0848],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "lap_trong",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "trong",
+   "origin": [0,-0.02443,0.0848],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "bong_1",
+   "kind": "fixed",
+   "a": "mang",
+   "b": "bong_xanh",
+   "origin": [0,0.0179,0.06555],
+   "axis": [0,0,1]
+  },
+  {
+   "id": "bong_2",
+   "kind": "fixed",
+   "a": "mang",
+   "b": "bong_cam",
+   "origin": [0,0.05673,0.07596],
+   "axis": [0,0,1]
+  }
+ ],
+ "m08": [
+  {
+   "id": "nang",
+   "kind": "slider",
+   "a": "cot",
+   "b": "rang",
+   "origin": [0,0,0.006],
+   "axis": [0,0,1],
+   "limit": [0,0.085],
+   "at": 0
+  },
+  {
+   "id": "quay",
+   "kind": "revolute",
+   "a": "cot",
+   "b": "truc",
+   "origin": [0,0.0217,0.104],
+   "axis": [1,0,0],
+   "follows": "nang",
+   "ratio": -71.42857142857143
+  },
+  {
+   "id": "lap_tay",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "tay",
+   "origin": [0.0248,0.0217,0.104],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "lap_chan",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "chan",
+   "origin": [-0.0248,0.0217,0.104],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "vit_tay",
+   "kind": "fixed",
+   "a": "tay",
+   "b": "vit_0",
+   "origin": [0.0268,0.0217,0.104],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "vit_chan",
+   "kind": "fixed",
+   "a": "chan",
+   "b": "vit_1",
+   "origin": [-0.0268,0.0217,0.104],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "lap_banh",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "banh",
+   "origin": [0,0.0217,0.104],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "ong_phai",
+   "kind": "fixed",
+   "a": "cot",
+   "b": "ong_0",
+   "origin": [0.00965,0.0217,0.104],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "ong_trai",
+   "kind": "fixed",
+   "a": "cot",
+   "b": "ong_1",
+   "origin": [-0.00965,0.0217,0.104],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "lap_gio",
+   "kind": "fixed",
+   "a": "rang",
+   "b": "gio",
+   "origin": [0,-0.006,0.107],
+   "axis": [0,0,1]
+  },
+  {
+   "id": "vit_1",
+   "kind": "fixed",
+   "a": "gio",
+   "b": "vit_gio_0",
+   "origin": [0,-0.0085,0.107],
+   "axis": [0,-1,0]
+  },
+  {
+   "id": "vit_2",
+   "kind": "fixed",
+   "a": "gio",
+   "b": "vit_gio_1",
+   "origin": [0,-0.0085,0.131],
+   "axis": [0,-1,0]
+  },
+  {
+   "id": "cho_bong",
+   "kind": "fixed",
+   "a": "gio",
+   "b": "bong",
+   "origin": [0,-0.032,0.1235],
+   "axis": [0,0,1]
+  }
+ ],
+ "m09": [
+  {
+   "id": "mo",
+   "kind": "revolute",
+   "a": "de",
+   "b": "ham_phai",
+   "origin": [0.015,0,0.0082],
+   "axis": [0,0,1],
+   "limit": [0,0.5235987755982988],
+   "at": 0
+  },
+  {
+   "id": "mo_trai",
+   "kind": "revolute",
+   "a": "de",
+   "b": "ham_trai",
+   "origin": [-0.015,0,0.0082],
+   "axis": [0,0,1],
+   "follows": "mo",
+   "ratio": -1
+  },
+  {
+   "id": "lap_nap",
+   "kind": "fixed",
+   "a": "de",
+   "b": "nap",
+   "origin": [0,0,0.0184],
+   "axis": [0,0,1]
+  },
+  {
+   "id": "lap_vit",
+   "kind": "fixed",
+   "a": "nap",
+   "b": "vit",
+   "origin": [-0.015,0,0.0214],
+   "axis": [0,0,1]
+  },
+  {
+   "id": "cho_co",
+   "kind": "fixed",
+   "a": "de",
+   "b": "co",
+   "origin": [0,-0.055,0],
+   "axis": [0,0,1]
+  }
+ ],
+ "m10": [
+  {
+   "id": "nang",
+   "kind": "revolute",
+   "a": "khung",
+   "b": "truc",
+   "origin": [0,0.036,0.062],
+   "axis": [1,0,0],
+   "limit": [-0.7853981633974483,0.3490658503988659],
+   "at": -0.3490658503988659,
+   "offset_b": "place(origin: [0,0,0], z: [0,0,1], x: [cos(-30 deg), sin(-30 deg), 0])"
+  },
+  {
+   "id": "lap_tay",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "tay",
+   "origin": [0.016,0.036,0.062],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "lap_chan",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "chan",
+   "origin": [-0.016,0.036,0.062],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "vit_tay",
+   "kind": "fixed",
+   "a": "tay",
+   "b": "vit_0",
+   "origin": [0.018,0.036,0.062],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "vit_chan",
+   "kind": "fixed",
+   "a": "chan",
+   "b": "vit_1",
+   "origin": [-0.018,0.036,0.062],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "lap_tay_duoi",
+   "kind": "fixed",
+   "a": "truc",
+   "b": "tay_duoi",
+   "origin": [0,0.036,0.062],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "truc_tren_quay",
+   "kind": "revolute",
+   "a": "khung",
+   "b": "tren_truc",
+   "origin": [0,0.036,0.086],
+   "axis": [1,0,0],
+   "at": -0.3490658503988659,
+   "follows": "nang",
+   "ratio": 1
+  },
+  {
+   "id": "tren_lap_tay",
+   "kind": "fixed",
+   "a": "tren_truc",
+   "b": "tren_tay",
+   "origin": [0.016,0.036,0.086],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "tren_lap_chan",
+   "kind": "fixed",
+   "a": "tren_truc",
+   "b": "tren_chan",
+   "origin": [-0.016,0.036,0.086],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "tren_vit_tay",
+   "kind": "fixed",
+   "a": "tren_tay",
+   "b": "tren_vit_0",
+   "origin": [0.018,0.036,0.086],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "tren_vit_chan",
+   "kind": "fixed",
+   "a": "tren_chan",
+   "b": "tren_vit_1",
+   "origin": [-0.018,0.036,0.086],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "lap_tay_tren",
+   "kind": "fixed",
+   "a": "tren_truc",
+   "b": "tay_tren",
+   "origin": [0,0.036,0.086],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "giu_thang",
+   "kind": "revolute",
+   "a": "tay_duoi",
+   "b": "dau",
+   "origin": [0,-0.048572,0.092782],
+   "axis": [1,0,0],
+   "at": 0.3490658503988659,
+   "follows": "nang",
+   "ratio": -1
+  },
+  {
+   "id": "lap_vit_1",
+   "kind": "fixed",
+   "a": "dau",
+   "b": "vit_khop_0",
+   "origin": [0.0094,-0.048572,0.092782],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "lap_vit_2",
+   "kind": "fixed",
+   "a": "dau",
+   "b": "vit_khop_1",
+   "origin": [0.0094,-0.048572,0.116782],
+   "axis": [1,0,0]
+  },
+  {
+   "id": "lap_oc_1",
+   "kind": "fixed",
+   "a": "dau",
+   "b": "oc_0",
+   "origin": [-0.0094,-0.048572,0.092782],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "lap_oc_2",
+   "kind": "fixed",
+   "a": "dau",
+   "b": "oc_1",
+   "origin": [-0.0094,-0.048572,0.116782],
+   "axis": [-1,0,0]
+  },
+  {
+   "id": "cho_co",
+   "kind": "fixed",
+   "a": "dau",
+   "b": "co",
+   "origin": [0,-0.087572,0.052782],
+   "axis": [0,0,1]
+  }
+ ]
+}
