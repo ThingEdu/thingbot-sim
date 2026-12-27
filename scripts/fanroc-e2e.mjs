@@ -2374,6 +2374,87 @@ const nbDongBang = (page) => page.evaluate(() => {
 })
 
 async function noiBoTests() {
+  await test('WS1 Workshop cơ cấu: không ?workshop=1 ⇒ không có ô Thiết kế; có ⇒ ô hiện; module 6 Rã, Ghép đúng thứ tự, Chạy 115°, 2 câu chọn ⇒ ✓; hỏi Cú ⇒ «Chào»; 7 robot mẫu, không nút video', async (page, errors) => {
+    const FAKE = 'http://tifa-gia.test'
+    const origin = new URL(URL_).origin
+    const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' }
+    let cuHoi = null
+    await page.route(`${FAKE}/**`, (r) => {
+      const rq = r.request()
+      const path = new URL(rq.url()).pathname
+      if (rq.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors })
+      if (path === '/api/toi') return r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'mentor' }) })
+      if (path === '/api/cu') {
+        const b = rq.postDataJSON()
+        if (!b || !Object.keys(b).length) return r.fulfill({ status: 400, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify({ error: 'thiếu câu hỏi' }) })
+        cuHoi = b
+        return r.fulfill({ status: 200, headers: { ...cors, 'content-type': 'text/plain; charset=utf-8' }, body: 'Chào' })
+      }
+      return r.fulfill({ status: 404, headers: cors, body: '' })
+    })
+    const mo = async (q) => {
+      await page.goto(`${URL_}${q}`)
+      await page.waitForFunction(() => window.__fanroc?.editors && window.__fanroc.screen === 'home', null, { timeout: 60000 })
+      await page.locator('.hm[data-screen="home"]').waitFor({ timeout: 10000 })
+    }
+    const tile = page.locator('.hm-tile[data-tile="thietke"]')
+    // 1) thiếu ?workshop=1 ⇒ không ô (đợi đủ lâu để lời gọi /api/toi nếu có kịp xong)
+    await mo(`?maychu=${FAKE}`)
+    await page.waitForTimeout(1500)
+    expect(!(await tile.isVisible()), 'chưa bật workshop mà vẫn có ô Thiết kế')
+    // 2) có ?workshop=1 ⇒ ô hiện
+    await mo(`?workshop=1&maychu=${FAKE}`)
+    await tile.waitFor({ state: 'visible', timeout: 10000 })
+    await tile.click()
+    const scr = page.locator('.cc')
+    await scr.waitFor({ timeout: 15000 })
+    await scr.locator('.cc-mod[data-module="m06"]').click()
+    await page.waitForFunction(() => document.querySelector('.cc-box[data-tools]')?.dataset.tools === 'xem' && document.querySelector('.cc-msg')?.hidden, null, { timeout: 30000 })
+    const rangeSet = (act, frac) => scr.locator(`input[data-act="${act}"]`).evaluate((el, f) => {
+      el.value = String(Number(el.min) + (Number(el.max) - Number(el.min)) * f)
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    }, frac)
+    const nv = scr.locator('.cc-nv')
+    expect((await nv.getAttribute('data-dat')) === 'false', 'nhiệm vụ đạt từ đầu')
+    // Rã
+    await scr.locator('.cc-modes button[data-mode="ra"]').click()
+    await rangeSet('ra', 1)
+    // Ghép đúng thứ tự (mỗi lần bấm dựng lại thẻ ⇒ chọn lại)
+    await scr.locator('.cc-modes button[data-mode="ghep"]').click()
+    for (const id of ['khung', 'thung', 'truc', 'tay', 'chan', 'vit_0', 'bong_xanh_0']) {
+      await scr.locator(`button[data-part="${id}"]`).click()
+      await scr.locator('.cc-dung', { hasText: 'Đúng rồi' }).waitFor({ timeout: 5000 })
+    }
+    await scr.locator('.cc-dung', { hasText: 'Ghép xong' }).waitFor({ timeout: 5000 })
+    // Chạy tới 115°
+    await scr.locator('.cc-modes button[data-mode="chay"]').click()
+    await rangeSet('input', 1)
+    await scr.locator('.cc-read b', { hasText: '115°' }).waitFor({ timeout: 5000 })
+    // hai câu chọn: sai trước ⇒ chưa đạt; rồi đúng
+    const chon = (leg, text) => nv.locator('fieldset', { hasText: leg }).locator('label', { hasText: text }).locator('input').check()
+    await chon('Lật thùng từ 0°', 'Nửa vòng')
+    expect((await nv.getAttribute('data-dat')) === 'false', 'đạt khi chọn sai')
+    await chon('Lật thùng từ 0°', 'Khoảng một phần ba vòng')
+    await chon('Ở 115°', 'Dốc xuống phía miệng thùng')
+    await page.waitForFunction(() => document.querySelector('.cc-nv')?.dataset.dat === 'true', null, { timeout: 5000 })
+    await scr.locator('.cc-mod[data-module="m06"] .ok').waitFor({ timeout: 5000 })
+    // Cú Mentor
+    const cu = scr.locator('[data-cu]')
+    await cu.waitFor({ state: 'visible', timeout: 10000 })
+    await cu.locator('.cu-in').fill('Thùng này in bằng nhựa gì?')
+    await cu.locator('button[data-act="cuGui"]').click()
+    await cu.locator('.cu-a', { hasText: 'Chào' }).waitFor({ timeout: 10000 })
+    expect(cuHoi && cuHoi.module === 'm06' && cuHoi.cauHoi.startsWith('Thùng này'), `thân gửi Cú: ${JSON.stringify(cuHoi)}`)
+    // 7 robot mẫu
+    await scr.locator('.cc-r7 summary').click()
+    const nRobot = await scr.locator('.cc-robot').count()
+    const nVideo = await scr.locator('.cc-robot a').count()
+    expect(nRobot === 7 && nVideo === 0, `robot ${nRobot}, nút video ${nVideo}`)
+    // Lần dò POST /api/cu với thân {} trả 400 là chủ ý (khung Cú chỉ hiện khi máy chủ trả 400); trình duyệt ghi vào console.
+    for (let i = errors.length - 1; i >= 0; i--) if (/status of 400/.test(errors[i])) errors.splice(i, 1)
+    return 'không workshop=1 ⇒ không ô · có ⇒ ô · m06 Rã/Ghép/Chạy 115°/2 câu ⇒ ✓ · Cú «Chào» · 7 robot, 0 nút video'
+  })
+
   await test('NB1 Giải nội bộ Một máy: 4 bạn 1v1, robot máy Vừa, 1 trận/bạn ⇒ Thử phím trước trận đầu, 2 trận tua tới hết, Lưu kết quả, bảng 4 dòng; Kết thúc giải ⇒ bục', async (page) => {
     await open(page)
     const { pre } = await nbTao(page, { ten: 'Giải lớp 7A', cach: 'mot-may', kieu: '1v1', ai: true, tran: 1, nguoi: ['An', 'Bình', 'Chi', 'Dũng'] })
