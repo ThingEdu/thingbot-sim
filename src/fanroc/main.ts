@@ -2742,7 +2742,7 @@ async function start(): Promise<void> {
       return
     }
     // Luật chơi / Robot mẫu: Esc về màn chính (không lái robot nền).
-    if (screen === 'rules' || screen === 'robots') {
+    if (screen === 'rules' || screen === 'robots' || screen === 'coCau') {
       if (e.key === 'Escape') void go('home')
       return
     }

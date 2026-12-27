@@ -175,7 +175,14 @@ export function createCoCauScreen(root: HTMLElement, deps: CoCauScreenDeps): { d
     s.textContent = CSS;
     document.head.append(s);
   }
-  const kv: KV = deps.kv ?? localStorage;
+  const kv: KV = deps.kv ?? (() => {
+    try {
+      return localStorage;
+    } catch {
+      const m = new Map<string, string>();
+      return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } as KV;
+    }
+  })();
   const wrap = el('div', 'cc');
   const top = el('div', 'cc-top');
   const back = nut('← Về màn chính', deps.back, 'hm-link');

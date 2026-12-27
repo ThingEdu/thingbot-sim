@@ -32,6 +32,7 @@ export function taoKhungCu(fetchFn: typeof fetch, base: string): CuPanelFactory 
     let ac: AbortController | null = null
     let dang = false
     const lichSu: LuotCu[] = []
+    let moduleTruoc: string | undefined
     host.hidden = true
 
     void coCu(fetchFn, base).then((bat) => {
@@ -88,6 +89,12 @@ export function taoKhungCu(fetchFn: typeof fetch, base: string): CuPanelFactory 
         if (dang || !cauHoiHopLe(cau)) return
         const c = ctx()
         dang = true
+        // Đổi module: bỏ ngữ cảnh cũ (giữ nguyên khung chữ đã hiện), thêm vạch phân cách.
+        if (moduleTruoc !== undefined && moduleTruoc !== c.module) {
+          lichSu.length = 0
+          log.append(el('div', 'cu-a', '— Module mới —'))
+        }
+        moduleTruoc = c.module
         const q = el('div', 'cu-q')
         q.append(document.createTextNode(cau.trim()), el('small', undefined, `Module ${c.module}${c.chiTiet ? ` · ${c.chiTiet}` : ''}`))
         const a = el('div', 'cu-a cho', 'Cú đang nghĩ…')
@@ -115,7 +122,7 @@ export function taoKhungCu(fetchFn: typeof fetch, base: string): CuPanelFactory 
           a.className = 'cu-a'
           a.textContent = r.text
           if (r.ngat) a.append(el('span', 'ngat', r.text ? ' (bị ngắt)' : '(bị ngắt)'))
-          if (r.text) lichSu.push({ vai: 'hoi', noiDung: cau.trim() }, { vai: 'dap', noiDung: r.text })
+          if (r.text.trim()) lichSu.push({ vai: 'hoi', noiDung: cau.trim() }, { vai: 'dap', noiDung: r.text })
         } else {
           a.className = 'cu-a loi'
           a.textContent = r.loi
