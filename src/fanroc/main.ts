@@ -2743,7 +2743,8 @@ async function start(): Promise<void> {
     }
     // Luật chơi / Robot mẫu: Esc về màn chính (không lái robot nền).
     if (screen === 'rules' || screen === 'robots' || screen === 'coCau') {
-      if (e.key === 'Escape') void go('home')
+      // Esc trong ô gõ (khung hỏi Cú) không rời Workshop: còn đang gõ / bỏ gợi ý bộ gõ tiếng Việt.
+      if (e.key === 'Escape' && !typing(e.target)) void go('home')
       return
     }
     // Phím tắt (Ctrl / ⌘ / Alt + phím) không lái robot: Ctrl+S, ⌘+W… không được thành "chạy tới".
