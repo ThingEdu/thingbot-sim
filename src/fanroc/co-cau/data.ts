@@ -1,4 +1,4 @@
-// Dữ liệu Workshop cơ cấu: 10 module, 10 nhiệm vụ, 9 robot mẫu (cặp Sample + 7 robot của Doc tổng hợp).
+// Dữ liệu Workshop cơ cấu: 10 module, 10 nhiệm vụ, 10 robot mẫu (3 bản Sample + 7 robot của Doc tổng hợp).
 // Câu chữ nhiệm vụ: nháp, chờ anh Tuấn duyệt.
 // Khớp (origin / axis / limit / at / drive) chép nguyên từ scripts/workshop/joints.json — xem README ở đó.
 import m01 from './data/m01.json' with { type: 'json' };
@@ -20,5 +20,5 @@ export const MODULES: ModuleDef[] = [m01, m02, m03, m04, m05, m06, m07, m08, m09
 export const NHIEM_VU: NhiemVu[] = missions as unknown as NhiemVu[];
 export const ROBOTS7: Robot7[] = robots7 as unknown as Robot7[];
 
-/** Trạng thái chung của mọi robot mẫu (7 robot theo Doc «Tổng hợp robot mẫu FanRoc», cặp Sample theo bản thiết kế). */
+/** Trạng thái chung của mọi robot mẫu (7 robot theo Doc «Tổng hợp robot mẫu FanRoc», 3 bản Sample theo bản thiết kế). */
 export const TRANG_THAI_ROBOT7 = 'Bản thiết kế 3D, chưa làm thật';
