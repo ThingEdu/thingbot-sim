@@ -1,7 +1,8 @@
 // Thi online (spec 2026-12-19-tifa-giai-dau-ao-online-design.md §4.3): cùng phòng chờ / trận như Thi qua mạng LAN,
 // chỉ khác đường nối — WebSocket tới trạm chuyển `wss://tifa.thing.io.vn/ws-online` (kho riêng ThingEdu/tifa-server)
 // thay cho hub LAN trên máy. Thư đầu tiên là lời chào {t:'mo'|'vao', token}; trạm trả {t:'ok', ma} rồi chuyển nguyên
-// như hub LAN (HostRoom / GuestRoom giữ nguyên). Phải đăng nhập Thing Notebook; kết quả trận online không vào giải.
+// như hub LAN (HostRoom / GuestRoom giữ nguyên). Phải đăng nhập Thing Notebook; kết quả trận online không vào giải,
+// chỉ vào bảng xếp hạng luyện tập của máy chủ (guiKetQuaOnline).
 import type { Transport } from './transport.ts'
 import { wsTransport } from './transport.ts'
 import type { LanBackend, LanRoom } from './backend.ts'
@@ -87,6 +88,30 @@ export function chao(t: Transport, hello: Record<string, unknown>, timeoutMs = 8
     t.onClose = () => het(new Error('Mất nối với máy chủ.'))
     t.send(JSON.stringify(hello))
   })
+}
+
+/**
+ * Hết trận online: máy chủ phòng gửi điểm hai đội [Đỏ, Xanh] cho Bảng xếp hạng (máy chủ tự biết hai tài khoản của phòng).
+ * Trả câu báo cho thẻ kết quả; máy chủ bản cũ (404) thì không báo gì. Mất mạng thì thử lại hai lần.
+ */
+export async function guiKetQuaOnline(o: { base: string; token: string | null; fetchImpl?: typeof fetch; choMs?: number }, kq: { ma: string; tran: number; diem: [number, number] }): Promise<string> {
+  const f = o.fetchImpl ?? ((...a: Parameters<typeof fetch>) => fetch(...a))
+  for (let lan = 0; ; lan++) {
+    try {
+      const r = await f(new URL('/api/online/ket-qua', o.base).toString(), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...(o.token ? { authorization: `Bearer ${o.token}` } : {}) },
+        credentials: 'same-origin',
+        body: JSON.stringify(kq),
+        signal: AbortSignal.timeout(8000),
+      })
+      if (r.ok) return 'Điểm trận đã vào Bảng xếp hạng'
+      if (r.status === 404) return ''
+      if (r.status < 500) return `Trận chưa vào Bảng xếp hạng: ${((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'máy chủ từ chối.'}`
+    } catch { /* mất mạng: thử lại */ }
+    if (lan >= 2) return 'Chưa gửi được điểm lên Bảng xếp hạng (mất mạng)'
+    await new Promise((ok) => setTimeout(ok, o.choMs ?? 3000))
+  }
 }
 
 export interface OnlineOpts {

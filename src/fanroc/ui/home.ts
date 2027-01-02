@@ -11,11 +11,11 @@ import { icon } from './icons.ts'
 import { STATUS_H } from './shell.ts'
 import { brandStrip } from './brand.ts'
 
-export type TileId = 'tournament' | 'match' | 'missions' | 'workshop' | 'lan' | 'online' | 'thi' | 'noibo' | 'thietke'
+export type TileId = 'tournament' | 'match' | 'missions' | 'workshop' | 'lan' | 'online' | 'thi' | 'noibo' | 'thietke' | 'xephang'
 /** Thứ tự ô (cũng là thứ tự Tab): Giải đấu trước, chọn sẵn. Ô Thiết kế (mentor) không nằm đây: chỉ dựng khi có điều kiện. */
 export const TILES: readonly TileId[] = ['tournament', 'match', 'missions', 'workshop', 'lan', 'online', 'thi', 'noibo']
-/** Ô Thiết kế (Workshop cơ cấu): hàng riêng dưới lưới, chỉ có khi mentor đăng nhập ở bản web máy chủ TiFa. */
-const THIET_KE: TileId = 'thietke'
+/** Hàng riêng dưới lưới, chỉ có khi mentor đăng nhập ở bản web máy chủ TiFa (R223): Bảng xếp hạng, Thiết kế (Workshop cơ cấu). */
+const O_MAY_CHU: readonly TileId[] = ['xephang', 'thietke']
 /** Hai mục nhỏ dưới 4 ô (làm quen đề thi, spec §6.7): Luật chơi, Robot mẫu. */
 export type HomeLink = 'rules' | 'robots'
 export const LINKS: readonly HomeLink[] = ['rules', 'robots']
@@ -27,13 +27,14 @@ export type HomeItem = TileId | HomeLink
  * hàng giữa Xưởng lập trình rồi Thi qua mạng LAN; hàng cuối Giải đấu ảo · Thi online, Thi nhiệm vụ, Giải nội bộ; dưới
  * cùng hàng mục nhỏ Luật chơi · Robot mẫu. Phím mũi tên đi theo lưới đó; đi ra ngoài lưới thì đứng yên.
  */
-/** Khi có ô Thiết kế (hàng riêng, rộng hết lưới) nằm giữa lưới ô và hàng mục nhỏ: ghi đè các hướng đi qua nó. */
+/** Khi có hai ô của bản máy chủ (hàng riêng) nằm giữa lưới ô và hàng mục nhỏ: ghi đè các hướng đi qua nó. */
 const MOVES_THIETKE: Partial<Record<HomeItem, Partial<Record<'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight', HomeItem>>>> = {
-  online: { ArrowDown: 'thietke' },
+  online: { ArrowDown: 'xephang' },
   thi: { ArrowDown: 'thietke' },
   noibo: { ArrowDown: 'thietke' },
-  thietke: { ArrowUp: 'online', ArrowDown: 'rules' },
-  rules: { ArrowUp: 'thietke' },
+  xephang: { ArrowUp: 'online', ArrowRight: 'thietke', ArrowDown: 'rules' },
+  thietke: { ArrowUp: 'thi', ArrowLeft: 'xephang', ArrowDown: 'robots' },
+  rules: { ArrowUp: 'xephang' },
   robots: { ArrowUp: 'thietke' },
 }
 
@@ -52,6 +53,7 @@ const MOVES: Record<HomeItem, Partial<Record<'ArrowUp' | 'ArrowDown' | 'ArrowLef
   robots: { ArrowUp: 'thi', ArrowLeft: 'rules' },
   // Chỉ tới được khi có ô (MOVES_THIETKE).
   thietke: {},
+  xephang: {},
 }
 
 /** Chỗ kế tiếp khi bấm phím `key` ở `from` (phím khác ⇒ giữ nguyên). */
@@ -143,7 +145,8 @@ const CSS = `
 .hm-tile[data-tile="online"] { background: linear-gradient(110deg, #0b7f8f, #123a7a); }
 .hm-tile[data-tile="thi"] { background: linear-gradient(150deg, #e2a018, #8a3d0c); }
 .hm-tile[data-tile="noibo"] { background: linear-gradient(150deg, #2f9e8f, #155a52); }
-.hm-tile[data-tile="thietke"] { grid-column: 1 / -1; background: linear-gradient(110deg, #c2367a, #5a1a6e); padding: 10px 14px; }
+.hm-tile[data-tile="thietke"] { grid-column: 2 / -1; background: linear-gradient(110deg, #c2367a, #5a1a6e); padding: 10px 14px; }
+.hm-tile[data-tile="xephang"] { background: linear-gradient(110deg, #e0620a, #7d2a06); padding: 10px 14px; }
 .hm-tile[aria-current="true"] { outline: 3px solid #ffcf5a; outline-offset: 2px; }
 .hm-tile:hover { filter: brightness(1.08); }
 .hm-tile .k { position: absolute; right: 12px; top: 10px; font-size: 11px; background: #0005; padding: 2px 8px; border-radius: 10px; }
@@ -160,7 +163,7 @@ const CSS = `
   .hm-tiles { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .hm-tile[data-tile="tournament"] { grid-row: auto; grid-column: auto; }
   .hm-tile[data-tile="tournament"] { min-height: 120px; }
-  .hm-tile[data-tile="online"] { grid-column: auto; }
+  .hm-tile[data-tile="online"], .hm-tile[data-tile="thietke"] { grid-column: auto; }
 }
 /* Trước trận: chọn robot như chọn đội. */
 .pk-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -245,7 +248,7 @@ export interface Home {
   hide(): void
   /** Phím ở màn chính (mũi tên đổi ô, Enter vào ô đang chọn); true nếu đã dùng phím. */
   key(e: KeyboardEvent): boolean
-  /** Bật / tắt ô Thiết kế sau khi dựng (dò mentor xong mới có). */
+  /** Bật / tắt hai ô của bản máy chủ (Bảng xếp hạng, Thiết kế) sau khi dựng (dò mentor xong mới có). */
   setThietKe(on: boolean): void
 }
 
@@ -267,6 +270,7 @@ const TILE_TEXT: Record<TileId, { title: string; text: (i: HomeInfo) => (string 
   online: { title: 'Giải đấu ảo · Thi online', text: () => ['Đăng nhập Thing Notebook · đấu với đội ở xa qua Internet · máy Host của giải đấu ảo'] },
   thi: { title: 'Thi nhiệm vụ', text: () => ['Lượt thi online của Ban tổ chức · lập trình + lái tay · mentor đăng nhập'] },
   thietke: { title: 'Thiết kế', text: () => ['Workshop cơ cấu · tháo, lắp, quay thử 10 module · mentor'] },
+  xephang: { title: 'Bảng xếp hạng', text: () => ['FanRoc Việt Nam và từng khu vực'] },
   noibo: { title: 'Giải nội bộ', text: () => ['Nhóm tự tổ chức · một máy hoặc hai máy LAN · không cần mạng'] },
 }
 
@@ -291,13 +295,13 @@ export function createHome(root: HTMLElement, on: { open(item: HomeItem): void; 
   const tiles = {} as Record<HomeItem, HTMLButtonElement>
   const select = (t: HomeItem, focus: boolean) => {
     current = t
-    for (const k of [...TILES, THIET_KE, ...LINKS]) tiles[k]?.setAttribute('aria-current', String(k === t))
+    for (const k of [...TILES, ...O_MAY_CHU, ...LINKS]) tiles[k]?.setAttribute('aria-current', String(k === t))
     if (focus) tiles[t]?.focus()
   }
 
   const render = (info: HomeInfo) => {
     lastInfo = info
-    if (!thietKe && current === THIET_KE) current = 'tournament'
+    if (!thietKe && (O_MAY_CHU as readonly string[]).includes(current)) current = 'tournament'
     const brand = el('div', 'hm-brand')
     const h1 = el('h1')
     // Tên đầy đủ: ThingBot FanRoc Challenge; tên ngắn của bộ cài: TiFa (anh Tuấn chốt 10/11).
@@ -323,7 +327,7 @@ export function createHome(root: HTMLElement, on: { open(item: HomeItem): void; 
     const grid = el('div', 'hm-tiles')
     grid.setAttribute('role', 'group')
     grid.setAttribute('aria-label', 'Chế độ chơi')
-    for (const t of thietKe ? [...TILES, THIET_KE] : TILES) {
+    for (const t of thietKe ? [...TILES, ...O_MAY_CHU] : TILES) {
       const b = el('button', 'hm-tile')
       b.type = 'button'
       b.dataset.tile = t

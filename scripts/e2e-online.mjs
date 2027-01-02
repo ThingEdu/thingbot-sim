@@ -37,7 +37,7 @@ const fakeNotebook = async (url, init = {}) => {
 }
 const expect = (c, msg) => { if (!c) throw new Error(msg) }
 
-const gate = makeGate({ root: resolve(ROOT, 'dist-game'), secret: 'o'.repeat(40), fetchImpl: fakeNotebook, giaiDir: await mkdtemp(resolve(tmpdir(), 'e2e-online-')) })
+const gate = makeGate({ root: resolve(ROOT, 'dist-game'), secret: 'o'.repeat(40), fetchImpl: fakeNotebook, giaiDir: await mkdtemp(resolve(tmpdir(), 'e2e-online-')), tranMinMs: 0 }) // trận thử tua nhanh nên bỏ hạn «đủ giờ» của Bảng xếp hạng
 expect(gate.upgrade, `máy chủ ở ${SERVER} chưa có trạm thi online (gate.upgrade)`)
 const srv = http.createServer((q, s) => gate.handle(q, s).catch(() => { if (!s.headersSent) s.writeHead(500).end() }))
 srv.on('upgrade', (q, s) => gate.upgrade(q, s))
@@ -88,6 +88,12 @@ try {
   const diem = (s) => (s.match(/-?\d+/g) ?? []).slice(0, 2).join(':')
   expect(diem(kq[0]) === diem(kq[1]), `hai máy cùng kết quả: ${diem(kq[0])} / ${diem(kq[1])}`)
   await khach.screenshot({ path: resolve(tmpdir(), 'e2e-online-ket-qua.png') })
+
+  // Điểm trận vào Bảng xếp hạng: máy chủ phòng gửi, máy chủ ghi cho cả hai tài khoản; đặt tên đội xong là hiện, không lộ tài khoản.
+  await chu.locator('.sb-result [data-role="bao"]', { hasText: 'Điểm trận đã vào Bảng xếp hạng' }).waitFor({ timeout: 10000 })
+  for (const [p, ten] of [[chu, 'Đội Một'], [khach, 'Đội Hai']]) expect((await p.request.put(`${BASE}/api/xep-hang/cua-toi`, { data: { ten, khuVuc: 'Huế' } })).ok(), `đặt tên ${ten}`)
+  const bang = await (await fetch(`${BASE}/api/xep-hang`)).text()
+  expect(JSON.parse(bang).online.length === 2 && JSON.parse(bang).online.every((d) => d.so === 1) && !bang.includes('@'), `bảng xếp hạng: ${bang}`)
 
   // Chủ phòng về màn chính ⇒ phòng xoá, máy khách bị đóng và về màn chọn.
   await chu.locator('.sb-result button', { hasText: 'Về phòng chờ' }).click()
