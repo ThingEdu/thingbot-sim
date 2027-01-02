@@ -70,7 +70,12 @@ import type { GiaiCongKhai, GiaiTomTat, TranDau } from './giai/types.ts'
 import { GuestRoom, HostRoom, type TeamInfo } from './net/room.ts'
 import type { Transport } from './net/transport.ts'
 import { chuanMa, lanNetBackend, onlineBackend, type NetBackend } from './net/online.ts'
-import { apply as applySnapshot, capture, decode, encode } from './net/snapshot.ts'
+import { apply as applySnapshot } from './net/snapshot.ts'
+import { Unpacker } from './net/pack.ts'
+import { SnapshotSender, SnapshotSmoother } from './net/smooth.ts'
+import { btcBackend } from './btc/backend.ts'
+import { NhatKyMang, tenTep, type May } from './net/nhat-ky.ts'
+import { createPulse, starved } from './net/pulse.ts'
 import tauriConf from '../../src-tauri/tauri.conf.json' with { type: 'json' }
 import { createThi, dongHoText, renderThiSide, viewThi, type ThiView, type TrangThaiThi } from './ui/thi.ts'
 import { canTaiPhong, ThiApi } from './thi/api.ts'
@@ -552,6 +557,10 @@ async function start(): Promise<void> {
         get seed() {
           return lan?.room.seed ?? null
         },
+        nhatKy: () => nhatKy && { ...nhatKy.k.tomTat(), suKien: nhatKy.k.suKien },
+        get route() {
+          return lan?.room.route ?? null
+        },
         /** Tên phòng máy này phát qua đèn hiệu lần Tạo phòng gần nhất (bản trình duyệt không có đèn hiệu để máy kia dò). */
         get name() {
           return lanTenPhong
@@ -629,9 +638,9 @@ async function start(): Promise<void> {
           if (screen === 'treplay') game.match.log(`Xem nhanh trận ${tourIndex + 1} (×40) — kết quả đã ghi không đổi`)
           if (screen === 'lanmatch' && lan) {
             for (const p of PLAYERS) if (seatOfPlayer(p) >= 0) editors.run(p)
-            lan.frame = 0
-            lan.evSent = 0
-            lan.snap = null
+            lan.sender = new SnapshotSender()
+            lan.smooth = new SnapshotSmoother()
+            lan.unpack = new Unpacker()
             if (lan.room instanceof HostRoom) {
               game.match.log('Thi qua mạng LAN: robot của em chạy chương trình khi hết 10 giây xả bóng')
               lan.room.hostLoaded()
@@ -1478,6 +1487,11 @@ async function start(): Promise<void> {
   /** Đang ở Thi online (trạm chuyển trên máy chủ) thay cho LAN; null = LAN. */
   let netOnline: NetBackend | null = null
   const lanNet = (): NetBackend => netOnline ?? lanRaw
+  /** `?duong=turn` chỉ đi Cloudflare, `?duong=tram` chỉ qua máy chủ TiFa: để kiểm từng đường. */
+  const epDuong = () => {
+    const d = new URLSearchParams(location.search).get('duong')
+    return d === 'turn' || d === 'tram' ? d : null
+  }
   /** Phòng đang mở (máy chủ / máy khách); null = chưa vào phòng (màn chọn Tạo / Vào phòng). */
   type Lan = {
     role: Role
@@ -1489,12 +1503,26 @@ async function start(): Promise<void> {
     addrs: string[]
     host: TeamInfo | null
     guest: TeamInfo | null
-    /** Máy chủ: số khung đã gửi, số sự kiện máy khách đã có. Máy khách: ảnh chụp mới nhất chưa áp. */
-    frame: number
-    evSent: number
-    snap: ArrayBuffer | null
+    /** Máy chủ: nhịp gửi ảnh chụp. Máy khách: ảnh chụp đã nhận, làm mượt trước khi vẽ. Dựng lại mỗi trận. */
+    sender: SnapshotSender
+    smooth: SnapshotSmoother
+    unpack: Unpacker
   }
   let lan: Lan | null = null
+  /** Nhật ký mạng của trận hai máy gần nhất (R222), còn tới trận sau; `luu`: lời báo sau khi lưu. */
+  let nhatKy: { k: NhatKyMang; vai: 'chu' | 'khach'; seed: number; luu: string } | null = null
+  let mayAt = 0
+  const luuNhatKy = async (): Promise<string> => {
+    const n = nhatKy
+    if (!n) return ''
+    try {
+      const may = { app: tauriConf.version, desktop: tauriInvoke() !== null, heMay: navigator.userAgent, nhanCpu: navigator.hardwareConcurrency, doHoa: scene.gpu(), manHinh: `${innerWidth}x${innerHeight} @${devicePixelRatio}` }
+      n.luu = `Đã lưu: ${await btcBackend().saveFile(tenTep(n.vai, new Date()), n.k.tep(may))}`
+    } catch (e) {
+      n.luu = `Không lưu được: ${e instanceof Error ? e.message : String(e)}`
+    }
+    return n.luu
+  }
   const lanChoose = { rooms: [] as LanRoom[], addr: '', note: null as string | null, busy: false }
   let lanRoomsAt = 0
   const lanInfo = (role: Role): TeamInfo => {
@@ -1504,17 +1532,17 @@ async function start(): Promise<void> {
     // Trận Giải nội bộ qua LAN ở máy Host: hai ghế Đỏ mang tên theo lịch (ghế thật, sau khi dồn bạn có mặt lên ô đầu).
     const nb = role === 'host' && nbTran?.tren === 'lan' ? nbHienTai() : null
     const nbTen = nb ? ([nbTenGhe(nb.g, nb.t, nb.coMat, 0, 'lan'), nbTenGhe(nb.g, nb.t, nb.coMat, 2, 'lan')] as const) : null
-    return teamInfo({
+    return { ...teamInfo({
       names: g ? [g.ten[0], g.ten[2]] : nbTen ?? names,
       players: players(),
       robots: [cfgOf(0), players() === 2 ? cfgOf(1) : lineupConfig(second)],
       skill: settings.skill,
       machine: g ? g.ten[2] : nbTen ? nbTen[1] : TEAMS[second],
       app: tauriConf.version,
-    })
+    }), muot: true }
   }
   const lanView = (): LanView => {
-    if (!lan) return { kind: 'choose', desktop: lanNet().desktop, rooms: lanChoose.rooms, addr: lanChoose.addr, note: lanChoose.note, busy: lanChoose.busy, online: lanNet().online }
+    if (!lan) return { kind: 'choose', desktop: lanNet().desktop, rooms: lanChoose.rooms, addr: lanChoose.addr, note: lanChoose.note, busy: lanChoose.busy, online: lanNet().online, nhatKy: nhatKy?.luu ?? null }
     const r = lan.room
     const host = r instanceof HostRoom
     const chan = host ? nbChanSoBan(r) : null
@@ -1532,6 +1560,7 @@ async function start(): Promise<void> {
       note: chan ?? r.note,
       rtt: host ? (r.guestOnline ? r.rtt : null) : r.stage === 'waiting' ? null : r.rtt,
       online: lan.net.online,
+      nhatKy: nhatKy?.luu ?? null,
       ...(chan ? { khoa: true } : {}),
     }
   }
@@ -1574,7 +1603,7 @@ async function start(): Promise<void> {
       lanTenPhong = ten ?? nbTenPhong() ?? names[0]
       const { open, addrs } = await net.host(lanTenPhong)
       const room = new HostRoom(await open(), lanInfo('host'))
-      const L: Lan = { role: 'host', room, net, open, addrs, host: room.info, guest: null, frame: 0, evSent: 0, snap: null }
+      const L: Lan = { role: 'host', room, net, open, addrs, host: room.info, guest: null, sender: new SnapshotSender(), smooth: new SnapshotSmoother(), unpack: new Unpacker() }
       room.onStart = (_seed, guest) => {
         L.guest = guest
         void go('lanmatch')
@@ -1584,6 +1613,7 @@ async function start(): Promise<void> {
         showLan()
       }
       lan = L
+      pulse.set(true)
       lanChoose.busy = false
       showLan()
     } catch (e) {
@@ -1602,7 +1632,7 @@ async function start(): Promise<void> {
     try {
       const open = await net.join(addr)
       const room = new GuestRoom(await open(), lanInfo('guest'))
-      const L: Lan = { role: 'guest', room, net, open, addrs: [], host: null, guest: room.info, frame: 0, evSent: 0, snap: null }
+      const L: Lan = { role: 'guest', room, net, open, addrs: [], host: null, guest: room.info, sender: new SnapshotSender(), smooth: new SnapshotSmoother(), unpack: new Unpacker() }
       room.onStart = (seed, host, guest) => {
         L.host = host
         L.guest = guest
@@ -1610,10 +1640,15 @@ async function start(): Promise<void> {
         if (screen === 'lanmatch' && game.seed === seed && game !== replacing) room.loaded()
         else void go('lanmatch')
       }
-      room.onSnapshot = (b) => (L.snap = b)
+      room.onSnapshot = (b) => {
+        nhatKy?.k.nhanAnh(performance.now())
+        const s = L.unpack.read(b)
+        if (s) L.smooth.push(s, performance.now() / 1000)
+      }
       room.onReconnect = () => void open().then((t) => room.rejoin(t), () => room.rejoinFailed())
       room.onChange = showLan
       lan = L
+      pulse.set(true)
       lanChoose.busy = false
       showLan()
     } catch (e) {
@@ -1642,6 +1677,7 @@ async function start(): Promise<void> {
       showLan()
     },
     home: () => void go('home'),
+    luuNhatKy: () => void luuNhatKy().then(showLan),
     noiBo: () => {
       nbGiai = null
       nbLoi = null
@@ -1772,7 +1808,7 @@ async function start(): Promise<void> {
     chonGiai: (id) => void giaiViec(() => taiGiai(id)),
     thiOnline: () => {
       giaiTran = null
-      netOnline = onlineBackend({ base: giaiApi.base, token: giaiApi.token })
+      netOnline = onlineBackend({ base: giaiApi.base, token: giaiApi.token, direct: { only: epDuong() } })
       lanChoose.rooms = []
       lanChoose.addr = ''
       lanChoose.note = null
@@ -2701,22 +2737,20 @@ async function start(): Promise<void> {
     if (r instanceof HostRoom) {
       if (ours) nbTheoDoiRot(r)
       if (ours && r.stage === 'playing') {
-        game.advance(dt, 1, { steps: MAX_STEPS, ms: STEP_BUDGET_MS })
-        const from = r.resync ? 0 : L.evSent
-        r.resync = false
-        r.snapshot(encode(capture(game, ++L.frame, from)))
-        L.evSent = game.match.events.length
+        const steps = game.advance(dt, 1, { steps: MAX_STEPS, ms: STEP_BUDGET_MS })
+        // Qua máy chủ: máy khách biết làm mượt thì 30 lần/s là đủ (nửa dữ liệu); LAN gửi đủ 60 lần/s cho trễ ít nhất.
+        const ready = r.canSnapshot
+        const buf = L.sender.next(game, steps, { every: L.net.online && r.guest?.muot ? 2 : 1, ready, resync: ready && r.resync, acked: r.acked })
+        if (ready) r.resync = false
+        if (buf) r.snapshot(buf, game.match.phase === 'end')
         if (game.match.phase === 'end') r.end()
       }
     } else if (ours) {
-      if (L.snap) {
-        const snap = decode(L.snap)
-        L.snap = null
-        if (snap) applySnapshot(game, snap)
-      }
+      const snap = L.smooth.take(performance.now() / 1000)
+      if (snap) applySnapshot(game, snap)
       game.startLoaded() // phiên gương không advance: mở bo ảo khi ảnh chụp báo hết 10 s xả bóng
       const mine = [localPorts(0), localPorts(1)]
-      r.input(mine)
+      r.input(mine, { fr: L.unpack.frame, ev: L.unpack.events })
       for (const p of PLAYERS) {
         const seat = seatOfPlayer(p)
         if (seat >= 0) game.ports[seat] = mine[p]
@@ -2725,9 +2759,23 @@ async function start(): Promise<void> {
     if (screen === 'lanmatch') {
       const cd = r.countdown()
       const rtt = r instanceof HostRoom ? (r.guestOnline ? r.rtt : null) : r.rtt
-      lanBadge.textContent = r.note ?? (cd > 0 ? `Bắt đầu sau ${Math.ceil(cd)}…` : r.stage === 'loading' ? 'Đang chờ máy bạn dựng sân…' : `${L.net.online ? 'Online' : 'Mạng LAN'} · ${rtt === null ? '—' : `${Math.round(rtt)} ms`}`)
-      lanBadge.dataset.warn = String(r.note !== null)
-      lanBadge.style.color = r.note ? '#ffcf5a' : '#eef2fa'
+      const stalled = r instanceof GuestRoom && r.hostStalled ? 'Máy chủ phòng đang đứng — nhắc bạn mở lại cửa sổ TiFa' : null
+      const note = r.note ?? stalled
+      if (ours && r.stage === 'playing') {
+        const now = performance.now()
+        const vai = L.role === 'host' ? 'chu' : 'khach'
+        if (nhatKy?.seed !== r.seed || nhatKy.vai !== vai) nhatKy = { k: new NhatKyMang(vai, now), vai, seed: r.seed, luu: '' }
+        const k = nhatKy.k
+        k.nhip(now, { t: game.match.t, an: document.hidden, ping: rtt, duong: L.net.online ? r.route ?? 'tram' : 'lan', bao: note, ...(vai === 'khach' ? { cho: L.smooth.waiting, tre: L.smooth.delay() } : {}) })
+        const invoke = tauriInvoke()
+        if (invoke && now - mayAt > 2000) {
+          mayAt = now
+          void invoke('may_tai', {}).then((m) => k.docMay(m as May), () => {}) // thiếu CPU / RAM thì nhật ký vẫn dùng được
+        }
+      }
+      lanBadge.textContent = note ?? (cd > 0 ? `Bắt đầu sau ${Math.ceil(cd)}…` : r.stage === 'loading' ? 'Đang chờ máy bạn dựng sân…' : `${r.route === 'thang' ? 'Nối thẳng' : r.route === 'turn' ? 'Qua Cloudflare' : L.net.online ? 'Qua máy chủ' : 'Mạng LAN'} · ${rtt === null ? '—' : `${Math.round(rtt)} ms`}`)
+      lanBadge.dataset.warn = String(note !== null)
+      lanBadge.style.color = note ? '#ffcf5a' : '#eef2fa'
     }
   }
 
@@ -2865,7 +2913,7 @@ async function start(): Promise<void> {
         } else if (screen === 'treplay') board.result(view, { home: () => void go('home'), next: () => void go('tournament'), nextLabel: 'Về Pit' })
         else if (screen === 'nbmatch' || (screen === 'lanmatch' && nbTran?.tren === 'lan' && lan?.role === 'host')) nbHetTran(m)
         else if (screen === 'lanmatch' && giaiTran && lan?.role === 'host') giaiXacNhan(m)
-        else if (screen === 'lanmatch') board.result(view, { home: () => void go('home'), next: () => lanAgain(), nextLabel: 'Về phòng chờ' })
+        else if (screen === 'lanmatch') board.result(view, { home: () => void go('home'), next: () => lanAgain(), nextLabel: 'Về phòng chờ', extra: { label: 'Lưu nhật ký mạng', run: (b) => void luuNhatKy().then((t) => void (b.textContent = t)) } })
         else
           board.result(view, {
             again: () => void restart(),
@@ -2901,7 +2949,23 @@ async function start(): Promise<void> {
     seats.setup = null
     return true
   }
+  /** Đang ở phòng thi mạng mà vòng vẽ đứng (thu nhỏ, sang tab khác): chạy phòng + sân + gửi nhận, không vẽ (R219). */
+  let lastDraw = performance.now()
+  const pulse = createPulse(() => {
+    const now = performance.now()
+    if (!starved(document.hidden, now, lastDraw)) return
+    // Cửa sổ ẩn: tay cầm có thể giữ số cũ ⇒ coi như buông tay; chương trình của robot vẫn chạy.
+    const pads = document.hidden ? [] : seats.read().pads
+    for (const p of PLAYERS) editors.input(p, document.hidden ? PS2_NEUTRAL : padOf(p, pads))
+    editors.release()
+    const dt = Math.min(100, Math.max(0, now - last)) / 1000
+    last = now
+    lanFrame(dt, now)
+  })
   const frame = (now: number) => {
+    lastDraw = performance.now()
+    if (lan && screen === 'lanmatch') nhatKy?.k.veXong(lastDraw)
+    pulse.set(lan !== null) // cả ở phòng chờ: máy khách im 2 s là bị coi như rời phòng
     padSetupTick()
     const { pads, status, ids } = seats.read()
     // Cắm / rút tay lúc ⚙ đang mở: vẽ lại để dòng "Tay cầm" luôn đúng.
@@ -2921,7 +2985,7 @@ async function start(): Promise<void> {
     }
     editors.release()
     const speed = speedNow()
-    const dt = Math.min(100, now - last) / 1000
+    const dt = Math.min(100, Math.max(0, now - last)) / 1000 // nhịp nền vừa chạy có thể mới hơn mốc của khung này
     if (now > last) fps += (1000 / (now - last) - fps) * 0.05
     last = now
     // Trận máy đang chạy ngầm (màn giải đấu): sân nền đứng yên để nhường máy cho trận ngầm.

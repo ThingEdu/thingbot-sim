@@ -7,6 +7,12 @@ export type Data = string | ArrayBuffer
 export interface Transport {
   send(d: Data): void
   close(): void
+  /** Số byte đã gửi mà chưa ra khỏi máy (đường truyền nghẽn); thiếu = không biết. */
+  backlog?(): number
+  /** Gửi chắc chắn tới nơi khi `send` có thể đi kênh được phép mất (direct.ts); thiếu = `send` đã chắc. */
+  sendSure?(d: Data): void
+  /** Đường đang đi (direct.ts), để hiện cho người dùng. */
+  route?(): 'thang' | 'turn' | 'tram'
   onMessage?: (d: Data) => void
   onClose?: () => void
 }
@@ -47,6 +53,7 @@ export function wsTransport(url: string, timeoutMs = 3000): Promise<Transport> {
     const t: Transport = {
       send: (d) => ws.readyState === WebSocket.OPEN && ws.send(d),
       close: () => ws.close(),
+      backlog: () => ws.bufferedAmount,
     }
     ws.onmessage = (e) => t.onMessage?.(e.data as Data)
     ws.onopen = () => {

@@ -47,3 +47,5 @@ if-addrs = "0.13"
 serde_json = { version = "1", features = ["raw_value"] }
 serde = { version = "1", features = ["derive"] }
 tauri-plugin-dialog = "=2.4.2"
+# CPU / RAM của máy cho nhật ký mạng sau trận (src/may.rs). 0.33: bản mới nhất còn chạy với rust-version ở trên.
+sysinfo = { version = "0.33", default-features = false, features = ["system"] }

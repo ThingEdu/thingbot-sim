@@ -42,7 +42,7 @@ export function teamInfo(o: { names: readonly [string, string]; players: 1 | 2; 
 }
 
 export type LanView =
-  | { kind: 'choose'; desktop: boolean; rooms: LanRoom[]; addr: string; note: string | null; busy: boolean; online?: boolean }
+  | { kind: 'choose'; desktop: boolean; rooms: LanRoom[]; addr: string; note: string | null; busy: boolean; online?: boolean; nhatKy?: string | null }
   | {
       kind: 'lobby'
       role: Role
@@ -56,6 +56,8 @@ export type LanView =
       online?: boolean
       /** Trận Giải nội bộ: số bạn hai máy lệch với trận ⇒ không cho bấm Sẵn sàng (lời nhắc ở `note`). */
       khoa?: boolean
+      /** Có nhật ký mạng của trận vừa rồi: lời báo sau khi lưu ('' = chưa lưu). Không có thì ẩn nút. */
+      nhatKy?: string | null
     }
 
 export interface LanActions {
@@ -65,6 +67,8 @@ export interface LanActions {
   ready(on: boolean): void
   leave(): void
   home(): void
+  /** Lưu nhật ký mạng của trận vừa rồi ra tệp. */
+  luuNhatKy(): void
   /** Màn Giải nội bộ (cùng màn với ô của màn chính). */
   noiBo(): void
 }
@@ -243,6 +247,11 @@ export function createLanScreen(root: HTMLElement, act: LanActions): LanScreen {
         if (old && neu) old.replaceWith(neu)
       } else {
         inner.replaceChildren(...(v.kind === 'choose' ? choose(v) : lobby(v)))
+        if (typeof v.nhatKy === 'string') {
+          const k = el('div', 'ln-row')
+          k.append(btn('Lưu nhật ký mạng trận vừa rồi', act.luuNhatKy, undefined, 'nhat-ky'), el('span', 'ln-cap', v.nhatKy || 'Trận bị giật thì lưu tệp này ở cả hai máy rồi gửi cho ThingEdu.'))
+          inner.append(k)
+        }
         inner.dataset.kind = v.kind
         if (focusKey) inner.querySelector<HTMLElement>(`[data-key="${focusKey}"]`)?.focus()
       }
