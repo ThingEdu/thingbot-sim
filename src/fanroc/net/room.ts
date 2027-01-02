@@ -21,6 +21,10 @@ export const COUNTDOWN_MS = 3000
 export const PING_MS = 1000
 /** Máy khách đã nối mà máy chủ không chào (welcome / reject) sau chừng này ms ⇒ báo rồi về màn tìm phòng (19/12: trước đây chờ mãi). */
 export const WELCOME_MS = 6000
+/** Máy khách đang thi mà không có ảnh chụp mới chừng này ms (dù máy chủ vẫn trả lời ping) ⇒ báo máy chủ đang đứng. */
+export const STALE_MS = 1500
+/** Đường gửi còn đọng hơn chừng này byte ⇒ bỏ ảnh chụp khung này (ảnh sau mới hơn), đừng xếp hàng thêm. */
+export const BACKLOG_MAX = 32 * 1024
 export const NO_WELCOME = 'Đã nối tới máy chủ nhưng TiFa bên đó không trả lời. Trên máy chủ: mở TiFa (cùng phiên bản) › Thi qua mạng LAN › Tạo phòng, rồi vào lại.'
 
 export interface TeamInfo {
@@ -35,6 +39,8 @@ export interface TeamInfo {
   skill: Skill
   /** Phiên bản app (chỉ để hiện). */
   app: string
+  /** Máy khách biết làm mượt giữa hai ảnh chụp (0.9.11): máy chủ gửi thưa hơn qua đường online. Bản cũ không có. */
+  muot?: boolean
 }
 
 export type Msg =
@@ -46,7 +52,8 @@ export type Msg =
   | { t: 'start'; seed: number; host: TeamInfo; guest: TeamInfo }
   | { t: 'loaded'; seed: number }
   | { t: 'go'; ms: number }
-  | { t: 'in'; ports: PortValues[]; rtt: number }
+  /** `n`: số thứ tự (kênh nhanh có thể tới lộn xộn); `fr` / `ev`: ảnh mới nhất, số dòng nhật ký máy khách đã có (0.9.11). */
+  | { t: 'in'; ports: PortValues[]; rtt: number; n?: number; fr?: number; ev?: number }
   | { t: 'ping'; at: number }
   | { t: 'pong'; at: number }
   | { t: 'end' }
@@ -120,6 +127,11 @@ abstract class Room {
     this.changed()
   }
 
+  /** Đường đang đi khi thi online; null = LAN. */
+  get route(): 'thang' | 'turn' | 'tram' | null {
+    return this.transport.route?.() ?? null
+  }
+
   protected abstract receive(m: Msg): void
   protected binary(_d: ArrayBuffer): void {}
   protected abstract closed(): void
@@ -139,11 +151,14 @@ export class HostRoom extends Room {
   rtt = 0
   /** Máy khách vừa (nối lại) dựng xong trận: trang gửi lại toàn bộ nhật ký từ đầu. */
   resync = false
+  /** Máy khách báo đang có: ảnh số mấy, bao nhiêu dòng nhật ký; null = bản cũ không báo. */
+  acked: { fr: number; ev: number } | null = null
   onStart?: (seed: number, guest: TeamInfo) => void
   onGo?: () => void
 
   private latest: PortValues[] = [NEUTRAL, NEUTRAL]
   private loaded: [boolean, boolean] = [false, false]
+  private lastIn = -1
   private goAt = 0
   private lostAt = 0
 
@@ -171,9 +186,16 @@ export class HostRoom extends Room {
     this.maybeGo()
   }
 
-  /** Gửi ảnh chụp sân (khi máy khách đang nối và đã dựng xong trận). */
-  snapshot(buf: ArrayBuffer): void {
-    if (this.guestOnline && this.loaded[1]) this.transport.send(buf)
+  /** Máy khách nhận được ảnh chụp lúc này không (đang nối, đã dựng xong trận, đường truyền không nghẽn). */
+  get canSnapshot(): boolean {
+    return this.guestOnline && this.loaded[1] && (this.transport.backlog?.() ?? 0) <= BACKLOG_MAX
+  }
+
+  /** Gửi ảnh chụp sân (khi máy khách đang nối và đã dựng xong trận); `sure`: ảnh cuối trận, không được mất. */
+  snapshot(buf: ArrayBuffer, sure = false): void {
+    if (!this.guestOnline || !this.loaded[1]) return
+    if (sure && this.transport.sendSure) this.transport.sendSure(buf)
+    else this.transport.send(buf)
   }
 
   /** Hết giờ: báo máy khách; về phòng chờ bằng `again`. */
@@ -234,6 +256,7 @@ export class HostRoom extends Room {
       }
       this.guest = m.info
       this.guestOnline = true
+      this.lastIn = -1
       this.lostAt = 0
       this.note = null
       this.send({ t: 'welcome', host: this.info })
@@ -257,13 +280,19 @@ export class HostRoom extends Room {
     } else if (m.t === 'loaded' && m.seed === this.seed) {
       this.loaded[1] = true
       this.resync = true
+      this.acked = null
       if (this.stage === 'loading') this.maybeGo()
       else if (this.stage === 'countdown') this.send({ t: 'go', ms: Math.max(0, this.goAt - this.now()) })
       else if (this.stage === 'playing') this.send({ t: 'go', ms: 0 })
       this.changed()
     } else if (m.t === 'in') {
+      if (m.n !== undefined) {
+        if (m.n <= this.lastIn) return
+        this.lastIn = m.n
+      }
       this.latest = m.ports
       this.rtt = m.rtt
+      if (m.fr !== undefined) this.acked = { fr: m.fr, ev: m.ev ?? 0 }
     } else if (m.t === 'ping') this.send({ t: 'pong', at: m.at })
     else if (m.t === 'bye') this.lost()
   }
@@ -330,6 +359,8 @@ export class GuestRoom extends Room {
   onReconnect?: () => void
 
   private goAt = 0
+  private inputs = 0
+  private lastSnap = 0
   private lastPing = 0
   private reconnecting = false
   private nextTry = 0
@@ -355,8 +386,8 @@ export class GuestRoom extends Room {
   }
 
   /** Cổng robot của máy này (ghế Xanh 0, Xanh 1) mỗi khung khi đang thi đấu. */
-  input(ports: PortValues[]): void {
-    if (this.stage === 'playing' || this.stage === 'countdown') this.send({ t: 'in', ports, rtt: Math.round(this.rtt) })
+  input(ports: PortValues[], have?: { fr: number; ev: number }): void {
+    if (this.stage === 'playing' || this.stage === 'countdown') this.send({ t: 'in', ports, rtt: Math.round(this.rtt), n: ++this.inputs, ...have })
   }
 
   /** Nối lại bằng đường truyền mới (sau onReconnect). */
@@ -376,6 +407,11 @@ export class GuestRoom extends Room {
     return this.stage === 'countdown' ? Math.max(0, (this.goAt - this.now()) / 1000) : 0
   }
 
+  /** Đang thi, vẫn nối được máy chủ mà sân không có hình mới (máy chủ thu nhỏ / treo): trang báo cho học sinh. */
+  get hostStalled(): boolean {
+    return this.stage === 'playing' && !this.lostAt && this.now() - this.lastSnap > STALE_MS
+  }
+
   tick(): void {
     const t = this.now()
     if (this.stage === 'waiting' && t - this.bornAt > WELCOME_MS) {
@@ -387,6 +423,7 @@ export class GuestRoom extends Room {
     }
     if (this.stage === 'countdown' && t >= this.goAt) {
       this.stage = 'playing'
+      this.lastSnap = t
       this.changed()
     }
     if (this.stage !== 'closed' && this.stage !== 'waiting' && t - this.lastPing >= PING_MS) {
@@ -405,12 +442,19 @@ export class GuestRoom extends Room {
       } else if (!this.reconnecting && t >= this.nextTry) {
         this.reconnecting = true
         this.nextTry = t + 1000 // thử lại tối đa mỗi giây
+        this.drop() // trả chỗ trước khi vào lại: đường cũ còn mở thì trạm / hub báo phòng đã đủ hai máy
         this.onReconnect?.()
       }
     }
   }
 
   protected receive(m: Msg): void {
+    if (m.t === 'reject' && m.reason === 'full' && this.lostAt) {
+      // Đang nối lại mà hub chưa kịp nhả chỗ cũ của chính máy này: thử lại ở nhịp kế, không rời trận.
+      this.drop()
+      this.reconnecting = false
+      return
+    }
     if (m.t === 'reject') {
       this.rejected = rejectText(m.reason)
       this.stage = 'closed'
@@ -432,6 +476,7 @@ export class GuestRoom extends Room {
     } else if (m.t === 'go') {
       this.goAt = this.now() + m.ms
       this.stage = m.ms > 0 ? 'countdown' : 'playing'
+      this.lastSnap = this.now()
     } else if (m.t === 'pong') this.rtt = this.now() - m.at
     else if (m.t === 'end') this.stage = 'ended'
     else if (m.t === 'bye') {
@@ -443,6 +488,7 @@ export class GuestRoom extends Room {
   }
 
   protected binary(d: ArrayBuffer): void {
+    this.lastSnap = this.now()
     if (this.stage === 'playing' || this.stage === 'countdown' || this.stage === 'ended') this.onSnapshot?.(d)
   }
 
@@ -458,6 +504,14 @@ export class GuestRoom extends Room {
       this.note ??= 'Mất kết nối tới máy chủ'
     }
     this.changed()
+  }
+
+  /** Bỏ đường truyền đang cầm mà không coi là bị rớt thêm lần nữa. */
+  private drop(): void {
+    const t = this.transport
+    t.onMessage = undefined
+    t.onClose = undefined
+    t.close()
   }
 
   private hello(): void {

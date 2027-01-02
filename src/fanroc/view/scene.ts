@@ -58,6 +58,8 @@ export interface FanrocScene {
    */
   sync(world: FanrocWorld, robots: RobotBody[], match: Match, ports?: readonly PortValues[]): void
   camera(view: CameraView, robot?: number): void
+  /** Tên card đồ hoạ đang vẽ (nhật ký mạng): máy dùng card yếu hay vẽ bằng CPU thì thấy ngay. */
+  gpu(): string
   /**
    * Chia đôi màn hình (hai bạn, 0.9.1): nửa trái camera theo robot `seats[0]`, nửa phải theo `seats[1]`, cùng góc nhìn
    * đang chọn (`splitView`). null = một màn như cũ. Gọi mỗi khung được: không đổi thì không làm gì.
@@ -1038,6 +1040,11 @@ export function createScene(el: HTMLElement): FanrocScene {
       renderer.shadowMap.autoUpdate = auto
       renderer.setScissorTest(false)
       renderer.setViewport(0, 0, size.x, size.y)
+    },
+    gpu() {
+      const gl = renderer.getContext()
+      const x = gl.getExtension('WEBGL_debug_renderer_info')
+      return String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
     },
     camera(v, robot = 0) {
       chosen = v

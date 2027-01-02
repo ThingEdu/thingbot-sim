@@ -3,6 +3,7 @@
 
 pub mod btc;
 pub mod lan;
+mod may;
 
 use std::path::{Path, PathBuf};
 use tauri::Manager;
@@ -116,10 +117,12 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(lan::LanState::default())
         .manage(btc::BtcState::default())
+        .manage(may::MayState::default())
         .invoke_handler(tauri::generate_handler![
             save_tb,
             save_file,
             pick_open,
+            may::may_tai,
             lan::lan_host_start,
             lan::lan_host_stop,
             lan::lan_rooms,

@@ -6,6 +6,7 @@ import type { Transport } from './transport.ts'
 import { wsTransport } from './transport.ts'
 import type { LanBackend, LanRoom } from './backend.ts'
 import { PROTO } from './room.ts'
+import { directTransport, type DirectOpts } from './direct.ts'
 
 /** Đường nối chung cho màn phòng chờ: LAN (hub trên máy) hoặc online (trạm chuyển trên máy chủ). */
 export interface NetBackend {
@@ -94,13 +95,34 @@ export interface OnlineOpts {
   token: string | null
   open?: (url: string) => Promise<Transport>
   fetchImpl?: typeof fetch
+  /** Dò đường đi thẳng / TURN (direct.ts); phép thử ép đường hoặc thay WebRTC. */
+  direct?: Pick<DirectOpts, 'only' | 'make'>
 }
+
+/** Máy chủ chưa có API cấp đường (bản cũ) hoặc chưa đặt khoá TURN: vẫn dò nối thẳng bằng STUN miễn phí. */
+export const STUN: RTCIceServer[] = [{ urls: 'stun:stun.cloudflare.com:3478' }]
 
 export function onlineBackend(o: OnlineOpts): NetBackend {
   const url = onlineWsUrl(o.base)
   const open = o.open ?? ((u: string) => wsTransport(u, 8000))
   const f = o.fetchImpl ?? ((...a: Parameters<typeof fetch>) => fetch(...a))
   const tok = o.token ? { token: o.token } : {}
+  /** Khoá TURN dùng tạm do máy chủ TiFa xin Cloudflare; khoá gốc không bao giờ xuống máy. */
+  const ice = async (): Promise<RTCIceServer[]> => {
+    try {
+      const r = await f(new URL('/api/online/ice', o.base).toString(), {
+        headers: o.token ? { authorization: `Bearer ${o.token}` } : {},
+        credentials: 'same-origin',
+        cache: 'no-store',
+        signal: AbortSignal.timeout(5000),
+      })
+      const { iceServers } = (r.ok ? await r.json() : {}) as { iceServers?: RTCIceServer[] }
+      return Array.isArray(iceServers) && iceServers.length ? iceServers : STUN
+    } catch {
+      return STUN
+    }
+  }
+  const di = (t: Transport, host: boolean) => directTransport(t, { host, ice, ...o.direct })
   return {
     desktop: true,
     online: true,
@@ -114,7 +136,7 @@ export function onlineBackend(o: OnlineOpts): NetBackend {
           if (!first) throw new Error('Phòng đã đóng.')
           const x = first
           first = null
-          return x
+          return di(x, true)
         },
       }
     },
@@ -135,7 +157,7 @@ export function onlineBackend(o: OnlineOpts): NetBackend {
       return async () => {
         const t = await open(url)
         await chao(t, { t: 'vao', ma, ...tok })
-        return t
+        return di(t, false)
       }
     },
     leave: async () => {},

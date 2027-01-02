@@ -195,7 +195,7 @@ export interface Scoreboard {
   /** 3 · 2 · 1; 0 = "BẮT ĐẦU!". */
   countdown(n: 3 | 2 | 1 | 0): void
   /** Màn kết quả. Giải đấu: không có Chơi lại (trận đã ghi), `next` = Trận kế tiếp / Về Pit (`nextLabel`). */
-  result(r: ResultView, actions: { again?(): void; home(): void; next?(): void; nextLabel?: string }): void
+  result(r: ResultView, actions: { again?(): void; home(): void; next?(): void; nextLabel?: string; extra?: { label: string; run(b: HTMLButtonElement): void } }): void
   hideResult(): void
   /** Xoá chữ báo điểm nổi và chữ đếm ngược đang hiện (hiện màn kết quả, sang trận mới, rời màn trận). */
   clearFx(): void
@@ -425,6 +425,11 @@ export function createScoreboard(stage: HTMLElement): Scoreboard {
       if (actions.again) acts.append(btn('Chơi lại', actions.again, !actions.next))
       if (actions.next) acts.append(btn(actions.nextLabel ?? 'Trận kế tiếp', actions.next, true))
       acts.append(btn('Về màn chính', actions.home))
+      if (actions.extra) {
+        const x = actions.extra
+        const b = btn(x.label, () => x.run(b))
+        acts.append(b)
+      }
       const card = el('div', 'sb-card')
       card.append(el('h2', undefined, 'HẾT GIỜ — KẾT QUẢ TRẬN'), cols, acts)
       result.replaceChildren(card)
