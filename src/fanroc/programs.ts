@@ -13,6 +13,8 @@
 //   Xe Cắm Cờ R1 ở S4. L1 / L2: nâng / hạ tay S1 (Mẫu Maker, Xe Cắm Cờ); Maker Nâng / Pro, Cứu Hỏa: L2 / R2 / L1 đưa cửa lồng (S1) tới Rãnh 1 / 2 / 3.
 // - Xe Phân Loại (chưa có khối cảm biến màu, người lái tự phân loại): L1 = gạt S2 sang ngăn cam (0°), L2 = sang ngăn
 //   xanh (180°); servo giữ nguyên chỗ cho tới lần bấm sau. ○ mở cửa S3 của ngăn đang chọn.
+// - Ba mẫu Sample: 4 động cơ lái kiểu xe tăng (M1 M3 trái, M2 M4 phải). ○ nhả bóng / úp gàu S3. Sample đa năng: △ thu gàu,
+//   ✕ hạ gàu, R2 gàu lên tầm đổ (S1); L1 hạ tay cờ ra trước, L2 dựng tay cờ (S4); □ mở cửa kẹp S2; R1 móc leo S5.
 //
 // Mẫu Auto chạy một lần trong «khi Arduino khởi động» (FANROC không có giai đoạn tự động riêng, RE04): đi thẳng tới
 // Ngọn Núi A gần nhất, mở cửa xả 2 giây, lùi lại, sang rào trái, xuôi theo rào tới ô Thang đỏ, quay theo thanh xà,
@@ -156,12 +158,13 @@ const servoPin = (port: string): number => Number(port.slice(1))
 const servoSetup = (type: RobotType): B[] => {
   const def = ROBOTS[type]
   const out: B[] = []
-  const hook = def.hook.port
-  // Khung lô (Lô Cuốn) xuất phát dựng đứng: S1 = 180°.
-  if (def.servos.S1 && hook !== 'S1') out.push(servo(1, def.tilt ? 180 : 0))
+  const hook = def.hook?.port
+  // Khung lô (Lô Cuốn) và gàu (Sample đa năng) xuất phát thu gọn: S1 = 180°.
+  if (def.servos.S1 && hook !== 'S1') out.push(servo(1, def.tilt || def.scoop ? 180 : 0))
   if (def.servos.S2 && hook !== 'S2') out.push(servo(2, def.flag ? 180 : 0))
   if (def.servos.S3) out.push(servo(3, 0))
-  out.push(servo(servoPin(hook), 0))
+  if (def.swing) out.push(servo(4, 0))
+  if (hook) out.push(servo(servoPin(hook), 0))
   return out
 }
 
@@ -170,7 +173,7 @@ function teleop(cfg: RobotConfig): object {
   const ports = portMap(cfg)
   const drive =
     cfg.drive === 'diff2'
-      ? [tankWheel(1, 'PSS_LY'), tankWheel(2, 'PSS_RY')]
+      ? [tankWheel(1, 'PSS_LY'), tankWheel(2, 'PSS_RY'), ...(def.tank4 ? [tankWheel(3, 'PSS_LY'), tankWheel(4, 'PSS_RY')] : [])]
       : [wheel(1, mix(1, 1), 8), wheel(2, mix(-1, -1), 8), wheel(3, mix(-1, 1), 8), wheel(4, mix(1, -1), 8)]
   const mech: B[] = []
   // Lô Cuốn: R1 giữ cuốn bóng vào, R2 giữ nhả bóng ra đầu khung.
@@ -187,6 +190,9 @@ function teleop(cfg: RobotConfig): object {
     mech.push(ifElse(btn('PSB_TRIANGLE'), actuate(ports.lift, 1), ifElse(btn('PSB_CROSS'), actuate(ports.lift, -1), actuate(ports.lift, 0))))
   if (cfg.type === 'ui') mech.push(ifThen(btn('PSB_TRIANGLE'), servo(1, 180)), ifThen(btn('PSB_CROSS'), servo(1, 0)))
   if (def.arm) mech.push(ifThen(btn('PSB_L1'), servo(1, 180)), ifThen(btn('PSB_L2'), servo(1, 0)))
+  if (def.scoop)
+    mech.push(ifThen(btn('PSB_TRIANGLE'), servo(1, 180)), ifThen(btn('PSB_R2'), servo(1, SCOOP_POUR)), ifThen(btn('PSB_CROSS'), servo(1, 0)))
+  if (def.swing) mech.push(ifThen(btn('PSB_L1'), servo(4, 180)), ifThen(btn('PSB_L2'), servo(4, 0)))
   // Servo MG996R nâng cửa lồng: L2 Rãnh 1 (0°), R2 Rãnh 2 (120°), L1 Rãnh 3 (180°).
   if (def.chuteLift)
     mech.push(ifThen(btn('PSB_L1'), servo(1, 180)), ifThen(btn('PSB_R2'), servo(1, CHUTE_MID)), ifThen(btn('PSB_L2'), servo(1, 0)))
@@ -194,7 +200,7 @@ function teleop(cfg: RobotConfig): object {
   if (def.dump) mech.push(ifElse(btn('PSB_CIRCLE'), servo(1, def.dump.full), servo(1, 0)))
   if (def.flag) mech.push(ifElse(btn('PSB_SQUARE'), servo(2, 0), servo(2, 180)))
   // Móc leo xà: giữ nút là giơ móc (180°), nhả là hạ (0°) — kéo robot lên xà.
-  mech.push(ifElse(btn('PSB_' + def.hook.button), servo(servoPin(def.hook.port), 180), servo(servoPin(def.hook.port), 0)))
+  if (def.hook) mech.push(ifElse(btn('PSB_' + def.hook.button), servo(servoPin(def.hook.port), 180), servo(servoPin(def.hook.port), 0)))
   if (cfg.type === 'sort') mech.push(ifThen(btn('PSB_L1'), servo(2, 0)), ifThen(btn('PSB_L2'), servo(2, 180)))
   if (def.servos.S3) mech.push(ifElse(btn('PSB_CIRCLE'), servo(3, 180), servo(3, 0)))
   const setup = [plain('thingBotC3_init'), plain('thingBotC3_initPS2'), ...servoSetup(cfg.type)]
@@ -248,12 +254,22 @@ export function teleopButtons(cfg: RobotConfig): Partial<Record<Ps2Button, strin
   }
   if (def.dump) out.CIRCLE = 'Giữ: lật thùng đổ bóng'
   if (def.flag) out.SQUARE = 'Giữ: mở kẹp cờ'
-  out[def.hook.button] = 'Giữ: giơ móc leo xà (nhả: kéo lên xà)'
+  if (def.scoop) {
+    out.TRIANGLE = 'Thu gàu lên cao (chở bóng)'
+    out.R2 = 'Gàu lên tầm đổ'
+    out.CROSS = 'Hạ gàu xúc bóng'
+  }
+  if (def.swing) {
+    out.L1 = 'Hạ tay cờ ra trước'
+    out.L2 = 'Dựng tay cờ'
+  }
+  if (def.hook) out[def.hook.button] = 'Giữ: giơ móc leo xà (nhả: kéo lên xà)'
   if (cfg.type === 'sort') {
     out.L1 = 'Chọn ngăn cam'
     out.L2 = 'Chọn ngăn xanh'
   }
-  if (def.servos.S3) out.CIRCLE = cfg.type === 'sort' ? 'Giữ: mở cửa ngăn đang chọn' : 'Giữ: mở cửa xả'
+  if (def.servos.S3)
+    out.CIRCLE = cfg.type === 'sort' ? 'Giữ: mở cửa ngăn đang chọn' : def.scoop ? 'Giữ: úp gàu đổ bóng' : def.storage === 1 ? 'Giữ: nhả bóng' : 'Giữ: mở cửa xả'
   return out
 }
 
@@ -262,6 +278,8 @@ const TILT_LOW = 50
 const TILT_HIGH = 110
 /** Góc S1 đưa cửa lồng tới Rãnh 2 (S1 / 180 = 0,67 như CHUTE_FRAC của robot máy). */
 const CHUTE_MID = 120
+/** Góc S1 đưa gàu của Sample đa năng lên tầm đổ núi (Rãnh 2–3, như SCOOP_FRAC của robot máy). */
+const SCOOP_POUR = 90
 
 // ---------- Auto: chuỗi «set motor» + «đợi» ----------
 /** Tốc độ của Auto (TT có vùng chết 20 %: 60 % ⇒ ≈ 0,28 m/s). */
@@ -301,8 +319,9 @@ export const AUTO_TIMES = {
 
 /** Lệnh cho các bánh: đế 2 bánh (trái, phải) hoặc 4 bánh (trước trái, trước phải, sau trái, sau phải), −1…1. */
 const wheels = (cfg: RobotConfig, w: number[]): B[] => {
-  const ms = cfg.drive === 'diff2' ? [1, 2] : [1, 2, 3, 4]
-  return ms.map((m, k) => motor(m, w[k] < 0 ? 'backward' : 'forward', Math.abs(w[k]) * AUTO_SPEED))
+  const ms = cfg.drive === 'diff2' && !ROBOTS[cfg.type].tank4 ? [1, 2] : [1, 2, 3, 4]
+  // Xe tăng 4 động cơ: hai số trái, phải dùng chung cho bánh trước và bánh sau.
+  return ms.map((m, k) => motor(m, w[k % w.length] < 0 ? 'backward' : 'forward', Math.abs(w[k % w.length]) * AUTO_SPEED))
 }
 
 function auto(cfg: RobotConfig): object {
@@ -331,12 +350,14 @@ function auto(cfg: RobotConfig): object {
     ? leg(rotateRight, Math.round(T.align * (def.size.w + def.size.l) * 100) / 100)
     : leg(right, Math.round((turn + T.align * def.size.w) * 100) / 100)
   // Leo xà: giơ móc, tiến chạm thanh, hạ móc (bám ở đoạn Mặt Đất), bánh vẫn tiến nên móc trượt sang đoạn Nước.
-  const hook = servoPin(def.hook.port)
-  const climb = [servo(hook, 180), ...leg(fwd, T.hookUp), servo(hook, 0), wait(T.slide)]
+  // Robot không có móc (Sample): dừng ở ô Thang.
+  const hook = def.hook && servoPin(def.hook.port)
+  const climb = hook ? [servo(hook, 180), ...leg(fwd, T.hookUp), servo(hook, 0), wait(T.slide)] : []
   const roller = portMap(cfg).intake
   const dump = def.tilt && roller
     ? [servo(1, TILT_LOW), wait(0.6), actuate(roller, -1), wait(T.dump), actuate(roller, 0), servo(1, 180), wait(0.6)]
     : def.dump ? [servo(1, def.dump.full), wait(T.dump), servo(1, 0)]
+    : def.scoop ? [servo(1, SCOOP_POUR), wait(0.6), servo(3, 180), wait(T.dump), servo(3, 0), servo(1, 180)]
     : def.servos.S3 ? [servo(3, 180), wait(T.dump), servo(3, 0)] : [wait(T.dump)]
   const setup = [
     plain('thingBotC3_init'), ...servoSetup(cfg.type), ...leg(fwd, T.toMountain), ...wheels(cfg, stop), ...dump, ...route, ...align, ...climb,

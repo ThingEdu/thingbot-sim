@@ -254,7 +254,7 @@ test('nhiệm vụ 11 Leo Thang Cứu Hỏa: Mẫu Maker từ ô Robot 1, sân k
   assert.deepEqual(m.goals, [{ type: 'climb', min: 'contact' }])
   assert.deepEqual(m.stars, { two: [{ type: 'climb', min: 'ground' }], three: [{ type: 'climb', min: 'water' }] })
   assert.equal(m.guide.length, 5)
-  const hook = ROBOTS[m.robot.type].hook.port
+  const hook = ROBOTS[m.robot.type].hook!.port
   assert.equal(hook, 'S2', 'Mẫu Maker: móc leo xà ở S2')
   assert.ok(m.guide[2].includes(`${hook} = 180°`), m.guide[2])
   assert.ok(m.guide[3].includes(`${hook} = 0°`), m.guide[3])
@@ -266,7 +266,7 @@ test('nhiệm vụ 11 Leo Thang Cứu Hỏa: Mẫu Maker từ ô Robot 1, sân k
 
 test('nhiệm vụ 11: gợi ý theo mức leo còn thiếu — chưa chạm ⇒ giơ móc, chạm ⇒ hạ móc, treo Đất ⇒ tiến tiếp', () => {
   const m = byN(11)
-  const hook = ROBOTS[m.robot.type].hook.port
+  const hook = ROBOTS[m.robot.type].hook!.port
   const hint = (c: Climb) => grade(m, record(m, { tally: { ...emptyTally(), climbs: { red: [c, 'none'], blue: ['none', 'none'] } } })).hint
   const [none, contact, ground] = (['none', 'contact', 'ground'] as Climb[]).map(hint)
   assert.ok(none?.includes(`${hook} = 180°`), `chưa chạm: ${none}`)

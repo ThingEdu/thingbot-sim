@@ -3,9 +3,9 @@
 import type { PortValues } from './ports.ts'
 import type { Ps2Button } from './programs.ts'
 import { BALL_R, ZONES } from './layout.ts'
-import { HOOK_LABEL, HOOK_TIP, hookTop } from './ladder.ts'
+import { HOOK_LABEL, HOOK_LABEL_WINCH, HOOK_TIP, hookTop } from './ladder.ts'
 
-export type RobotType = 'maker' | 'makerLift' | 'makerIntake' | 'makerPro' | 'ui' | 'co' | 'sort' | 'loCuon' | 'mangNghieng' | 'thungLat' | 'thangTruot' | 'cuuHoa'
+export type RobotType = 'maker' | 'makerLift' | 'makerIntake' | 'makerPro' | 'ui' | 'co' | 'sort' | 'loCuon' | 'mangNghieng' | 'thungLat' | 'thangTruot' | 'cuuHoa' | 'sample' | 'sampleLeo' | 'sampleDaNang'
 export type Drive = 'diff2' | 'omni' | 'mecanum'
 export type Actuator = 'tt' | 's360'
 
@@ -18,7 +18,7 @@ export interface RobotDef {
   /** Cơ cấu gắn vào M3 / M4 khi dùng động cơ TT (hoặc S4 / S5 khi dùng servo 360). */
   mech: Partial<Record<'M3' | 'M4', string>>
   /** Servo cố định của robot. */
-  servos: Partial<Record<'S1' | 'S2' | 'S3', string>>
+  servos: Partial<Record<'S1' | 'S2' | 'S3' | 'S4' | 'S5', string>>
   /** Sức chứa bóng (Xe Phân Loại: 5 + 5 hai ngăn). */
   storage: number
   /** Có chở được bóng nhẹ hai (HP) không. */
@@ -27,9 +27,9 @@ export interface RobotDef {
   flag: boolean
   /**
    * Móc leo Thang Cứu Hỏa (luật V4): servo ở cổng `port`, giữ nút `button` của mẫu TeleOp là giơ móc (180°), nhả là hạ
-   * (0°, kéo robot lên xà). Móc đặt ở tâm thân xe, mọi mẫu như nhau.
+   * (0°, kéo robot lên xà). Móc đặt ở tâm thân xe, mọi mẫu như nhau. Bỏ trống: robot không leo được (Sample).
    */
-  hook: { port: 'S1' | 'S2' | 'S4'; button: Ps2Button }
+  hook?: { port: 'S1' | 'S2' | 'S4' | 'S5'; button: Ps2Button }
   /** Điểm nhả bóng: độ cao y và tầm với reach phía trước. */
   release: { y: number; reach: number }
   /** Mức mở rộng tối đa ra khỏi kích thước xuất phát. */
@@ -39,6 +39,24 @@ export interface RobotDef {
    * (tuyến tính theo S1 / 180). Không có thì S1 không làm gì.
    */
   arm?: { reach: number; up: number }
+  /**
+   * Tay cờ quay (Sample đa năng): servo MG996R ở S4 quay cả tay dài `len` quanh trục cách tâm xe `z` tới trước, cao `y`:
+   * S4 = 0° dựng đứng (lúc xuất phát, cờ nằm ngang phía sau), 180° nằm ngang tới trước để cắm. Kẹp lệch phải `side`.
+   */
+  swing?: { z: number; y: number; len: number; side: number }
+  /**
+   * Gàu xúc (Sample đa năng): S1 (MG996R) nâng tay gàu dài `len` quanh trục cách tâm xe `z`, cao `y`, từ góc `min` (S1 = 0°,
+   * môi gàu sát sân) tới `max` (S1 = 180°, thu gọn lúc xuất phát); S3 (SG90) nghiêng gàu: < 90° ngửa giữ bóng, ≥ 90° úp đổ
+   * bóng, `lanes` quả một lượt. Gàu hạ + xe tiến thì bóng lăn vào. Môi gàu cách trục nghiêng `lip`, lòng rộng `width`.
+   */
+  scoop?: { z: number; y: number; len: number; min: number; max: number; lip: number; width: number; lanes: number }
+  /**
+   * Mép trước của thân va chạm cách tâm xe, m; bỏ trống: `size.l` / 2. Sample đa năng: gàu thu gọn nhô ở trên cao, khung xe lùi
+   * 3 cm phía dưới nên mũi khung tì sát được gờ núi.
+   */
+  hullFront?: number
+  /** Đế 4 bánh thường, 4 động cơ TT lái kiểu xe tăng (drive diff2): M1 M3 hai bánh trái, M2 M4 hai bánh phải. */
+  tank4?: boolean
   /**
    * Điểm kẹp cờ cách mũi khung lúc tay thu (S1 = 0), m; âm = lùi vào trong thân (R166, anh Tuấn 12/11: lúc xuất phát không
    * cơ cấu nào thò khỏi khung — cả lá cờ đang kẹp: đế Ø42, lá 90 mm). Tay S1 vươn thêm `arm.reach` từ đây. Bỏ trống:
@@ -260,6 +278,50 @@ export const ROBOTS: Record<RobotType, RobotDef> = {
     chute: { reach: -0.04, y: 0.093 },
     chuteLift: CHUTE_LIFT,
   },
+  // Ba bản 3D Builds của anh Tuấn (02/01) trên cùng một đế: bốn bánh D65, bốn động cơ TT lái kiểu xe tăng. Hình lấy thẳng từ
+  // bản vẽ (scripts/cad/build-sample.mjs). Sample chỉ nhả bóng: Human Player đặt một quả vào máng, SG90 nhả tấm đẩy dây thun.
+  sample: {
+    type: 'sample', name: 'Sample',
+    size: { w: 0.244, l: 0.28, h: 0.135 },
+    drives: ['diff2'], tank4: true,
+    mech: {},
+    servos: { S3: 'Nhả bóng (SG90)' },
+    storage: 1, hpLoad: false, flag: false,
+    // Đầu cao của máng nằm trên mặt xe; bóng trượt qua mũi rồi rơi.
+    release: { y: 0.11, reach: 0.03 }, maxExtend: 0,
+  },
+  sampleLeo: {
+    type: 'sampleLeo', name: 'Sample + leo',
+    size: { w: 0.244, l: 0.28, h: 0.491 },
+    drives: ['diff2'], tank4: true,
+    mech: {},
+    servos: { S2: HOOK_LABEL_WINCH, S3: 'Nhả bóng (SG90)' },
+    storage: 1, hpLoad: false, flag: false,
+    hook: { port: 'S2', button: 'SQUARE' },
+    release: { y: 0.11, reach: 0.03 }, maxExtend: 0,
+  },
+  // Bỏ máng một bóng, gắn ba khối: gàu 16 bóng, tay cờ, cột leo. Đủ 4 động cơ và 5 servo.
+  sampleDaNang: {
+    type: 'sampleDaNang', name: 'Sample đa năng',
+    size: { w: 0.257, l: 0.291, h: 0.491 },
+    drives: ['diff2'], tank4: true,
+    mech: {},
+    servos: { S1: 'Nâng gàu (MG996R)', S2: 'Cửa kẹp cờ (SG90)', S3: 'Nghiêng gàu (SG90)', S4: 'Tay cờ (MG996R)', S5: HOOK_LABEL_WINCH },
+    storage: 16, hpLoad: false, flag: true,
+    hook: { port: 'S5', button: 'R1' },
+    release: { y: 0.1, reach: 0.05 }, maxExtend: 0,
+    hullFront: 0.1155,
+    scoop: { z: 0.0565, y: 0.1465, len: 0.16, min: (-46 * Math.PI) / 180, max: (72 * Math.PI) / 180, lip: 0.039, width: 0.165, lanes: 4 },
+    swing: { z: 0.0365, y: 0.1815, len: 0.285, side: 0.1055 },
+  },
+}
+
+/** Góc tay gàu (rad, 0 = nằm ngang tới trước) ở S1 = `frac` × 180°. */
+export const scoopAngle = (s: NonNullable<RobotDef['scoop']>, frac: number): number => s.min + (s.max - s.min) * Math.max(0, Math.min(1, frac))
+/** Phần gàu nhô khỏi mũi khung (gàu ngửa), m. */
+export function scoopOverhang(def: RobotDef, frac: number): number {
+  const s = def.scoop
+  return s ? Math.max(0, s.z + s.len * Math.cos(scoopAngle(s, frac)) + s.lip - def.size.l / 2) : 0
 }
 
 /** Góc khung lô (rad, 0 = nằm ngang tới trước) ở S1 = `frac` × 180°. */
@@ -289,12 +351,16 @@ export function portMap(cfg: RobotConfig): PortMap {
   const s360 = effectiveActuator(cfg) === 's360'
   const wheels: PortMap['wheels'] = four
     ? { L: undefined, R: undefined, FL: 'M1', FR: 'M2', RL: 'M3', RR: 'M4' }
-    : { L: 'M1', R: 'M2', FL: undefined, FR: undefined, RL: undefined, RR: undefined }
+    : { L: 'M1', R: 'M2', FL: undefined, FR: undefined, RL: def.tank4 ? 'M3' : undefined, RR: def.tank4 ? 'M4' : undefined }
   const map: PortMap = { wheels }
   if (def.mech.M3) { map.intake = s360 ? 'S4' : 'M3'; map.intakeKind = s360 ? 's360' : 'motor' }
   if (def.mech.M4) { map.lift = s360 ? 'S5' : 'M4'; map.liftKind = s360 ? 's360' : 'motor' }
   return map
 }
+
+/** Tên đế bánh để hiện cho người dùng. */
+export const driveName = (type: RobotType, d: Drive): string =>
+  ROBOTS[type].tank4 ? '4 bánh kiểu xe tăng' : { diff2: '2 bánh', omni: '4 bánh omni', mecanum: '4 bánh mecanum' }[d]
 
 const mm = (m: number): number => Math.round(m * 1000)
 
@@ -306,9 +372,9 @@ export function ruleChecks(cfg: RobotConfig, extendNow: number, armFrac = 0): { 
   const def = ROBOTS[cfg.type]
   const s360 = effectiveActuator(cfg) === 's360'
   const mechCount = Object.keys(def.mech).length
-  const motors = (cfg.drive === 'diff2' ? 2 : 4) + (s360 ? 0 : mechCount)
+  const motors = (cfg.drive === 'diff2' && !def.tank4 ? 2 : 4) + (s360 ? 0 : mechCount)
   // Móc ở cổng ngoài `servos` (Xe Cắm Cờ: S4) vẫn là một servo.
-  const hookExtra = def.hook.port in def.servos ? 0 : 1
+  const hookExtra = !def.hook || def.hook.port in def.servos ? 0 : 1
   const servos = Object.keys(def.servos).length + (s360 ? mechCount : 0) + hookExtra
   // R01 tính cả móc đã thu (0°): cần ống lồng đứng ở tâm nóc, thanh ngang chữ J vươn HOOK_TIP.reach khỏi tâm.
   const w = Math.max(def.size.w, 2 * HOOK_TIP.reach)
@@ -317,7 +383,8 @@ export function ruleChecks(cfg: RobotConfig, extendNow: number, armFrac = 0): { 
   const h = Math.max(def.size.h, hookTop(def, 0, false), def.flag ? flagEnvelope(def, 0, 0).y1 : 0)
   const startOk = Math.max(w, l) <= 0.3 + 1e-9 && h <= 0.85 + 1e-9
   // Khung lô (Lô Cuốn) đổi góc liên tục: phần vươn của nó đã nằm trong `extendNow` (RobotBody.extension), không cộng lại.
-  const chuteReach = def.tilt ? 0 : Math.max(0, chuteExit(def, armFrac)?.reach ?? 0)
+  // Gàu và tay cờ quay cũng vậy.
+  const chuteReach = def.tilt || def.scoop ? 0 : Math.max(0, chuteExit(def, armFrac)?.reach ?? 0)
   const extent = Math.max(w, l) + extendNow + armOverhang(def, armFrac) + chuteReach
   const out: { ok: boolean | 'note'; text: string }[] = [
     { ok: startOk, text: `R01 kích thước xuất phát (cả móc đã thu): ${mm(w)} × ${mm(l)} × ${mm(h)} mm (giới hạn 300 × 300 × 850 mm)` },
@@ -350,6 +417,12 @@ export function chuteExit(def: RobotDef, frac: number): { reach: number; y: numb
     const { pivotReach, pivotY, lip } = def.dump
     return { reach: pivotReach + lip * Math.sin(a), y: pivotY + lip * Math.cos(a) + BALL_R }
   }
+  if (def.scoop) {
+    // Gàu úp xuống: bóng rời môi gàu, lúc đó môi chúc 50° dưới mặt ngang.
+    const a = scoopAngle(def.scoop, frac)
+    const { z, y, len, lip } = def.scoop
+    return { reach: z + len * Math.cos(a) + lip * 0.64 - def.size.l / 2, y: Math.max(BALL_R + 0.002, y + len * Math.sin(a) - lip * 0.77 + BALL_R) }
+  }
   const c = def.chute
   if (!c) return null
   const t = def.chuteLift
@@ -377,6 +450,15 @@ export function heldSlot(def: RobotDef, n: number, extend: number, armFrac: numb
   }
   if (def.type === 'thangTruot')
     return { x: ((n % 3) - 1) * 0.0405, y: def.release.y + extend + Math.floor(n / 6) * 0.036, z: 0.108 - (Math.floor(n / 3) % 2) * 0.042 }
+  if (def.scoop) {
+    // Trong gàu ngửa: hai lớp, mỗi lớp hai hàng bốn quả; gàu đi theo tay gàu. Lòng gàu tính từ trục nghiêng.
+    const a = scoopAngle(def.scoop, armFrac)
+    return {
+      x: ((n % 4) - 1.5) * 0.041, y: def.scoop.y + def.scoop.len * Math.sin(a) - 0.008 + Math.floor(n / 8) * 0.036,
+      z: def.scoop.z + def.scoop.len * Math.cos(a) + 0.02 - (Math.floor(n / 4) % 2) * 0.041,
+    }
+  }
+  if (def.type === 'sample' || def.type === 'sampleLeo') return { x: 0.04, y: 0.074, z: -0.093 }
   if (def.type === 'cuuHoa') return { x: 0.055, y: 0.09 + n * 0.0405, z: 0 }
   return null
 }
@@ -389,11 +471,20 @@ export function armOverhang(def: RobotDef, armFrac: number): number {
   return def.arm ? Math.max(0, (def.flagGrip ?? 0) + armFrac * def.arm.reach) : 0
 }
 
+/** Tay cờ quay ở S4 = `frac` × 180°: đầu kẹp cách tâm xe `z` tới trước, cao `y` (m); `a` = góc tay (rad, 0 = nằm ngang). */
+export function swingTip(s: NonNullable<RobotDef['swing']>, frac: number): { z: number; y: number; a: number } {
+  const a = (1 - Math.max(0, Math.min(1, frac))) * (Math.PI / 2)
+  return { z: s.z + s.len * Math.cos(a), y: s.y + s.len * Math.sin(a), a }
+}
+
 /**
  * Lá Cờ vẽ trên hình (view/robotModels.ts makeFlag dùng chung số này), m: đế trụ bán kính `baseR` cao `baseH`, cột `pole`,
  * lá `clothW` × `clothH` treo về phía +x của cột. Đang kẹp: đáy đế dưới điểm kẹp `gripDrop` (nửa má kẹp 18 mm).
  */
 export const FLAG_SHAPE = { baseR: 0.021, baseH: 0.045, pole: 0.135, clothW: 0.09, clothH: 0.06, gripDrop: 0.009 }
+
+/** Tay cờ quay kẹp vào cán, ngay trên đế cờ: đáy đế dưới điểm kẹp chừng này (bản vẽ Sample đa năng), m. */
+const SWING_DROP = 0.06
 
 /**
  * Hộp bao lá cờ đang kẹp (đế + cột + lá) trong hệ toạ độ hình robot (gốc tâm xe trên sàn, mũi +z, ngang x), m — R166:
@@ -402,6 +493,16 @@ export const FLAG_SHAPE = { baseR: 0.021, baseH: 0.045, pole: 0.135, clothW: 0.0
 export function flagEnvelope(def: RobotDef, extend: number, armFrac: number): { x0: number; x1: number; z0: number; z1: number; y1: number } {
   const g = localGripPoint(def, extend, armFrac)
   const F = FLAG_SHAPE
+  if (def.swing) {
+    // Cờ quay theo tay: tay đứng thì cán cờ nằm ngang chỉ về đuôi; lá nằm trong mặt phẳng đứng, sát bên tay.
+    const { a } = swingTip(def.swing, armFrac)
+    const ends = [-SWING_DROP, F.baseH + F.pole - SWING_DROP].map((t) => ({ z: g.z - t * Math.sin(a), y: g.y + t * Math.cos(a) }))
+    return {
+      x0: g.x - F.baseR, x1: g.x + F.baseR,
+      z0: Math.min(...ends.map((e) => e.z)) - F.baseR * Math.cos(a), z1: Math.max(...ends.map((e) => e.z)) + F.baseR * Math.cos(a),
+      y1: Math.max(...ends.map((e) => e.y)) + F.baseR * Math.sin(a),
+    }
+  }
   return {
     x0: g.x - F.baseR, x1: g.x + Math.max(F.baseR, F.clothW),
     z0: g.z - F.baseR, z1: g.z + F.baseR,
@@ -411,6 +512,10 @@ export function flagEnvelope(def: RobotDef, extend: number, armFrac: number): { 
 
 /** Điểm kẹp cờ trong hệ toạ độ của hình robot (gốc tâm xe trên sàn, mũi +z), m — như RobotBody.gripPoint. */
 export function localGripPoint(def: RobotDef, extend: number, armFrac: number): { x: number; y: number; z: number } {
+  if (def.swing) {
+    const t = swingTip(def.swing, armFrac)
+    return { x: -def.swing.side, y: t.y, z: t.z }
+  }
   const axis = LIFT_AXIS[def.type]
   const up = axis === 'up' ? extend : 0
   const arm = armFrac * (def.arm?.reach ?? 0)

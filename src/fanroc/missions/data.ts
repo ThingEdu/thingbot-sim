@@ -26,7 +26,7 @@ const MAKER = defaultConfig('maker') // Mẫu Maker 2 bánh: M1 bánh trái, M2 
 /** Nhiệm vụ 10: Xe Cắm Cờ (luật V4 chỉ xe này còn cắm cờ). */
 const CO = defaultConfig('co')
 /** Cổng servo của móc leo xà Mẫu Maker ("S2") — chữ của nhiệm vụ 11 lấy từ đây, không gõ tay. */
-const HOOK = ROBOTS[MAKER.type].hook.port
+const HOOK = ROBOTS[MAKER.type].hook!.port
 const deg = (d: number) => (d * Math.PI) / 180
 
 // ---------- Hộp công cụ ----------

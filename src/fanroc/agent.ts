@@ -11,7 +11,7 @@ import type { Match } from './match.ts'
 import type { HumanPlayer } from './human.ts'
 import { FIELD, LADDER, MATCH_S, MOUNTAINS, MOUNTAIN_FOOT, ZONES, toMountain, type Rect } from './layout.ts'
 import { NEUTRAL, type PortValues } from './ports.ts'
-import { LIFT_AXIS, portMap, type PortMap, type RobotConfig } from './robots.ts'
+import { LIFT_AXIS, portMap, type PortMap, type RobotConfig, type RobotDef, scoopOverhang } from './robots.ts'
 import { HOOK, barYaw, ladderLen, pointAt, project, slideRange, type Climb } from './ladder.ts'
 
 export type Skill = 'easy' | 'medium' | 'hard'
@@ -108,6 +108,12 @@ const TURN_CLEAR = 0.2
 const DROP_EXTEND = [0, 0.02, 0.08]
 /** Mức nâng giỏ Thang Trượt để bóng rơi vào Rãnh 1 / 2 / 3 khi mũi xe chạm gờ (đo trên sân, 26/12). */
 const DROP_LIFT = [0, 0.03, 0.18]
+/** Tay gàu Sample đa năng (S1 / 180) để bóng rơi vào Rãnh 1 / 2 / 3 khi mũi xe chạm gờ (đo trên sân 02/01; gàu đổ cả lượt
+ * nên bóng tản sang rãnh bên cạnh), và khi đổ ở Khu Chữa Cháy. */
+const SCOOP_FRAC = [1, 0.35, 0.5]
+/** Gàu hạ: miệng gàu cách mặt rào ít hơn chừng này thì lùi xe ra, m. */
+const SCOOP_WALL = 0.025
+const SCOOP_FIRE = 0.35
 /** Servo nâng cửa lồng (S1 / 180) để bóng rơi vào Rãnh 1 / 2 / 3 khi mũi xe chạm gờ (đo trên sân với Maker Nâng). */
 const CHUTE_FRAC = [0, 0.67, 1]
 /** Cắm cờ: tiến vào mặt 0 của núi (lỗ cờ lệch về phía này) theo đường thẳng qua lỗ; thử lại với các góc lệch (rad). */
@@ -508,7 +514,7 @@ type Task =
   | { kind: 'idle'; t: number }
 
 /** hook = góc servo móc leo xà (độ, 180 giơ / 0 hạ), ghi ra cổng `def.hook.port`. */
-type Cmd = { fwd: number; turn: number; intake: boolean; lift: -1 | 0 | 1; s1: boolean; chute: number; plant: boolean; release: boolean; sel: 'o' | 'g'; hook: number }
+type Cmd = { fwd: number; turn: number; intake: boolean; lift: -1 | 0 | 1; s1: boolean; chute: number; scoop: number; plant: boolean; release: boolean; sel: 'o' | 'g'; hook: number }
 
 export class Agent {
   readonly robot: RobotBody
@@ -556,7 +562,7 @@ export class Agent {
   }
 
   private static idleCmd(): Cmd {
-    return { fwd: 0, turn: 0, intake: false, lift: -1, s1: false, chute: 0, plant: false, release: false, sel: 'o', hook: 0 }
+    return { fwd: 0, turn: 0, intake: false, lift: -1, s1: false, chute: 0, scoop: 1, plant: false, release: false, sel: 'o', hook: 0 }
   }
 
   /** Nhiệm vụ hiện tại (để hiển thị / gỡ lỗi). */
@@ -642,7 +648,7 @@ export class Agent {
   }
 
   private get hasIntake(): boolean {
-    return this.ports.intake !== undefined
+    return this.ports.intake !== undefined || this.robot.def.scoop !== undefined
   }
 
   private get capacity(): number {
@@ -683,7 +689,7 @@ export class Agent {
   /** Kế hoạch leo của robot này (theo mức và ô); null khi mức không leo. */
   get climbPlan(): ClimbPlan | null {
     const level = this.S.climbTarget
-    if (level === 'none') return null
+    if (level === 'none' || !this.robot.def.hook) return null
     const r = this.robot
     const { l, w } = r.def.size
     return fitClimbPlan(CLIMB_PLAN[level][r.slot], slideRange(r.alliance, l / 2, l / 2, w / 2).max)
@@ -750,7 +756,7 @@ export class Agent {
       if (view.match.flags[m] || this.giveUp.has(m)) return
       const owner = b.flag.get(m)
       if (owner && owner !== this) return
-      const face = this.face(m, 0)
+      const face = this.flagFace(m)
       if (!face) return
       const c = this.travel(face) + (this.skill === 'easy' ? this.rnd() * 4 : 0)
       if (c < bestCost) {
@@ -759,6 +765,16 @@ export class Agent {
       }
     })
     return best
+  }
+
+  /** Điểm chờ cắm cờ trước mặt 0, dời sang trái nếu kẹp cờ lệch phải (`swing.side`). */
+  private flagFace(m: number, offset = 0): Vec2 | null {
+    const p = this.face(m, 0, offset)
+    const side = this.robot.def.swing?.side ?? 0
+    if (!p || !side) return p
+    const a = MOUNTAINS[m].yaw + offset
+    const q = { x: p.x - Math.cos(a) * side, z: p.z + Math.sin(a) * side }
+    return mountainClearance(q.x, q.z) >= TURN_CLEAR && wallClearance(q.x, q.z) >= TURN_CLEAR ? q : p
   }
 
   /** Điểm chờ trước mặt `k` (0..3, mặt 0 = mặt có lỗ cờ lệch về) của núi m, xoay thêm `offset` rad; null nếu bị chặn. */
@@ -804,7 +820,7 @@ export class Agent {
     // Rãnh với tới được: robot có thanh trượt vươn tới trước (DROP_EXTEND), giỏ nâng (DROP_LIFT) hoặc servo nâng cửa lồng (CHUTE_FRAC) mới đổ
     // được Rãnh 2 / 3; còn lại (vd. Mẫu Maker: lồng không nâng hạ) thả ở rãnh mũi xe chạm — Rãnh 1.
     const def = this.robot.def
-    const reach = LIFT_AXIS[def.type] === 'forward' || def.chuteLift || def.ramp ? [0, 1, 2] : [0]
+    const reach = LIFT_AXIS[def.type] === 'forward' || def.chuteLift || def.ramp || def.scoop ? [0, 1, 2] : [0]
     let best: Task | null = null
     let bestV = -Infinity
     for (let m = 0; m < MOUNTAINS.length; m++) {
@@ -1075,6 +1091,8 @@ export class Agent {
     const d = dist(r.pose, q)
     this.cmd.sel = t.color
     this.cmd.intake = this.mouthOk(view, t.color)
+    // Gàu: hạ xuống khi đã gần bóng, giữa đường thì thu gàu cho gọn.
+    if (r.def.scoop && this.cmd.intake && d < 0.5) this.cmd.scoop = 0
     if (d > 0.5) {
       this.goTo(view, q, 0.3, false)
       return
@@ -1141,7 +1159,7 @@ export class Agent {
         t.phase = 'go'
         t.t = 0
         t.offset = FLAG_OFFSETS[t.tries % FLAG_OFFSETS.length]
-        const face = this.face(t.m, 0, t.offset)
+        const face = this.flagFace(t.m, t.offset)
         if (face) t.face = face
       }
       return
@@ -1151,8 +1169,8 @@ export class Agent {
     this.cmd.s1 = true // Xe Cắm Cờ vươn tay cờ (S1); luật V4: họ Maker không còn mang cờ
     const g = r.gripPoint()
     const d = Math.hypot(g.x - h.x, g.z - h.z)
-    const ready = r.extend >= r.def.maxExtend - 1e-6 && (r.def.arm?.reach ? r.armFrac > 0.99 : true)
-    this.pushTo(h, CMD_SLOW, false)
+    const ready = r.extend >= r.def.maxExtend - 1e-6 && (r.def.arm?.reach ? r.armFrac > 0.99 : true) && (!r.def.swing || r.swingFrac > 0.99)
+    this.pushTo(this.flagAim(h), CMD_SLOW, false)
     if (r.lastMessage) {
       // R16: lỗ có bóng — bỏ núi này.
       this.giveUp.add(t.m)
@@ -1173,6 +1191,18 @@ export class Agent {
       t.phase = 'back'
       t.t = 0
     }
+  }
+
+  /** Điểm mũi xe nhắm tới khi cắm cờ: kẹp lệch phải `swing.side` thì nhắm lệch trái lỗ cờ đúng chừng đó. */
+  private flagAim(h: Vec2): Vec2 {
+    const side = this.robot.def.swing?.side ?? 0
+    if (!side) return h
+    const p = this.robot.pose
+    const dx = h.x - p.x
+    const dz = h.z - p.z
+    // Quay hướng nhìn lỗ sang trái một góc sao cho lỗ cách trục xe đúng `side` về bên phải.
+    const a = Math.asin(Math.min(1, side / Math.max(1e-6, Math.hypot(dx, dz))))
+    return { x: p.x + dx * Math.cos(a) + dz * Math.sin(a), z: p.z + dz * Math.cos(a) - dx * Math.sin(a) }
   }
 
   private abandonFlag(t: Extract<Task, { kind: 'flag' }>): void {
@@ -1212,6 +1242,7 @@ export class Agent {
       // Chỉ robot có thanh trượt vươn tới trước mới đẩy điểm xả ra các rãnh xa; còn lại thả ở rãnh mũi xe chạm.
       const want = LIFT_AXIS[r.def.type] === 'forward' ? DROP_EXTEND[k] : r.def.ramp ? DROP_LIFT[k] : 0
       if (r.def.chuteLift) this.cmd.chute = CHUTE_FRAC[k]
+      if (r.def.scoop) this.cmd.scoop = SCOOP_FRAC[k]
       const err = want - r.extend
       this.cmd.lift = this.ports.lift ? (err > 0.004 ? 1 : err < -0.004 ? -1 : 0) : 0
       const okColor = out === 'g' || (t.anyColor && this.carried() > 0)
@@ -1223,7 +1254,7 @@ export class Agent {
       // Một bóng vừa ra ⇒ bóng sau theo rãnh kế tiếp trong kế hoạch.
       if (this.carried() < this.dropCount) t.plan.shift()
       this.dropCount = this.carried()
-      if (this.cmd.lift === 0) this.cmd.release = true
+      if (this.cmd.lift === 0 && (!r.def.scoop || Math.abs(r.armFrac - this.cmd.scoop) < 0.02)) this.cmd.release = true
       return
     }
     this.cmd.fwd = r.def.chuteBehind ? CMD_SLOW : -CMD_SLOW
@@ -1250,6 +1281,10 @@ export class Agent {
       return
     }
     const out = this.nextOut('o')
+    if (r.def.scoop) {
+      this.cmd.scoop = SCOOP_FIRE
+      if (Math.abs(r.armFrac - SCOOP_FIRE) > 0.02 && this.carried() > 0 && t.t < 10) return
+    }
     if ((out === 'o' || (t.anyColor && this.carried() > 0)) && t.t < 10) this.cmd.release = true
     else this.setTask(null)
   }
@@ -1605,6 +1640,7 @@ export class Agent {
   private toPorts(): PortValues {
     const c = this.cmd
     const r = this.robot
+    if (r.def.scoop) this.guardScoop(r.def)
     const out: PortValues = { ...NEUTRAL }
     const L = wheelCmd(c.fwd - c.turn)
     const R = wheelCmd(c.fwd + c.turn)
@@ -1612,6 +1648,8 @@ export class Agent {
     if (this.cfg.drive === 'diff2') {
       out[w.L!] = L
       out[w.R!] = R
+      if (w.RL) out[w.RL] = L
+      if (w.RR) out[w.RR] = R
     } else {
       out[w.FL!] = L
       out[w.RL!] = L
@@ -1629,13 +1667,35 @@ export class Agent {
     }
     if (r.def.chuteLift) out.S1 = Math.round(c.chute * 180)
     else if (r.def.dump) out.S1 = c.release ? r.def.dump.full : 0
+    else if (r.def.scoop) out.S1 = Math.round(c.scoop * 180)
     else if (r.def.servos.S1) out.S1 = c.s1 ? 180 : 0
     if (r.def.flag) out.S2 = c.plant ? 30 : 150
     else if (r.compartments) out.S2 = c.sel === 'g' ? 150 : 30
     out.S3 = c.release ? 150 : 30
     // Cổng móc leo xà chỉ do việc leo điều khiển: ghi sau cùng nên không lệnh servo nào khác (vd. S1 của Xe Phân Loại,
     // S2 kẹp cờ) đè lên được.
-    out[r.def.hook.port] = c.hook
+    if (r.def.swing) out.S4 = c.s1 ? 180 : 0
+    if (r.def.hook) out[r.def.hook.port] = c.hook
     return out
+  }
+
+  /**
+   * Gàu xúc gần rào: giữa lúc nâng / hạ, gàu nằm ngang nhô ra xa nhất. Chỗ nào lúc đó thò ra ngoài rào (S02) thì giữ nguyên
+   * gàu (đang hạ thì để hạ, đang thu thì để thu) và lùi xe khi miệng gàu đã sát rào.
+   */
+  private guardScoop(def: RobotDef): void {
+    const r = this.robot
+    const c = this.cmd
+    const f = { x: -Math.sin(r.pose.yaw), z: -Math.cos(r.pose.yaw) }
+    const front = r.footprint().slice(0, 2)
+    const s = def.scoop!
+    const more = s.z + s.len + s.lip - def.size.l / 2 - scoopOverhang(def, r.armFrac)
+    if (front.every((p) => wallClearance(p.x + f.x * more, p.z + f.z * more) > 0.01)) return
+    if (r.armFrac < 0.15) c.scoop = 0
+    else if (r.armFrac > 0.85) c.scoop = 1
+    if (r.armFrac < 0.85 && front.some((p) => wallClearance(p.x, p.z) < SCOOP_WALL)) {
+      c.fwd = -CMD_SLOW
+      c.turn = 0
+    }
   }
 }

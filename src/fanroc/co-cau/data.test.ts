@@ -163,8 +163,8 @@ test('nhiệm vụ m06 quay tới 115°', () => {
   assert.ok(q && q.kieu === 'quayToi' && q.joint === 'lat' && Math.abs(q.giaTri - deg(115)) < 1e-6);
 });
 
-test('7 robot mẫu đúng id, video rỗng hoặc https', () => {
-  assert.deepEqual(ROBOTS7.map((r) => r.id), ['pushbot', 'mau1', 'mau2', 'mau3', 'linhCuuHoa', 'nguoiTrongRung', 'leoNui']);
+test('10 robot mẫu đúng id, 3 bản Sample đứng đầu, video rỗng hoặc https', () => {
+  assert.deepEqual(ROBOTS7.map((r) => r.id), ['sample', 'sampleLeo', 'sampleDaNang', 'pushbot', 'mau1', 'mau2', 'mau3', 'linhCuuHoa', 'nguoiTrongRung', 'leoNui']);
   for (const r of ROBOTS7) {
     assert.ok(r.video === '' || r.video.startsWith('https://'), r.id);
     assert.ok(r.ten && r.manhNhat && r.sucChua && r.nang && r.luuY, r.id);

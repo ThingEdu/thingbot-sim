@@ -64,7 +64,7 @@ export function blend(a: Snapshot, b: Snapshot, k: number): Snapshot {
   ia.forEach((i, n) => i >= 0 && ib[n] >= 0 && mix(nums, a.nums, i, b.nums, ib[n], m, false))
   const robots = a.robots.map((r, i) => {
     const s = b.robots[i]
-    return { ...r, extend: lerp(r.extend, s.extend, m), armFrac: lerp(r.armFrac, s.armFrac, m), hookDeg: lerp(r.hookDeg, s.hookDeg, m) }
+    return { ...r, extend: lerp(r.extend, s.extend, m), armFrac: lerp(r.armFrac, s.armFrac, m), swingFrac: lerp(r.swingFrac, s.swingFrac, m), hookDeg: lerp(r.hookDeg, s.hookDeg, m) }
   })
   return { ...a, robots, nums }
 }

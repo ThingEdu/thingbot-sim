@@ -365,3 +365,15 @@ test('ba mẫu 26/12 (1 trận Khó, robot máy lái, đội hình trộn): Than
   assert.ok(high >= 10, `${high} bóng xanh ở Rãnh 2–3`)
   assert.deepEqual([...r.tally.climbs.red, ...r.tally.climbs.blue], ['water', 'water', 'water', 'water'])
 })
+
+test('ba mẫu Sample 02/01 (1 trận Khó, robot máy lái): Sample đa năng cắm cờ, đổ được Rãnh 2–3, gàu không thò qua rào liên tục; robot có móc leo tới Nước', async () => {
+  const cfgs = (['sampleDaNang', 'sample', 'sampleDaNang', 'sampleLeo'] as const).map((type): RobotConfig => ({ type, drive: 'diff2', actuator: 'tt' }))
+  const r = await playAgents({ cfgs, skills: ['hard', 'hard', 'hard', 'hard'], teams: TEAMS, seed: 1, order: ORDER })
+  const high = r.tally.mtn.reduce((s, tiers) => s + tiers[1].g + tiers[2].g, 0)
+  const out = r.matchObj.events.filter((e) => e.text.includes('S02')).length
+  console.log(`Sample đa năng + Sample / Sample đa năng + Sample leo: ${r.match}; ${high} bóng xanh ở Rãnh 2–3; ${out} thẻ S02`)
+  assert.ok(high >= 10, `${high} bóng xanh ở Rãnh 2–3`)
+  assert.equal(r.matchObj.flags.filter(Boolean).length, 2)
+  assert.ok(out <= 3, `${out} thẻ S02`)
+  assert.deepEqual([...r.tally.climbs.red, ...r.tally.climbs.blue], ['water', 'none', 'water', 'water'])
+})

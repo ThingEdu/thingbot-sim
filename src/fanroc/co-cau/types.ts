@@ -72,6 +72,8 @@ export interface Robot7 {
   manhNhat: string;
   sucChua: string;
   nang: string;
+  /** Động cơ và servo; bỏ trống thì thẻ không hiện dòng này. */
+  dongCo?: string;
   luuY: string;
   modules: number[];
   video: string;

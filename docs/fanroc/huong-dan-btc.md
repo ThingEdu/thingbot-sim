@@ -165,7 +165,7 @@ Workshop cơ cấu là chỗ xem, tháo, lắp và quay thử 10 module cơ cấ
 2. Ở màn chính hiện ô **Thiết kế**. Không thấy ô này nghĩa là chưa đăng nhập, tài khoản không phải mentor, hoặc đang ở app desktop.
 3. Chọn một module ở cột trái. Có 4 chế độ: **Xem** (xoay, phóng, bấm chi tiết để xem tên, vật liệu, số lượng), **Rã** (kéo thanh để tách rời các chi tiết, có bảng chi tiết), **Ghép** (chọn chi tiết lắp tiếp theo, máy báo sai thứ tự) và **Chạy** (quay tay quay, xem góc / độ dịch sống).
 4. Mỗi module có một **nhiệm vụ**: rã hết cỡ, ghép đủ, quay tới góc yêu cầu và trả lời câu hỏi. Làm đủ thì hiện ✓ cạnh tên module. Dấu ✓ lưu trong trình duyệt của máy đó, đổi máy hoặc xoá dữ liệu trình duyệt thì mất.
-5. Mục **7 robot mẫu** ở cuối cột trái: mỗi robot một thẻ (mạnh nhất, sức chứa, nặng, lưu ý, dùng module nào). Thẻ nào chưa có video thì ghi «Video đang làm».
+5. Mục **10 robot mẫu** ở cuối cột trái: mỗi robot một thẻ (mạnh nhất, sức chứa, nặng, động cơ, lưu ý, dùng module nào). Ba thẻ đầu dùng chung một đế: **Sample** (chỉ nhả bóng), **Sample + leo** (thêm một servo để leo xà) và **Sample đa năng** (gàu xúc bóng, tay cắm cờ, cột leo). Thẻ nào chưa có video thì ghi «Video đang làm».
 6. **Hỏi Cú Mentor** (khung bên phải): hỏi về module hoặc chi tiết đang mở. Hỏi từng câu một, tối đa 600 ký tự, tối đa 6 câu mỗi phút. Nếu máy chủ chưa bật Cú thì khung này không hiện. Cú có thể trả lời sai, mentor cần kiểm lại với bản vẽ.
 
 ## Bảng kiểm nhanh sáng thi

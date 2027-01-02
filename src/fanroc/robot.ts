@@ -8,9 +8,9 @@
 // Copyright (c) 2026 Khussein); viết lại cho đế ThingBot, không chép nguyên văn.
 import RAPIER from '@dimforge/rapier3d-compat'
 import type { FanrocWorld } from './world.ts'
-import { HOLE, PEAK_Y, START_POSES, type Alliance, type Pose } from './layout.ts'
+import { BALL_R, HOLE, PEAK_Y, START_POSES, type Alliance, type Pose } from './layout.ts'
 import { servo360, type PortValues } from './ports.ts'
-import { armOverhang, chuteExit, LIFT_AXIS, tiltAngle, rackExtent, rackOverhang, ROBOTS, portMap, type PortMap, type RobotConfig, type RobotDef } from './robots.ts'
+import { armOverhang, chuteExit, LIFT_AXIS, tiltAngle, rackExtent, rackOverhang, ROBOTS, scoopOverhang, swingTip, portMap, type PortMap, type RobotConfig, type RobotDef } from './robots.ts'
 import { barYaw, climbOf, HOOK, pointAt, slideRange, stepClimb, type Climb, type ClimbState, type SlideRange } from './ladder.ts'
 
 export type Vec2 = { x: number; z: number }
@@ -36,6 +36,9 @@ const RELEASE_V = 0.2
 const TILT_INTAKE = (15 * Math.PI) / 180
 /** Tốc độ quay khung lô, phần của 180° mỗi giây. */
 const TILT_RATE = 1.4
+/** Gàu xúc được khi tay gàu hạ tới phần này của 180° (môi gàu gần sát sân) và xe tiến nhanh hơn SCOOP_V, m/s. */
+const SCOOP_DOWN = 0.08
+const SCOOP_V = 0.03
 /** Servo: ≥ 90° là đóng kẹp / mở cửa xả / chọn ngăn xanh. */
 const SERVO_ON = 90
 /** Đầu cờ cách tâm lỗ (theo phương ngang) ≤ FLAG_SNAP ⇒ cắm được. */
@@ -81,6 +84,8 @@ export class RobotBody {
   lastMessage: string | null = null
   /** Tay kẹp cờ (S1 / 180, 0…1); S1 null giữ giá trị lệnh gần nhất. */
   armFrac = 0
+  /** Tay cờ quay của Sample đa năng (S4 / 180, 0…1); robot khác luôn 0 (tay cờ của Xe Cắm Cờ là `armFrac`). */
+  swingFrac = 0
   onFlag?: (mountain: number) => void
   /** Trạng thái leo Thang Cứu Hỏa (luật V4): đứng sàn hay đang treo trên thanh nào, ở chỗ bám `s`. */
   climb: ClimbState = { mode: 'floor', bar: null, s: 0 }
@@ -110,16 +115,17 @@ export class RobotBody {
     this.ports = portMap(cfg)
     this.hasFlag = this.def.flag
     // Khung lô xuất phát dựng đứng (trong khung 300 mm).
-    if (this.def.tilt) this.armFrac = 1
+    if (this.def.tilt || this.def.scoop) this.armFrac = 1
     this.compartments = cfg.type === 'sort' ? { o: [], g: [] } : null
     const { w, l, h } = this.def.size
+    const front = this.def.hullFront ?? l / 2
     const rapier = world.rapier
     this.body = rapier.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic().enabledRotations(false, true, false).setCanSleep(false),
     )
     rapier.createCollider(
-      RAPIER.ColliderDesc.cuboid(w / 2, h / 2, l / 2)
-        .setTranslation(0, h / 2, 0)
+      RAPIER.ColliderDesc.cuboid(w / 2, h / 2, (front + l / 2) / 2)
+        .setTranslation(0, h / 2, (l / 2 - front) / 2)
         .setMass(MASS)
         // Bám đường do bộ điều khiển vận tốc lo, thân trượt tự do; không nảy.
         .setFriction(0)
@@ -128,6 +134,20 @@ export class RobotBody {
         .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Min),
       this.body,
     )
+    if (this.def.scoop && front < l / 2) {
+      // Gàu đang thu nhô ra trên cao: chạm rào (cao 298 mm) nhưng không chạm gờ núi (cao nhất 125 mm).
+      const y0 = this.def.scoop.y
+      rapier.createCollider(
+        RAPIER.ColliderDesc.cuboid(w / 2, (h - y0) / 2, (l / 2 - front) / 2)
+          .setTranslation(0, (h + y0) / 2, -(front + l / 2) / 2)
+          .setMass(0)
+          .setFriction(0)
+          .setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+          .setRestitution(0)
+          .setRestitutionCombineRule(RAPIER.CoefficientCombineRule.Min),
+        this.body,
+      )
+    }
     this.setPose(START_POSES[alliance][slot])
   }
 
@@ -173,6 +193,11 @@ export class RobotBody {
 
   /** Phần nhô ra trước mũi xe (vươn + tay kẹp, hoặc cửa lồng nâng bằng servo vượt mũi khung), m. */
   get forwardExtension(): number {
+    // Gàu và tay cờ nằm cạnh nhau: tính phần nhô xa nhất.
+    if (this.def.scoop) {
+      const flag = this.def.swing ? swingTip(this.def.swing, this.swingFrac).z - this.def.size.l / 2 : 0
+      return Math.max(0, flag, scoopOverhang(this.def, this.armFrac))
+    }
     const rack = this.def.rack?.forward ? this.rackOver : 0
     const ramp = this.def.ramp && this.gateOpen ? this.def.release.reach : 0
     return this.forwardExtend + rack + ramp + armOverhang(this.def, this.armFrac) + (this.def.chuteBehind ? 0 : Math.max(0, chuteExit(this.def, this.armFrac)?.reach ?? 0))
@@ -215,6 +240,10 @@ export class RobotBody {
 
   /** Điểm kẹp cờ: `flagGrip` (lúc tay thu, trong thân — R166) hay như điểm xả, cộng phần tay kẹp S1 (R17). */
   gripPoint(): { x: number; y: number; z: number } {
+    if (this.def.swing) {
+      const t = swingTip(this.def.swing, this.swingFrac)
+      return this.along(t.z, t.y, this.def.swing.side)
+    }
     const up = this.armFrac * (this.def.arm?.up ?? 0)
     const y = this.def.release.y + this.liftUp + up
     return this.ahead((this.def.flagGrip ?? this.def.release.reach) + this.forwardExtend + this.armReach, y)
@@ -258,12 +287,17 @@ export class RobotBody {
     if (this.climb.mode === 'floor') this.drive(ports, dt)
     this.lift(ports, dt)
     this.intake(ports)
+    this.scoopIn(ports)
     this.release(ports, dt)
     if (ports.S1 !== null) {
       const goal = Math.max(0, Math.min(1, ports.S1 / 180))
       // Khung lô / thùng bóng nặng: MG996R quay hết 180° mất ~0,7 s, không nhảy tức thì như tay kẹp nhẹ.
-      const step = this.def.tilt || this.def.dump ? TILT_RATE * dt : Infinity
+      const step = this.def.tilt || this.def.dump || this.def.scoop ? TILT_RATE * dt : Infinity
       this.armFrac += Math.max(-step, Math.min(step, goal - this.armFrac))
+    }
+    if (this.def.swing && ports.S4 !== null) {
+      const goal = Math.max(0, Math.min(1, ports.S4 / 180))
+      this.swingFrac += Math.max(-TILT_RATE * dt, Math.min(TILT_RATE * dt, goal - this.swingFrac))
     }
     this.flag(ports)
   }
@@ -273,6 +307,7 @@ export class RobotBody {
    * thành kinematic, rủ ở HOOK.hangY, quay theo thanh; đang treo ⇒ trượt theo chỗ bám; rơi ⇒ trả về dynamic.
    */
   private hang(ports: PortValues, dt: number): void {
+    if (!this.def.hook) return // Sample: không có cơ cấu leo
     const cmd = ports[this.def.hook.port]
     if (cmd !== null) this.hookDeg = cmd
     const p = this.pose
@@ -321,8 +356,11 @@ export class RobotBody {
   }
 
   private wheel(ports: PortValues, key: keyof PortMap['wheels']): number {
-    const p = this.ports.wheels[key]
-    return p ? ttFraction(ports[p] ?? 0) * V_MAX : 0
+    const at = (p: keyof PortValues | undefined) => (p ? ttFraction(ports[p] ?? 0) * V_MAX : 0)
+    const w = this.ports.wheels
+    // Xe tăng 4 động cơ: hai bánh một bên cùng kéo, tốc độ bên đó là trung bình của hai.
+    if (this.def.tank4 && (key === 'L' || key === 'R')) return (at(w[key]) + at(key === 'L' ? w.RL : w.RR)) / 2
+    return at(w[key])
   }
 
   private drive(ports: PortValues, dt: number): void {
@@ -404,6 +442,26 @@ export class RobotBody {
     })
   }
 
+  /** Gàu xúc: gàu hạ sát sân, đang ngửa và xe đang tiến thì bóng trước môi gàu lăn vào lòng gàu. */
+  private scoopIn(ports: PortValues): void {
+    const s = this.def.scoop
+    if (!s || this.armFrac > SCOOP_DOWN || (ports.S3 ?? 0) >= SERVO_ON) return
+    const t = this.body.translation()
+    const v = this.body.linvel()
+    const { f, r } = this.axes()
+    if (v.x * f.x + v.z * f.z < SCOOP_V) return
+    const near = this.def.hullFront ?? this.def.size.l / 2
+    const far = this.def.size.l / 2 + scoopOverhang(this.def, this.armFrac) + BALL_R
+    this.world.balls.forEach((b, i) => {
+      if (b.st !== 'field' || !b.body) return
+      const q = b.body.translation()
+      const a = (q.x - t.x) * f.x + (q.z - t.z) * f.z
+      const side = (q.x - t.x) * r.x + (q.z - t.z) * r.z
+      if (a < near || a > far || Math.abs(side) > s.width / 2 || q.y - t.y > MOUTH_H) return
+      this.take(i)
+    })
+  }
+
   private release(ports: PortValues, dt: number): void {
     // Ruling R33: chỉ robot có cửa xả S3 mới xả bóng theo lệnh S3 (Xe Ủi không có S3). Lô Cuốn: lô quay ra là nhả bóng.
     // Thùng Lật: thùng nghiêng quá góc `dump.open` là bóng lăn ra, không có cửa.
@@ -425,15 +483,16 @@ export class RobotBody {
       if (i !== undefined) this.stored.splice(this.stored.indexOf(i), 1)
     } else i = this.stored.shift()
     if (i === undefined) return
-    this.releaseWait = dump ? RELEASE_EVERY / dump.lanes : RELEASE_EVERY
+    const pour = dump ?? this.def.scoop
+    this.releaseWait = pour ? RELEASE_EVERY / pour.lanes : RELEASE_EVERY
     const { f } = this.axes()
     const v = this.body.linvel()
     const out = this.def.chuteBehind ? -RELEASE_V : RELEASE_V // bóng lăn ra phía cửa ra (đuôi với Mẫu Maker)
     let at = this.releasePoint()
-    if (dump) {
-      const pitch = dump.width / dump.lanes
-      at = this.ahead(chuteExit(this.def, this.armFrac)!.reach, at.y - this.body.translation().y, (this.lane - (dump.lanes - 1) / 2) * pitch)
-      this.lane = (this.lane + 1) % dump.lanes
+    if (pour) {
+      const pitch = pour.width / pour.lanes
+      at = this.ahead(chuteExit(this.def, this.armFrac)!.reach, at.y - this.body.translation().y, (this.lane - (pour.lanes - 1) / 2) * pitch)
+      this.lane = (this.lane + 1) % pour.lanes
     }
     this.world.placeBall(i, at, { x: v.x + f.x * out, y: 0, z: v.z + f.z * out })
   }

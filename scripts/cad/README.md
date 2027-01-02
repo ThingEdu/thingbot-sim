@@ -14,3 +14,12 @@ node build-maker.mjs "../onshape/asm__vào xem cái này.gltf" <kho>/src/fanroc/
 Công cụ gom chi tiết theo nhóm chuyển động (thân, 4 bánh, thanh răng, tay vòng), bỏ dây kéo / bóng mẫu / linh kiện tí
 hon, hàn đỉnh, giảm tam giác (~195k → ~26k) và lượng tử hoá toạ độ (0,02 mm). Hệ toạ độ ra: mm, gốc giữa cả cụm robot
 lúc thu trên sàn, +z mũi xe (phía lồng ống), y lên, +x bên trái.
+
+## Ba mẫu Sample
+
+`src/fanroc/assets/robot-sample.json` (Sample, Sample + leo, Sample đa năng) dựng từ ba bản thiết kế 3D của anh Tuấn
+(tệp `project/preview.mesh.txt` tải từ từng thiết kế, không nằm trong kho). Cũng là tài sản riêng như trên.
+
+```bash
+node scripts/cad/build-sample.mjs <sample.txt> <sample-leo.txt> <sample-da-nang.txt> src/fanroc/assets/robot-sample.json
+```

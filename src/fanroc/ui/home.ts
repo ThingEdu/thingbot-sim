@@ -6,7 +6,7 @@
 import type { Skill } from '../agent.ts'
 import type { Alliance } from '../layout.ts'
 import { V_MAX } from '../robot.ts'
-import { armOverhang, ROBOTS, type Drive, type RobotConfig, type RobotType } from '../robots.ts'
+import { armOverhang, driveName, ROBOTS, swingTip, type Drive, type RobotConfig, type RobotType } from '../robots.ts'
 import { icon } from './icons.ts'
 import { STATUS_H } from './shell.ts'
 import { brandStrip } from './brand.ts'
@@ -85,13 +85,12 @@ export interface RobotStats {
   flagText: string
 }
 
-const DRIVE_NAME: Record<Drive, string> = { diff2: '2 bánh', omni: '4 bánh omni', mecanum: '4 bánh mecanum' }
 const cm = (m: number) => `${Math.round(m * 100)} cm`
 const num = (v: number) => String(v).replace('.', ',')
 
 /** Tên robot kèm đế: "Mẫu Maker · 2 bánh". */
 export function robotName(cfg: RobotConfig): string {
-  return `${ROBOTS[cfg.type].name} · ${DRIVE_NAME[cfg.drive]}`
+  return `${ROBOTS[cfg.type].name} · ${driveName(cfg.type, cfg.drive)}`
 }
 
 /**
@@ -101,7 +100,7 @@ export function robotName(cfg: RobotConfig): string {
 export function robotStats(cfg: RobotConfig): RobotStats {
   const def = ROBOTS[cfg.type]
   // Tay vươn = điểm kẹp cờ ra khỏi mũi khung khi duỗi hết (R166: lúc thu điểm kẹp nằm trong thân).
-  const reach = armOverhang(def, 1)
+  const reach = def.swing ? swingTip(def.swing, 1).z - def.size.l / 2 : armOverhang(def, 1)
   return {
     speed: Math.min(1, V_MAX / SPEED_SCALE),
     storage: Math.min(1, def.storage / STORAGE_SCALE),
@@ -486,7 +485,7 @@ export function createPick(root: HTMLElement, get: () => PickState, act: PickAct
     if (on && def.drives.length > 1) {
       const s = el('select')
       s.setAttribute('aria-label', `Đế của ${def.name}`)
-      for (const d of def.drives) s.append(Object.assign(el('option', undefined, DRIVE_NAME[d]), { value: d }))
+      for (const d of def.drives) s.append(Object.assign(el('option', undefined, driveName(type, d)), { value: d }))
       s.value = cfg.drive
       s.onclick = (e) => e.stopPropagation()
       s.onchange = () => act.setCfg(p, { ...cfg, drive: s.value as Drive })

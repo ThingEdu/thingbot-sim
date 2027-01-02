@@ -33,7 +33,7 @@ test('portRows: mọi robot × đế — mỗi cổng portMap dùng đều có d
         assert.equal(new Set(ports).size, ports.length, `${type}/${drive}/${actuator}`)
         const m = portMap(cfg)
         for (const p of [...Object.values(m.wheels), m.intake, m.lift]) if (p) assert.ok(ports.includes(p), `${type}/${drive}: thiếu ${p}`)
-        for (const s of [...Object.keys(ROBOTS[type].servos), ROBOTS[type].hook.port]) assert.ok(ports.includes(s), `${type}: thiếu ${s}`)
+        for (const s of [...Object.keys(ROBOTS[type].servos), ROBOTS[type].hook?.port]) if (s) assert.ok(ports.includes(s), `${type}: thiếu ${s}`)
       }
     }
   }

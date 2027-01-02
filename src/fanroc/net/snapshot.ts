@@ -20,6 +20,8 @@ export interface RobotSnap {
   comp: { o: number[]; g: number[] } | null
   extend: number
   armFrac: number
+  /** Tay cờ quay S4 của Sample đa năng. */
+  swingFrac: number
   hasFlag: boolean
   climb: ClimbState
   hookDeg: number
@@ -65,6 +67,7 @@ export function capture(g: GameSession, frame: number, evFrom: number, at?: numb
       comp: r.compartments ? { o: [...r.compartments.o], g: [...r.compartments.g] } : null,
       extend: r.extend,
       armFrac: r.armFrac,
+      swingFrac: r.swingFrac,
       hasFlag: r.hasFlag,
       climb: { ...r.climb },
       hookDeg: r.hookDeg,
@@ -161,6 +164,7 @@ export function apply(g: GameSession, s: Snapshot): boolean {
     }
     r.extend = x.extend
     r.armFrac = x.armFrac
+    r.swingFrac = x.swingFrac
     r.hasFlag = x.hasFlag
     r.climb = { ...x.climb }
     r.hookDeg = x.hookDeg

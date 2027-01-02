@@ -6,8 +6,8 @@
 // vì yaw 0 của vật lý là mũi hướng −z.
 import * as THREE from 'three'
 import type { Alliance } from '../layout.ts'
-import { chuteExit, FLAG_SHAPE, ROBOTS, tiltAngle, type RobotConfig } from '../robots.ts'
-import { BALL_CHUTE, CAD_WHEELS, cadFlipped, cadPart, chuteExitModel, makerCad, TALL_TOP } from './cadModel.ts'
+import { chuteExit, FLAG_SHAPE, ROBOTS, scoopAngle, swingTip, tiltAngle, type RobotConfig } from '../robots.ts'
+import { BALL_CHUTE, CAD_WHEELS, cadFlipped, cadPart, chuteExitModel, makerCad, sampleCad, sampleCentre, TALL_TOP } from './cadModel.ts'
 
 const mat = (color: number, o: THREE.MeshStandardMaterialParameters = {}) =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.75, metalness: 0.05, ...o })
@@ -129,6 +129,8 @@ export interface RobotPose {
   hasFlag: boolean
   /** Điểm kẹp cờ (RobotBody.gripPoint) trong hệ toạ độ nhóm ngoài, m. */
   grip3: THREE.Vector3
+  /** Tay cờ quay S4 (RobotBody.swingFrac, 0…1). */
+  swingFrac?: number
 }
 
 export interface RobotModel {
@@ -514,6 +516,60 @@ function buildCuuHoa(cfg: RobotConfig, g: THREE.Group): Omit<Parts, 'wheels'> {
   }
 }
 
+/**
+ * Ba mẫu Sample: lưới từ bản 3D Builds của anh Tuấn (assets/robot-sample.json). Bản đa năng có tay gàu, gàu và tay cờ quay quanh
+ * đúng trục trong bản vẽ; góc trong tệp là góc lúc xuất phát (tay gàu 72°, gàu −62° so với tay, tay cờ 90°).
+ */
+function buildSample(cfg: RobotConfig, g: THREE.Group): Parts {
+  const def = ROBOTS[cfg.type]
+  const { mat: m, groups } = sampleCad()
+  const c = sampleCentre(def)
+  const root = new THREE.Group()
+  root.position.set(-c.x, 0, -c.z)
+  g.add(root)
+  const bit = cfg.type === 'sample' ? 1 : cfg.type === 'sampleLeo' ? 2 : 4
+  for (const [name, x] of Object.entries(groups)) if (/^b\d$/.test(name) && Number(name[1]) & bit) root.add(new THREE.Mesh(x.geo, m))
+  const wheels: Wheel[] = []
+  for (const sx of [1, -1]) for (const z of [52.3, -72.3]) {
+    const w = new THREE.Group()
+    w.position.set(sx * groups.banh.pivot.x, groups.banh.pivot.y, z)
+    const tyre = new THREE.Mesh(groups.banh.geo, m)
+    if (sx < 0) tyre.rotation.y = Math.PI
+    w.add(tyre)
+    root.add(w)
+    wheels.push({ obj: w, x: (sx * groups.banh.pivot.x) / 1000 })
+  }
+  const { scoop, swing } = def
+  if (!scoop || !swing) return { wheels, update: () => {} }
+  const at = (name: string, parent: THREE.Object3D, from?: THREE.Vector3) => {
+    const o = new THREE.Group()
+    o.position.copy(groups[name].pivot)
+    if (from) o.position.sub(from)
+    o.add(new THREE.Mesh(groups[name].geo, m))
+    parent.add(o)
+    return o
+  }
+  const arm = at('tayGau', root)
+  const bucket = at('gau', arm, groups.tayGau.pivot)
+  const flagArm = at('tayCo', root)
+  const flag = at('co', flagArm, groups.tayCo.pivot)
+  let tip = 0
+  return {
+    wheels,
+    update: (p, dt) => {
+      const a = scoopAngle(scoop, p.armFrac)
+      // Quay quanh +x đưa mũi chúc xuống, nên góc nâng đổi dấu.
+      arm.rotation.x = scoop.max - a
+      // Gàu ngửa: sàn gàu nằm ngang lúc xúc và chở (góc trong tệp: ngửa 10°); S3 úp: môi chúc 50°.
+      const want = p.gate ? (60 * Math.PI) / 180 : (10 * Math.PI) / 180
+      tip += Math.max(-dt * 6, Math.min(dt * 6, want - tip))
+      bucket.rotation.x = -arm.rotation.x + tip
+      flagArm.rotation.x = Math.PI / 2 - swingTip(swing, p.swingFrac ?? 0).a
+      flag.visible = p.hasFlag
+    },
+  }
+}
+
 const BUILD = {
   thungLat: buildThungLat, thangTruot: buildThangTruot, cuuHoa: buildCuuHoa,
   ui: buildUi, co: buildCo, sort: buildSort, loCuon: buildLoCuon, mangNghieng: buildMangNghieng,
@@ -635,7 +691,7 @@ export function buildRobotModel(cfg: RobotConfig, alliance: Alliance): RobotMode
   const body = new THREE.Group()
   body.scale.setScalar(0.001)
   group.add(body)
-  const cad = def.cad === 'maker' ? buildMakerCad(cfg, body) : null
+  const cad = def.cad === 'maker' ? buildMakerCad(cfg, body) : def.tank4 ? buildSample(cfg, body) : null
   const mech = cad ?? BUILD[cfg.type as keyof typeof BUILD](cfg, body)
   const wheels = cad ? cad.wheels : buildDrive(cfg, body)
   // Hình CAD quay đầu (cadFlipped): bánh ở x của hình nằm ở −x của xe và lăn ngược chiều khi xe tiến.
@@ -644,7 +700,8 @@ export function buildRobotModel(cfg: RobotConfig, alliance: Alliance): RobotMode
   // Dải màu liên minh quanh thân.
   const bandMat = mat(BAND[alliance], { transparent: true, opacity: 0.85 })
   // Hai dải mỏng ốp ngoài hai bên thân — không phủ khung / linh kiện. Mẫu Maker CAD: tấm bên khung 240 mm, cao ~35 mm.
-  if (cad) for (const sx of [-1, 1]) group.add(box(0.003, 0.014, 0.2, bandMat, sx * 0.1215, 0.032, -0.035 * flip))
+  if (def.tank4) for (const sx of [-1, 1]) group.add(box(0.002, 0.014, 0.05, bandMat, sx * 0.0945, 0.035, 0.028 - sampleCentre(def).z / 1000))
+  else if (cad) for (const sx of [-1, 1]) group.add(box(0.003, 0.014, 0.2, bandMat, sx * 0.1215, 0.032, -0.035 * flip))
   else for (const sx of [-1, 1]) group.add(box(0.003, 0.012, def.size.l * 0.6, bandMat, sx * (def.size.w / 2 + 0.0015), 0.05, 0))
   group.traverse((o) => {
     if (o instanceof THREE.Mesh && o.material !== M.acrylic) {

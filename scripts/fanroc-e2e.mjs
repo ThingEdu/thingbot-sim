@@ -981,7 +981,7 @@ async function gameTests() {
     await page.locator('.hm[data-screen="pick"]').waitFor()
     const cardsN = await page.locator('.pk-card').count()
     const prog = await page.locator('.pk-card[aria-pressed="true"] .prog').innerText()
-    expect(cardsN === 12 && prog === 'Mặc định', `thẻ robot ${cardsN} (4 robot mẫu + 3 mẫu Maker cải tiến + Lô Cuốn + Máng Nghiêng + Thùng Lật + Thang Trượt + Cứu Hỏa), nhãn "${prog}"`)
+    expect(cardsN === 15 && prog === 'Mặc định', `thẻ robot ${cardsN} (4 robot mẫu + 3 mẫu Maker cải tiến + Lô Cuốn + Máng Nghiêng + Thùng Lật + Thang Trượt + Cứu Hỏa + 3 Sample), nhãn "${prog}"`)
     const bars = await page.locator('.pk-card[aria-pressed="true"] .pk-bar').allInnerTexts()
     expect(bars.length === 3 && /Tốc độ/.test(bars[0]) && /Chứa bóng/.test(bars[1]) && /Cắm cờ/.test(bars[2]), `thanh: ${bars.join(' | ')}`)
     await shot(page, 't13-pick.png')
@@ -2374,7 +2374,7 @@ const nbDongBang = (page) => page.evaluate(() => {
 })
 
 async function noiBoTests() {
-  await test('WS1 Workshop cơ cấu: không ?workshop=1 ⇒ không có ô Thiết kế; có ⇒ ô hiện; module 6 Rã, Ghép đúng thứ tự, Chạy 115°, 2 câu chọn ⇒ ✓; hỏi Cú ⇒ «Chào»; 7 robot mẫu, không nút video', async (page, errors) => {
+  await test('WS1 Workshop cơ cấu: không ?workshop=1 ⇒ không có ô Thiết kế; có ⇒ ô hiện; module 6 Rã, Ghép đúng thứ tự, Chạy 115°, 2 câu chọn ⇒ ✓; hỏi Cú ⇒ «Chào»; 10 robot mẫu, không nút video', async (page, errors) => {
     const FAKE = 'http://tifa-gia.test'
     const origin = new URL(URL_).origin
     const cors = { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET, POST, OPTIONS' }
@@ -2445,14 +2445,14 @@ async function noiBoTests() {
     await cu.locator('button[data-act="cuGui"]').click()
     await cu.locator('.cu-a', { hasText: 'Chào' }).waitFor({ timeout: 10000 })
     expect(cuHoi && cuHoi.module === 'm06' && cuHoi.cauHoi.startsWith('Thùng này'), `thân gửi Cú: ${JSON.stringify(cuHoi)}`)
-    // 7 robot mẫu
+    // 10 robot mẫu
     await scr.locator('.cc-r7 summary').click()
     const nRobot = await scr.locator('.cc-robot').count()
     const nVideo = await scr.locator('.cc-robot a').count()
-    expect(nRobot === 7 && nVideo === 0, `robot ${nRobot}, nút video ${nVideo}`)
+    expect(nRobot === 10 && nVideo === 0, `robot ${nRobot}, nút video ${nVideo}`)
     // Lần dò POST /api/cu với thân {} trả 400 là chủ ý (khung Cú chỉ hiện khi máy chủ trả 400); trình duyệt ghi vào console.
     for (let i = errors.length - 1; i >= 0; i--) if (/status of 400/.test(errors[i])) errors.splice(i, 1)
-    return 'không workshop=1 ⇒ không ô · có ⇒ ô · m06 Rã/Ghép/Chạy 115°/2 câu ⇒ ✓ · Cú «Chào» · 7 robot, 0 nút video'
+    return 'không workshop=1 ⇒ không ô · có ⇒ ô · m06 Rã/Ghép/Chạy 115°/2 câu ⇒ ✓ · Cú «Chào» · 10 robot, 0 nút video'
   })
 
   await test('NB1 Giải nội bộ Một máy: 4 bạn 1v1, robot máy Vừa, 1 trận/bạn ⇒ Thử phím trước trận đầu, 2 trận tua tới hết, Lưu kết quả, bảng 4 dòng; Kết thúc giải ⇒ bục', async (page) => {

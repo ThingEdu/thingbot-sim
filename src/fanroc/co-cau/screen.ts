@@ -1,4 +1,4 @@
-// Màn Workshop cơ cấu: cột module (4 nhóm việc + «7 robot mẫu»), khung 3D, thanh chế độ Xem / Rã / Ghép / Chạy,
+// Màn Workshop cơ cấu: cột module (4 nhóm việc + «robot mẫu»), khung 3D, thanh chế độ Xem / Rã / Ghép / Chạy,
 // thẻ nhiệm vụ. Phần đầu tệp là các hàm thuần (kiểm thử bằng node), phần DOM ở `createCoCauScreen`.
 // Tệp này được nạp động khi mở màn (ui/co-cau.ts), không nằm trong gói trang thi đấu.
 import { MODULES, NHIEM_VU, ROBOTS7, TRANG_THAI_ROBOT7 } from './data.ts';
@@ -271,7 +271,7 @@ export function createCoCauScreen(root: HTMLElement, deps: CoCauScreenDeps): { d
       left.append(g);
     }
     const r7 = el('details', 'cc-r7');
-    r7.append(el('summary', undefined, '7 robot mẫu'));
+    r7.append(el('summary', undefined, `${ROBOTS7.length} robot mẫu`));
     for (const r of ROBOTS7) {
       const c = el('article', 'cc-robot');
       c.dataset.robot = r.id;
@@ -284,6 +284,7 @@ export function createCoCauScreen(root: HTMLElement, deps: CoCauScreenDeps): { d
       dong('Mạnh nhất', r.manhNhat);
       dong('Sức chứa', r.sucChua);
       dong('Nặng', r.nang);
+      if (r.dongCo) dong('Động cơ', r.dongCo);
       dong('Lưu ý', r.luuY);
       if (r.modules.length) dong('Dùng module', r.modules.join(', '));
       if (r.video) {

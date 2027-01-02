@@ -2,7 +2,7 @@
 // (portMap), nút tay PS2 của chương trình TeleOp mẫu, vùng khối TeleOp chỉ xem, nút "Mở trong Xưởng".
 // Phần thuần (portRows, controlRows, sizeText) chạy được trong Node (robots-gallery.test.ts); three và scratch-blocks
 // chỉ nạp (import động) khi màn hiện ra. Rời màn ⇒ giải phóng WebGL (renderer, hình) và vùng khối.
-import { localGripPoint, portMap, ROBOTS, type Actuator, type Drive, type RobotConfig, type RobotDef, type RobotType } from '../robots.ts'
+import { driveName, localGripPoint, portMap, ROBOTS, type Actuator, type Drive, type RobotConfig, type RobotDef, type RobotType } from '../robots.ts'
 import { sample, teleopButtons, type Ps2Button } from '../programs.ts'
 import { HOOK_LABEL } from '../ladder.ts'
 import { injectCss as homeCss, robotStats } from './home.ts'
@@ -10,7 +10,6 @@ import { icon } from './icons.ts'
 
 export type PortRow = { port: string; use: string }
 
-const DRIVE_NAME: Record<Drive, string> = { diff2: '2 bánh', omni: '4 bánh omni', mecanum: '4 bánh mecanum' }
 const WHEEL_NAME = { L: 'Bánh trái', R: 'Bánh phải', FL: 'Bánh trước trái', FR: 'Bánh trước phải', RL: 'Bánh sau trái', RR: 'Bánh sau phải' } as const
 const PORT_ORDER = ['M1', 'M2', 'M3', 'M4', 'S1', 'S2', 'S3', 'S4', 'S5']
 const KIND = { motor: 'động cơ TT', s360: 'servo 360' } as const
@@ -20,12 +19,12 @@ export function portRows(cfg: RobotConfig): PortRow[] {
   const def = ROBOTS[cfg.type]
   const m = portMap(cfg)
   const rows: PortRow[] = []
-  for (const [k, p] of Object.entries(m.wheels) as [keyof typeof WHEEL_NAME, string | undefined][]) if (p) rows.push({ port: p, use: WHEEL_NAME[k] })
+  for (const [k, p] of Object.entries(m.wheels) as [keyof typeof WHEEL_NAME, string | undefined][]) if (p) rows.push({ port: p, use: def.tank4 && (k === 'L' || k === 'R') ? WHEEL_NAME[k === 'L' ? 'FL' : 'FR'] : WHEEL_NAME[k] })
   if (m.intake && def.mech.M3) rows.push({ port: m.intake, use: `${def.mech.M3} · ${KIND[m.intakeKind ?? 'motor']}` })
   if (m.lift && def.mech.M4) rows.push({ port: m.lift, use: `${def.mech.M4} · ${KIND[m.liftKind ?? 'motor']}` })
   for (const [s, what] of Object.entries(def.servos)) if (what) rows.push({ port: s, use: what })
   // Móc leo xà ở cổng ngoài `servos` (Xe Cắm Cờ: S4).
-  if (!(def.hook.port in def.servos)) rows.push({ port: def.hook.port, use: HOOK_LABEL })
+  if (def.hook && !(def.hook.port in def.servos)) rows.push({ port: def.hook.port, use: HOOK_LABEL })
   return rows.sort((a, b) => PORT_ORDER.indexOf(a.port) - PORT_ORDER.indexOf(b.port))
 }
 
@@ -56,10 +55,10 @@ interface Viewer {
 }
 
 /** Tư thế cơ cấu lúc `t` giây khi chạy thử: chu kỳ 6 s — vươn / nâng, kẹp đóng mở, cửa xả, con lăn quay. */
-export function demoPose(def: RobotDef, t: number): { extend: number; armFrac: number; grip: boolean; gate: boolean; intake: number } {
+export function demoPose(def: RobotDef, t: number): { extend: number; armFrac: number; swingFrac: number; grip: boolean; gate: boolean; intake: number } {
   const w = (Math.sin((t / 6) * Math.PI * 2 - Math.PI / 2) + 1) / 2
   // Khung lô (Lô Cuốn) bắt đầu dựng đứng (S1 = 180°), hạ xuống sát sân rồi dựng lại.
-  return { extend: def.maxExtend * w, armFrac: def.tilt ? 1 - w : w, grip: t % 3 < 1.5, gate: t % 6 > 3, intake: 1 }
+  return { extend: def.maxExtend * w, armFrac: def.tilt || def.scoop ? 1 - w : w, swingFrac: def.swing ? w : 0, grip: t % 3 < 1.5, gate: t % 6 > 3, intake: 1 }
 }
 
 let liveViewers = 0
@@ -84,13 +83,13 @@ async function createViewer(host: HTMLElement, cfg: RobotConfig): Promise<Viewer
   ground.rotation.x = -Math.PI / 2
   scene.add(ground)
   const camera = new THREE.PerspectiveCamera(30, 1, 0.01, 10)
-  const pose = { extend: 0, armFrac: 0, grip: true, gate: false, intake: 0, fwd: 0, dyaw: 0, hasFlag: false, grip3: new THREE.Vector3() }
+  const pose = { extend: 0, armFrac: 0, swingFrac: 0, grip: true, gate: false, intake: 0, fwd: 0, dyaw: 0, hasFlag: false, grip3: new THREE.Vector3() }
   let model: ReturnType<typeof buildRobotModel> | null = null
   let def = ROBOTS[cfg.type]
   let demoT: number | null = null
   const setPose = () => {
-    Object.assign(pose, demoT === null ? { extend: 0, armFrac: def.tilt ? 1 : 0, grip: true, gate: false, intake: 0 } : demoPose(def, demoT))
-    const g = localGripPoint(def, pose.extend, pose.armFrac)
+    Object.assign(pose, demoT === null ? { extend: 0, armFrac: def.tilt || def.scoop ? 1 : 0, swingFrac: 0, grip: true, gate: false, intake: 0 } : demoPose(def, demoT))
+    const g = localGripPoint(def, pose.extend, def.swing ? pose.swingFrac : pose.armFrac)
     pose.grip3.set(g.x, g.y, g.z)
     pose.hasFlag = def.flag && pose.grip
   }
@@ -98,7 +97,7 @@ async function createViewer(host: HTMLElement, cfg: RobotConfig): Promise<Viewer
   const frame3 = () => {
     // Bán kính khối bao (xoay quanh trục đứng nên lấy cả đường chéo đáy) / tan(nửa góc nhìn), thêm lề.
     // Thang Trượt nâng thẳng đứng trong khung ray: chỉ cửa giỏ nhô ra ngang.
-    const out = def.ramp ? def.release.reach : def.maxExtend
+    const out = def.ramp ? def.release.reach : def.swing ? 0.1 : def.maxExtend
     const rad = Math.hypot(def.size.w, def.size.l + 2 * (out + (def.tilt?.len ?? 0)), def.size.h) / 2
     const d = (rad / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.3 // lề: gàu / tay nhô khỏi cỡ xuất phát
     camera.position.set(0.62, 0.5, 0.62).normalize().multiplyScalar(d)
@@ -349,7 +348,7 @@ export function createRobotsGallery(root: HTMLElement, o: { season: string; open
       const c = btn('', () => pick({ type: t, drive: d.drives[0], actuator: d.actuator ?? cfg.actuator }), 'pk-card')
       c.dataset.robot = t
       c.setAttribute('aria-pressed', String(t === cfg.type))
-      c.append(el('h4', undefined, d.name), el('small', undefined, `${d.drives.map((x) => DRIVE_NAME[x]).join(' · ')}`))
+      c.append(el('h4', undefined, d.name), el('small', undefined, `${d.drives.map((x) => driveName(t, x)).join(' · ')}`))
       cards.append(c)
     }
 
@@ -367,7 +366,7 @@ export function createRobotsGallery(root: HTMLElement, o: { season: string; open
     const demoRow = el('div', 'pk-acts rg-demo')
     demoRow.append(demo)
     left.append(view3d, demoRow)
-    if (def.drives.length > 1) left.append(segment('Đế bánh', def.drives.map((d) => [d, DRIVE_NAME[d]] as [Drive, string]), cfg.drive, (d) => pick({ ...cfg, drive: d })))
+    if (def.drives.length > 1) left.append(segment('Đế bánh', def.drives.map((d) => [d, driveName(cfg.type, d)] as [Drive, string]), cfg.drive, (d) => pick({ ...cfg, drive: d })))
     const hasMech = Object.keys(def.mech).length > 0
     if (hasMech) {
       const four = cfg.drive !== 'diff2'
@@ -384,7 +383,7 @@ export function createRobotsGallery(root: HTMLElement, o: { season: string; open
       el('h2', undefined, def.name),
       table([
         ['Kích thước', sizeText(def)],
-        ['Đế bánh', DRIVE_NAME[cfg.drive]],
+        ['Đế bánh', driveName(cfg.type, cfg.drive)],
         ['Tốc độ', st.speedText],
         ['Chứa bóng', st.storageText],
         ['Cắm cờ', st.flagText],

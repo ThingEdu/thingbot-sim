@@ -10,7 +10,7 @@ import type { RobotBody } from '../robot.ts'
 import type { Match } from '../match.ts'
 import { servo360, type PortValues } from '../ports.ts'
 import { FLAG_LEN, buildRobotModel, makeFlag, type RobotModel } from './robotModels.ts'
-import { cadToModel, chuteExitModel, chuteSlot } from './cadModel.ts'
+import { cadToModel, chuteExitModel, chuteSlot, hookPlace } from './cadModel.ts'
 import { buildLab } from './lab.ts'
 import { TRAIL_COLORS, type Trail } from '../trail.ts'
 import { HOOK_TIP, stepHook, pointAt, type HookState } from '../ladder.ts'
@@ -793,6 +793,9 @@ export function createScene(el: HTMLElement): FanrocScene {
     for (const r of robots) {
       const model = buildRobotModel(r.cfg, r.alliance)
       const hook = makeHook()
+      const at = hookPlace(r.def)
+      hook.group.position.set(at.x, 0, at.z)
+      hook.group.visible = !!r.def.hook
       model.group.add(hook.group)
       scene.add(model.group)
       robotViews.push({ model, last: null, grip: true, hook })
@@ -885,6 +888,7 @@ export function createScene(el: HTMLElement): FanrocScene {
       v.model.update({
         extend: r.extend,
         armFrac: r.armFrac,
+        swingFrac: r.swingFrac,
         grip: v.grip,
         gate: (pv?.S3 ?? 0) >= 90,
         intake,

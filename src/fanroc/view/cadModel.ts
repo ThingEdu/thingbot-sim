@@ -5,6 +5,7 @@ import * as THREE from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
 import maker from '../assets/robot-maker.json' with { type: 'json' }
 import parts from '../assets/robot-parts.json' with { type: 'json' }
+import sample from '../assets/robot-sample.json' with { type: 'json' }
 import { chuteExit, type RobotDef } from '../robots.ts'
 
 interface CadGroup {
@@ -69,6 +70,18 @@ export function makerCad(): { mat: THREE.Material; groups: Decoded } {
   cache ??= decodeFile(maker as CadFile)
   return { mat: material(), groups: cache }
 }
+
+let sampleCache: Decoded | null = null
+/** Các nhóm của ba mẫu Sample (scripts/cad/build-sample.mjs). */
+export function sampleCad(): { mat: THREE.Material; groups: Decoded } {
+  sampleCache ??= decodeFile(sample as CadFile)
+  return { mat: material(), groups: sampleCache }
+}
+/** Tâm xe (giữa khối bao lúc xuất phát) trong hệ bản vẽ của ba mẫu Sample, mm. */
+export const sampleCentre = (def: RobotDef): { x: number; z: number } => (def.scoop ? { x: -6.5, z: 3.5 } : { x: 0, z: -28 })
+/** Chỗ cột móc leo so với tâm xe trong hình (m): ba mẫu Sample có cột lệch tâm theo bản vẽ, mẫu khác ở giữa. */
+export const hookPlace = (def: RobotDef): { x: number; z: number } =>
+  def.tank4 ? { x: 0.0155 - sampleCentre(def).x / 1000, z: 0.022 - sampleCentre(def).z / 1000 } : { x: 0, z: 0 }
 
 /** Linh kiện CAD rời (assets/robot-parts.json, cùng bộ "Bộ thingbot mới") để ghép vào các robot tự dựng. */
 export type CadPart = 'wheel' | 'motor' | 'board' | 'servo' | 'battery'

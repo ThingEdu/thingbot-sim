@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chuteExit, heldSlot, portMap, rackExtent, rackOverhang, ROBOTS, ruleChecks } from './robots.ts'
+import { chuteExit, heldSlot, localGripPoint, portMap, rackExtent, rackOverhang, ROBOTS, ruleChecks, scoopOverhang } from './robots.ts'
 import { ZONES } from './layout.ts'
 
 test('portMap Maker diff2 + TT: L=M1, R=M2, nâng=M4, không hút (Human Player nạp bóng)', () => {
@@ -185,9 +185,9 @@ test('R166: robot có cờ — lúc xuất phát (tay S1 thu, thùng hạ) cả 
     // Thùng nâng hết mà tay còn thu: cờ vẫn trong khung nhìn từ trên.
     assert.ok(flagEnvelope(d, d.maxExtend, 0).z1 <= l / 2 + 1e-9, `${d.type}: thùng nâng thì cờ thò ra`)
     // Tay duỗi hết: điểm kẹp ra trước mũi đủ xa để cắm cờ (như trước R166: mũi + 0,19).
-    assert.ok(Math.abs(localGripPoint(d, 0, 1).z - (l / 2 + 0.19)) < 1e-9, `${d.type}: duỗi hết ${localGripPoint(d, 0, 1).z}`)
+    assert.ok(Math.abs(localGripPoint(d, 0, 1).z - (l / 2 + (d.swing ? 0.176 : 0.19))) < 1e-9, `${d.type}: duỗi hết ${localGripPoint(d, 0, 1).z}`)
     const r01 = ruleChecks({ type: d.type, drive: d.drives[0], actuator: 'tt' }, 0).find((c) => /^R01/.test(c.text))!
-    assert.ok(r01.ok === true && r01.text.includes(`× ${Math.round(e.y1 * 1000)} mm`), r01.text)
+    assert.ok(r01.ok === true && r01.text.includes(`× ${Math.round(Math.max(e.y1, d.size.h) * 1000)} mm`), r01.text)
   }
 })
 
@@ -207,4 +207,27 @@ test('Ba mẫu từ bộ 6 robot (26/12): đúng luật với mọi đế; bóng
     }
   }
   assert.equal(heldSlot(ROBOTS.maker, 0, 0, 0), null)
+})
+
+test('Ba mẫu Sample (02/01): 4 động cơ xe tăng, đúng số servo, lọt 300 × 300 × 500 lúc xuất phát; gàu và tay cờ vươn hết vẫn ≤ 500 mm', () => {
+  const servos = { sample: 1, sampleLeo: 2, sampleDaNang: 5 }
+  for (const type of ['sample', 'sampleLeo', 'sampleDaNang'] as const) {
+    const def = ROBOTS[type]
+    const cfg = { type, drive: 'diff2', actuator: 'tt' } as const
+    const r = ruleChecks(cfg, 0)
+    assert.ok(r.every((c) => c.ok === true), `${type}: ${JSON.stringify(r)}`)
+    assert.ok(r.some((c) => c.text === 'Động cơ TT: 4 / 4') && r.some((c) => c.text === `Servo: ${servos[type]} / 5`), JSON.stringify(r))
+    assert.ok(Math.max(def.size.w, def.size.l) <= 0.3 && def.size.h <= 0.5, `${type}: trần thiết kế 500 mm`)
+    const m = portMap(cfg)
+    assert.deepEqual([m.wheels.L, m.wheels.R, m.wheels.RL, m.wheels.RR], ['M1', 'M2', 'M3', 'M4'])
+  }
+  const d = ROBOTS.sampleDaNang
+  const out = Math.max(...Array.from({ length: 21 }, (_, i) => Math.max(scoopOverhang(d, i / 20), localGripPoint(d, 0, i / 20).z + 0.021 - d.size.l / 2)))
+  assert.ok(d.size.l + out <= 0.5, `vươn ${out}`)
+  assert.equal(scoopOverhang(d, 1), 0, 'gàu thu gọn nằm trong khung')
+  for (let n = 0; n < 8; n++) for (let k = 0; k < n; k++) {
+    const [p, q] = [heldSlot(d, n, 0, 1)!, heldSlot(d, k, 0, 1)!]
+    assert.ok(Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) >= 0.04, `bóng ${n} và ${k} trùng chỗ`)
+  }
+  assert.equal(ROBOTS.sample.hook, undefined, 'Sample chỉ nhả bóng')
 })
