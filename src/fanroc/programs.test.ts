@@ -297,7 +297,7 @@ test('Chương trình lỗi giữa trận (chia cho 0) ⇒ báo lỗi tiếng Vi
 
 // Luật V4: Auto mẫu kết thúc bằng leo Thang Cứu Hỏa. Mọi robot mẫu (cấu hình mặc định, thêm Mẫu Maker mecanum) đều
 // phải tới núi, xả bóng, bám thanh đỏ rồi trượt sang đoạn Nước, còn treo ở đó lúc hết 30 s — không còn bỏ qua.
-for (const cfg of [...TYPES.map(defaultConfig), { type: 'maker', drive: 'mecanum', actuator: 'tt' } as RobotConfig])
+for (const cfg of [...TYPES.filter((t) => ROBOTS[t].hook).map(defaultConfig), { type: 'maker', drive: 'mecanum', actuator: 'tt' } as RobotConfig])
   test(`Auto ${name(cfg)} từ ô Robot 1: tới Ngọn Núi A, mở cửa xả, rồi leo Thang Cứu Hỏa đỏ, trượt sang Nước`, async () => {
     const T = AUTO_TIMES
     const { robot, link, trace } = await onField(cfg, code(sample(cfg, 'auto')), 30)
@@ -320,9 +320,29 @@ test('TeleOp Maker Nâng: L2 / R2 / L1 đưa cửa lồng S1 tới 0° / 120° /
   assert.equal(runFor(sim, pad({ ps2_PSB_L1: 1, ps2_PSB_L2: 1 }), 200).S1, 0)
 })
 
-for (const cfg of [...TYPES.map(defaultConfig), { type: 'co', drive: 'omni', actuator: 'tt' } as RobotConfig, { type: 'sort', drive: 'mecanum', actuator: 's360' } as RobotConfig])
-  test(`TeleOp ${name(cfg)}: móc leo xà ở ${ROBOTS[cfg.type].hook.port} — giữ ${ROBOTS[cfg.type].hook.button} giơ 180°, nhả hạ 0°; khớp teleopButtons`, () => {
-    const { port, button } = ROBOTS[cfg.type].hook
+test('TeleOp ba mẫu Sample: hai cần lái đủ 4 động cơ; Sample đa năng dùng đúng từng nút cho gàu và tay cờ', () => {
+  for (const type of ['sample', 'sampleLeo', 'sampleDaNang'] as const) {
+    const sim = code(SAMPLES[type].teleop)
+    const go = runFor(sim, pad({ ps2_PSS_LY: 0, ps2_PSS_RY: 0 }), 200)
+    for (const m of ['M1', 'M2', 'M3', 'M4'] as const) assert.ok(go[m] > 95, `${type} ${m} = ${go[m]}`)
+    const turn = runFor(sim, pad({ ps2_PSS_LY: 255, ps2_PSS_RY: 0 }), 200)
+    assert.ok(turn.M1 < -95 && turn.M3 < -95 && turn.M2 > 95 && turn.M4 > 95, `${type}: ${JSON.stringify(turn)}`)
+    assert.equal(runFor(sim, pad(), 200).S3, 0)
+    assert.equal(runFor(sim, pad({ ps2_PSB_CIRCLE: 1 }), 200).S3, 180, type)
+  }
+  const sim = code(SAMPLES.sampleDaNang.teleop)
+  const near = (v: number | null, want: number) => assert.ok(Math.abs(v! - want) < 1, `${v} ≠ ${want}`)
+  const rest = runFor(sim, pad(), 200)
+  near(rest.S1, 180), near(rest.S2, 180), near(rest.S4, 0)
+  near(runFor(sim, pad({ ps2_PSB_CROSS: 1 }), 200).S1, 0)
+  near(runFor(sim, pad({ ps2_PSB_R2: 1 }), 200).S1, 90)
+  near(runFor(sim, pad({ ps2_PSB_SQUARE: 1 }), 200).S2, 0)
+  near(runFor(sim, pad({ ps2_PSB_L1: 1 }), 200).S4, 180)
+})
+
+for (const cfg of [...TYPES.filter((t) => ROBOTS[t].hook).map(defaultConfig), { type: 'co', drive: 'omni', actuator: 'tt' } as RobotConfig, { type: 'sort', drive: 'mecanum', actuator: 's360' } as RobotConfig])
+  test(`TeleOp ${name(cfg)}: móc leo xà ở ${ROBOTS[cfg.type].hook!.port} — giữ ${ROBOTS[cfg.type].hook!.button} giơ 180°, nhả hạ 0°; khớp teleopButtons`, () => {
+    const { port, button } = ROBOTS[cfg.type].hook!
     const sim = code(sample(cfg, 'teleop'))
     assert.equal(runFor(sim, pad(), 200)[port], 0, 'lúc đầu móc hạ')
     assert.equal(runFor(sim, pad({ [`ps2_PSB_${button}`]: 1 }), 200)[port], 180, 'giữ nút: giơ móc')

@@ -14,6 +14,8 @@ export const HOOK = { upDeg: 150, downDeg: 30, tol: 0.06, slideV: 0.15, gap: 0.3
  * Luật RC04 cấm lò xo bắn ROBOT lên thanh: lò xo ở đây chỉ nâng móc (vài chục gam), robot lên xà là do tời / servo kéo.
  */
 export const HOOK_LABEL = 'Móc leo xà (lò xo bật móc)'
+/** Ba mẫu Sample (02/01): servo MG996R quay liên tục 360° quấn dây đẩy móc lên rồi kéo xuống, có cóc hãm; không lò xo. */
+export const HOOK_LABEL_WINCH = 'Móc leo xà (MG996R 360° kéo dây)'
 
 /**
  * Hình móc (vẽ bằng khối, chưa có CAD; anh Tuấn 12/11: không được có cơ cấu thò ra ngoài khung lúc xuất phát): cần ống lồng

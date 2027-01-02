@@ -78,7 +78,7 @@ const OFF_WALL = 0.5
 export const climb = (slide: number = AUTO_TIMES.slide, pause = 0) => {
   const T = AUTO_TIMES
   const turn = Math.round(T.turnPerWidth * ROBOTS.maker.size.w * 100) / 100
-  const hook = ROBOTS.maker.hook.port
+  const hook = ROBOTS.maker.hook!.port
   return prog([
     ...leg(1, 1, T.toMountain - T.back), ...leg(0, 0, 0.3),
     ...leg(-1, 1, turn), ...leg(1, 1, T.toWall), ...leg(-1, -1, OFF_WALL), ...leg(1, -1, turn),

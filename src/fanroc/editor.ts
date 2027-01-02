@@ -9,7 +9,7 @@ import { createBlocks, type BlocksApi } from '../blocks.ts'
 import { RobotLink, type LinkState } from './link.ts'
 import { NEUTRAL, type PortValues } from './ports.ts'
 import type { Ps2State } from './gamepad.ts'
-import { ROBOTS, type Actuator, type Drive, type RobotConfig, type RobotType } from './robots.ts'
+import { driveName, ROBOTS, type Actuator, type Drive, type RobotConfig, type RobotType } from './robots.ts'
 import { sample, TOOLBOX } from './programs.ts'
 import { tbFileName, toTb } from './tb.ts'
 import { tauriInvoke } from './ui/external.ts'
@@ -97,7 +97,6 @@ const CSS = `
 .fe-root .blocklyHighlighted > .blocklyPath { stroke: #ffd400; stroke-width: 3px; filter: drop-shadow(0 0 5px #ffd400); }
 `
 
-const DRIVE_NAME: Record<Drive, string> = { diff2: '2 bánh', omni: '4 bánh omni', mecanum: '4 bánh mecanum' }
 const STATUS: Record<LinkState, string> = {
   idle: 'Chưa chạy. Bấm nút Chạy trên sân để nạp chương trình lên ThingBot.',
   loaded: 'Đã nạp, chờ hết 10 giây xả bóng…',
@@ -184,7 +183,7 @@ export function configControls(get: () => RobotConfig, set: (cfg: RobotConfig) =
   const refresh = () => {
     const c = get()
     type.value = c.type
-    drive.replaceChildren(...ROBOTS[c.type].drives.map((d) => Object.assign(el('option', undefined, DRIVE_NAME[d]), { value: d })))
+    drive.replaceChildren(...ROBOTS[c.type].drives.map((d) => Object.assign(el('option', undefined, driveName(c.type, d)), { value: d })))
     drive.value = c.drive
     act.disabled = c.drive !== 'diff2'
     act.value = c.drive === 'diff2' ? c.actuator : 's360'

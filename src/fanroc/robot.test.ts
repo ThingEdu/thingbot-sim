@@ -432,8 +432,8 @@ const outside = (r: RobotBody) => r.footprint().some((p) => Math.abs(p.x) > FIEL
 test('Treo: giữ tiến 10 s / lùi 10 s ⇒ dừng ở đầu đoạn trong sân, mọi góc footprint vẫn trong rào', async () => {
   for (const cfg of [MAKER, { type: 'ui', drive: 'diff2', actuator: 'tt' }, { type: 'co', drive: 'diff2', actuator: 'tt' }, { type: 'sort', drive: 'diff2', actuator: 'tt' }] as RobotConfig[]) {
     const { w, r } = await underBar(0.42, cfg) // Đất (vạch ≈ 0,451)
-    const hook = { S1: null, S2: null, S4: null, [ROBOTS[cfg.type].hook.port]: 0 } as Partial<PortValues>
-    drive(w, r, { [ROBOTS[cfg.type].hook.port]: 180 } as Partial<PortValues>, PHYSICS_DT)
+    const hook = { S1: null, S2: null, S4: null, [ROBOTS[cfg.type].hook!.port]: 0 } as Partial<PortValues>
+    drive(w, r, { [ROBOTS[cfg.type].hook!.port]: 180 } as Partial<PortValues>, PHYSICS_DT)
     drive(w, r, hook, PHYSICS_DT)
     assert.equal(r.climb.mode, 'hang', cfg.type)
     const rg = r.slideRange('red')
@@ -551,4 +551,115 @@ test('Ba mẫu mới đổ bóng lên núi: Thùng Lật cả thùng vào Rãnh 
   assert.ok(high[2] >= 3, `Thang Trượt giỏ cao ${high}`)
   const ch = await pourOnMountain('cuuHoa', { S1: 180, S3: 180 }, 8)
   assert.ok(ch[2] >= 3, `Cứu Hỏa máng cao ${ch}`)
+})
+
+// ---------- Ba mẫu Sample (02/01) ----------
+const SAMPLE = (type: 'sample' | 'sampleLeo' | 'sampleDaNang'): RobotConfig => ({ type, drive: 'diff2', actuator: 'tt' })
+const four = (l: number, r = l): Partial<PortValues> => ({ M1: l, M2: r, M3: l, M4: r })
+
+test('Sample: cả 4 động cơ cùng kéo; thiếu hai bánh sau thì chạy chậm một nửa; quay tại chỗ', async () => {
+  for (const type of ['sample', 'sampleLeo', 'sampleDaNang'] as const) {
+    const { w, r } = await corridor(SAMPLE(type))
+    drive(w, r, four(60), 2)
+    const full = 0.9 - r.pose.z
+    assert.ok(Math.abs(full - V_MAX) < 0.15 * V_MAX, `${type}: ${full}`)
+    const b = await corridor(SAMPLE(type))
+    drive(b.w, b.r, { M1: 60, M2: 60 }, 2)
+    assert.ok(Math.abs((0.9 - b.r.pose.z) / full - 0.5) < 0.05, `${type}: hai bánh`)
+    const c = await corridor(SAMPLE(type))
+    drive(c.w, c.r, four(-50, 50), 0.5)
+    assert.ok(c.r.pose.yaw > 0.3 && Math.hypot(c.r.pose.x, c.r.pose.z - 0.9) < 0.02, `${type}: quay trái tại chỗ`)
+  }
+})
+
+test('Sample và Sample + leo: giữ 1 quả, S3 180° là nhả ra trước mũi, không xúc được bóng trên sân', async () => {
+  for (const type of ['sample', 'sampleLeo'] as const) {
+    const { w, r } = await corridor(SAMPLE(type))
+    w.placeBall(0, { x: 1, y: BALL_R, z: 0 })
+    w.placeBall(1, { x: 1, y: BALL_R, z: 0.1 })
+    assert.equal(r.take(0), true)
+    assert.equal(r.take(1), false, 'chỉ chứa 1 quả')
+    drive(w, r, { S3: 0 }, 1)
+    assert.equal(r.stored.length, 1)
+    drive(w, r, { S3: 180 }, 1)
+    assert.equal(r.stored.length, 0)
+    const q = w.balls[0].body!.translation()
+    assert.ok(q.z < 0.9 - r.def.size.l / 2 && Math.abs(q.x) < 0.05 && q.y < 0.04, JSON.stringify(q))
+  }
+})
+
+test('Sample không leo được: lệnh cổng nào cũng không treo; Sample + leo và đa năng treo được từ ô Thang', async () => {
+  const s = await underBar(0.42, SAMPLE('sample'))
+  drive(s.w, s.r, { S1: 180, S2: 180, S4: 180, S5: 180 }, 0.3)
+  drive(s.w, s.r, { S1: 0, S2: 0, S4: 0, S5: 0 }, 0.3)
+  assert.equal(s.r.climb.mode, 'floor')
+  assert.equal(s.r.climbLevel.level, 'none')
+  for (const [type, port] of [['sampleLeo', 'S2'], ['sampleDaNang', 'S5']] as const) {
+    const { w, r } = await underBar(0.42, SAMPLE(type))
+    drive(w, r, { [port]: 180 } as Partial<PortValues>, 0.2)
+    assert.equal(r.climbLevel.level, 'contact', type)
+    drive(w, r, { [port]: 0, ...four(60) } as Partial<PortValues>, 4)
+    assert.equal(r.climbLevel.level, 'water', type)
+  }
+})
+
+test('Sample đa năng: gàu hạ + tiến thì xúc bóng, gàu cao hoặc đứng yên thì không; thu gàu giữ bóng; S3 úp là đổ hết 8 quả trong 1 s', async () => {
+  const at = (w: FanrocWorld, n: number) => { for (let i = 0; i < n; i++) w.placeBall(i, { x: ((i % 4) - 1.5) * 0.04, y: BALL_R, z: 0.9 - 0.33 - Math.floor(i / 4) * 0.05 }) }
+  const up = await corridor(SAMPLE('sampleDaNang'))
+  at(up.w, 1)
+  drive(up.w, up.r, { S1: 180, S3: 0, ...four(60) }, 1)
+  assert.equal(up.r.stored.length, 0, 'gàu cao: bóng bị đẩy, không vào gàu')
+  const { w, r } = await corridor(SAMPLE('sampleDaNang'))
+  assert.equal(r.armFrac, 1, 'xuất phát gàu thu gọn')
+  at(w, 9)
+  drive(w, r, { S1: 0, S3: 0 }, 1)
+  assert.equal(r.stored.length, 0, 'đứng yên')
+  drive(w, r, { S1: 0, S3: 0, ...four(50) }, 1.5)
+  assert.equal(r.stored.length, 8, 'đầy gàu là 8 quả')
+  drive(w, r, { S1: 180, S3: 0 }, 1)
+  assert.equal(r.stored.length, 8)
+  assert.equal(r.forwardExtension, 0)
+  drive(w, r, { S1: 80, S3: 180 }, 1)
+  assert.equal(r.stored.length, 0)
+})
+
+test('Sample đa năng: S4 hạ tay cờ vươn 176 mm trước mũi, kẹp lệch phải; S2 mở trên lỗ là cắm được cờ', async () => {
+  const w = await FanrocWorld.create(1)
+  w.balls.forEach((b, i) => { if (b.st === 'field') w.removeBall(i) })
+  const r = new RobotBody(w, SAMPLE('sampleDaNang'), 'red', 0)
+  let planted = -1
+  r.onFlag = (m) => { planted = m }
+  const h = w.holeCentres()[0]
+  const a = MOUNTAINS[0].yaw
+  const side = r.def.swing!.side
+  const back = 0.45
+  r.setPose({ x: h.x + back * Math.sin(a) - side * Math.cos(a), z: h.z + back * Math.cos(a) + side * Math.sin(a), yaw: a })
+  assert.ok(r.forwardExtension === 0 && r.hasFlag)
+  drive(w, r, { S2: 180, S4: 180, ...four(40) }, 2)
+  assert.ok(Math.abs(r.forwardExtension - 0.176) < 1e-9)
+  const g = r.gripPoint()
+  const miss = Math.hypot(g.x - h.x, g.z - h.z)
+  assert.ok(miss < 0.025, `kẹp cách lỗ ${(miss * 1000).toFixed(0)} mm`)
+  drive(w, r, { S2: 0, S4: 180 }, 0.1)
+  assert.equal(planted, 0)
+  assert.equal(r.hasFlag, false)
+})
+
+test('Nhả bóng lên núi: Sample một quả vào Rãnh 1; gàu Sample đa năng đổ được Rãnh 2–3', async () => {
+  const pour = async (type: 'sample' | 'sampleDaNang', s1: number, n: number) => {
+    const w = await FanrocWorld.create(1)
+    w.balls.forEach((b, i) => { if (b.st === 'field') w.removeBall(i) })
+    const r = new RobotBody(w, SAMPLE(type), 'red', 0)
+    const m = MOUNTAINS[0]
+    const p = fromMountain(m, 0, 0.42)
+    r.setPose({ x: p.x, z: p.z, yaw: Math.atan2(-(m.x - p.x), -(m.z - p.z)) })
+    for (let i = 100; i < 100 + n; i++) ((w.balls[i].st = 'held'), r.stored.push(i))
+    drive(w, r, { S1: s1, ...four(40) }, 1.5)
+    drive(w, r, { S1: s1, S3: 180, ...four(25) }, 4)
+    drive(w, r, four(-40), 1.5)
+    return w.tally(new Set()).mtn[0].map((g) => g.g)
+  }
+  assert.deepEqual(await pour('sample', 0, 1), [1, 0, 0])
+  const g = await pour('sampleDaNang', 90, 8)
+  assert.ok(g[1] + g[2] >= 6, `gàu đổ: ${g}`)
 })

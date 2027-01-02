@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CLIMB_PCT, HOOK, HOOK_LABEL, HOOK_TIP, barYaw, hookTop, stepHook, type HookState, climbOf, ladderLen, pointAt, project, slideRange, stepClimb, type ClimbState } from './ladder.ts'
+import { CLIMB_PCT, HOOK, HOOK_LABEL, HOOK_LABEL_WINCH, HOOK_TIP, barYaw, hookTop, stepHook, type HookState, climbOf, ladderLen, pointAt, project, slideRange, stepClimb, type ClimbState } from './ladder.ts'
 import { FIELD, LADDER } from './layout.ts'
 import { flagEnvelope, ROBOTS, ruleChecks } from './robots.ts'
 
@@ -225,7 +225,9 @@ test('stepHook: cài chốt thì servo < upDeg không nhúc nhích; 180° lò xo
 test('HOOK_LABEL nói rõ lò xo bật móc (RC04: lò xo không được bắn robot lên thanh)', () => {
   assert.equal(HOOK_LABEL, 'Móc leo xà (lò xo bật móc)')
   for (const d of Object.values(ROBOTS)) {
+    if (!d.hook) continue // Sample chỉ nhả bóng
     const label = (d.servos as Record<string, string>)[d.hook.port] ?? HOOK_LABEL
-    assert.equal(label, HOOK_LABEL, d.type)
+    // Ba mẫu Sample: tời MG996R 360°, không có lò xo.
+    assert.equal(label, d.tank4 ? HOOK_LABEL_WINCH : HOOK_LABEL, d.type)
   }
 })
