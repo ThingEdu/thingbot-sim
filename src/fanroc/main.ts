@@ -69,7 +69,7 @@ import { gheDoi, ketQuaTuTran, lichBang } from './giai/host.ts'
 import type { GiaiCongKhai, GiaiTomTat, TranDau } from './giai/types.ts'
 import { GuestRoom, HostRoom, type TeamInfo } from './net/room.ts'
 import type { Transport } from './net/transport.ts'
-import { chuanMa, lanNetBackend, onlineBackend, type NetBackend } from './net/online.ts'
+import { chuanMa, guiKetQuaOnline, lanNetBackend, onlineBackend, type NetBackend } from './net/online.ts'
 import { apply as applySnapshot } from './net/snapshot.ts'
 import { Unpacker } from './net/pack.ts'
 import { SnapshotSender, SnapshotSmoother } from './net/smooth.ts'
@@ -744,7 +744,8 @@ async function start(): Promise<void> {
         nbGiai = null // từ màn chính: mở danh sách giải
         nbLoi = null
         void go('noiBo')
-      } else if (t === 'thietke') void go('coCau')
+      } else if (t === 'xephang') location.assign('/xep-hang')
+      else if (t === 'thietke') void go('coCau')
       else void go(t)
     },
     settings: () => popover.toggle(settingsCtx()),
@@ -764,7 +765,7 @@ async function start(): Promise<void> {
     }
   }
   const coCauScreen = createCoCauScreen(overlay, { home: () => void go('home'), cu: cuKhung })
-  // Ô Thiết kế (Workshop cơ cấu): chỉ khi bản web ở máy chủ TiFa (hay ?workshop=1) và mentor / admin đã đăng nhập.
+  // Ô Bảng xếp hạng, ô Thiết kế (Workshop cơ cấu): chỉ khi bản web ở máy chủ TiFa (hay ?workshop=1) và mentor / admin đã đăng nhập.
   void kiemTraCoCau(fetch, mayChu(), { tauri: tauriInvoke() !== null, host: location.host, search: location.search }).then((ok) => home.setThietKe(ok))
   const pick = createPick(
     overlay,
@@ -1863,6 +1864,17 @@ async function start(): Promise<void> {
     taiLai: () => void moGiai(),
     home: () => void go('home'),
   })
+  /**
+   * Hết trận online ở máy chủ phòng: gửi điểm hai đội cho Bảng xếp hạng (xem bảng chỉ ở bản server, nhưng app desktop
+   * làm chủ phòng cũng gửi để đội bạn được tính). Máy có hai bạn lái thì lấy điểm robot bị phạt nhiều hơn.
+   */
+  const ghiXepHang = (m: GameSession['match']): Promise<string> | undefined => {
+    const L = lan
+    if (!L?.net.online || !(L.room instanceof HostRoom)) return undefined
+    const t = m.result().teams
+    const diem = (ben: 0 | 1, info: TeamInfo | null) => Math.min(t[ben].score, info?.players === 2 ? t[ben + 2].score : Infinity)
+    return guiKetQuaOnline({ base: giaiApi.base, token: giaiApi.token }, { ma: L.addrs[0], tran: L.room.seed, diem: [diem(0, L.host), diem(1, L.guest)] })
+  }
   /** Hết trận LAN của giải ở máy Host: trọng tài xác nhận (đẩy lên) hoặc cho thi lại. */
   const giaiXacNhan = (m: GameSession['match']) => {
     const g = giaiTran
@@ -2913,7 +2925,7 @@ async function start(): Promise<void> {
         } else if (screen === 'treplay') board.result(view, { home: () => void go('home'), next: () => void go('tournament'), nextLabel: 'Về Pit' })
         else if (screen === 'nbmatch' || (screen === 'lanmatch' && nbTran?.tren === 'lan' && lan?.role === 'host')) nbHetTran(m)
         else if (screen === 'lanmatch' && giaiTran && lan?.role === 'host') giaiXacNhan(m)
-        else if (screen === 'lanmatch') board.result(view, { home: () => void go('home'), next: () => lanAgain(), nextLabel: 'Về phòng chờ', extra: { label: 'Lưu nhật ký mạng', run: (b) => void luuNhatKy().then((t) => void (b.textContent = t)) } })
+        else if (screen === 'lanmatch') board.result(view, { home: () => void go('home'), next: () => lanAgain(), nextLabel: 'Về phòng chờ', bao: ghiXepHang(m), extra: { label: 'Lưu nhật ký mạng', run: (b) => void luuNhatKy().then((t) => void (b.textContent = t)) } })
         else
           board.result(view, {
             again: () => void restart(),

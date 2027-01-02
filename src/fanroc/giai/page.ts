@@ -216,9 +216,9 @@ async function xemNoiBo(goc: HTMLElement, id: string, admin: boolean) {
   }
 }
 
-/** Dòng `Tên đội; Trường; Tỉnh` → đội. */
-export function docDoi(text: string): { ten: string; truong: string; tinh: string }[] {
-  return text.split('\n').map((l) => l.split(/[;\t]/).map((x) => x.trim())).filter((x) => x[0]).map(([ten, truong = '', tinh = '']) => ({ ten, truong, tinh }))
+/** Dòng `Tên đội; Trường; Tỉnh; tài khoản mentor` → đội. */
+export function docDoi(text: string): { ten: string; truong: string; tinh: string; mentor: string }[] {
+  return text.split('\n').map((l) => l.split(/[;\t]/).map((x) => x.trim())).filter((x) => x[0]).map(([ten, truong = '', tinh = '', mentor = '']) => ({ ten, truong, tinh, mentor }))
 }
 
 /** Bản đầy đủ cho khung sửa (GET /api/giai/:id/sua, chỉ admin). */
@@ -235,13 +235,13 @@ function khungGiai(sua?: { g: GiaiSua; xong: () => void; huy: () => void }): HTM
   const f = document.createElement('form')
   f.className = 'card'
   f.innerHTML = `<h2>${sua ? 'Sửa giải (admin Ban tổ chức)' : 'Tạo giải (admin Ban tổ chức)'}</h2>
-  <div class="sub">Một giải = một khu vực ${QUY_MO.doiGiaiChuan}–${QUY_MO.doiGiai} đội. Mỗi bảng = một cụm sân, một máy Host, ${QUY_MO.doiMin}–${QUY_MO.doiMax} đội.${sua ? ' Bảng đã xếp lịch: chỉ sửa tên / trường / tỉnh đội, giữ đủ số dòng. Bảng đã có kết quả không xoá được.' : ''}</div>
+  <div class="sub">Một giải = một khu vực ${QUY_MO.doiGiaiChuan}–${QUY_MO.doiGiai} đội. Mỗi bảng = một cụm sân, một máy Host, ${QUY_MO.doiMin}–${QUY_MO.doiMax} đội. Đội có tài khoản mentor (Thing Notebook) thì điểm được vào <a href="/xep-hang">Bảng xếp hạng</a>; mỗi đội một tài khoản, người xem không thấy.${sua ? ' Bảng đã xếp lịch: chỉ sửa tên / trường / tỉnh / mentor của đội, giữ đủ số dòng. Bảng đã có kết quả không xoá được.' : ''}</div>
   <div class="row"><div><label>Tên giải</label><input name="ten" required maxlength="120" placeholder="FanRoc 2027 — Hà Nội"></div>
   <div><label>Khu vực</label><input name="vung" placeholder="Hà Nội"></div><div><label>Ngày</label><input name="ngay" placeholder="2027-01-01"></div></div>
   ${sua ? '' : `<div class="che-do"><label><input type="radio" name="cheDo" value="tu-chia" checked> Máy chủ bốc thăm chia bảng (kiểu FIRST, 1–4 máy Host)</label>
   <label><input type="radio" name="cheDo" value="tu-ghi"> Tự ghi từng bảng (mỗi bảng một tài khoản Host)</label></div>
   <div class="tu-chia"><div class="sub">Dán toàn bộ đội của khu vực. Máy chủ bốc thăm ngẫu nhiên chia đều vào các bảng, rải đội cùng trường sang các bảng khác nhau. Mỗi bảng là một máy Host mang tên nhà khoa học (${NHA_KHOA_HOC.join(', ')}); cả 4 máy Host đăng nhập chính tài khoản Ban tổ chức này, mỗi máy nhận một bảng. Xong vòng bảng, Ban tổ chức chọn đội vào vòng chung kết chung.</div>
-  <label>Đội — mỗi dòng: Tên đội; Trường; Tỉnh</label><textarea class="tat-ca" placeholder="Rồng Lửa; THCS Lê Lợi; Hà Nội"></textarea>
+  <label>Đội — mỗi dòng: Tên đội; Trường; Tỉnh; tài khoản mentor</label><textarea class="tat-ca" placeholder="Rồng Lửa; THCS Lê Lợi; Hà Nội; mentor@truong.edu.vn"></textarea>
   <div class="row"><div><label>Số máy Host</label><select name="soHost">${NHA_KHOA_HOC.map((_, k) => `<option value="${k + 1}">${k + 1}</option>`).join('')}</select></div><div class="dem xem-truoc" style="align-self:end"></div><div></div></div></div>`}
   <div class="bang"></div><button type="button" class="phu them">+ Thêm bảng (cụm sân)</button>
   <div class="dem tong"></div><button class="chinh">${sua ? 'Lưu thay đổi' : 'Tạo giải'}</button>${sua ? ' <button type="button" class="phu huy">Huỷ</button>' : ''}<div class="err"></div>`
@@ -270,7 +270,7 @@ function khungGiai(sua?: { g: GiaiSua; xong: () => void; huy: () => void }): HTM
     const ghi = cu?.coKetQua ? 'đã có kết quả' : cu?.coLich ? 'đã xếp lịch' : ''
     b.innerHTML = `<div class="row"><div><label>Tên cụm sân</label><input class="ten-san" required placeholder="Sân Tạ Quang Bửu"></div>
       <div><label>Tài khoản Host (Thing Notebook)</label><input class="host" required placeholder="tên đăng nhập / email mentor làm Host"></div><div>${ghi ? `<label>&nbsp;</label><span class="tag y">${ghi}</span>` : ''}</div></div>
-      <label>Đội — mỗi dòng: Tên đội; Trường; Tỉnh</label><textarea placeholder="Rồng Lửa; THCS Lê Lợi; Hà Nội"></textarea><div class="dem"></div>
+      <label>Đội — mỗi dòng: Tên đội; Trường; Tỉnh; tài khoản mentor</label><textarea placeholder="Rồng Lửa; THCS Lê Lợi; Hà Nội; mentor@truong.edu.vn"></textarea><div class="dem"></div>
       ${cu?.coKetQua ? '' : '<button type="button" class="phu bo-bang">Bỏ bảng này</button>'}`
     if (cu) {
       b.querySelector<HTMLInputElement>('.ten-san')!.value = cu.ten

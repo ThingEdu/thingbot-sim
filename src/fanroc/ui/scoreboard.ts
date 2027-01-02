@@ -194,8 +194,8 @@ export interface Scoreboard {
   update(line: ScoreLine, pops: string[]): void
   /** 3 · 2 · 1; 0 = "BẮT ĐẦU!". */
   countdown(n: 3 | 2 | 1 | 0): void
-  /** Màn kết quả. Giải đấu: không có Chơi lại (trận đã ghi), `next` = Trận kế tiếp / Về Pit (`nextLabel`). */
-  result(r: ResultView, actions: { again?(): void; home(): void; next?(): void; nextLabel?: string; extra?: { label: string; run(b: HTMLButtonElement): void } }): void
+  /** Màn kết quả. `bao`: câu báo tới sau (vd. điểm đã vào Bảng xếp hạng), rỗng thì không hiện. Giải đấu: không có Chơi lại (trận đã ghi), `next` = Trận kế tiếp / Về Pit (`nextLabel`). */
+  result(r: ResultView, actions: { again?(): void; home(): void; next?(): void; nextLabel?: string; extra?: { label: string; run(b: HTMLButtonElement): void }; bao?: Promise<string> }): void
   hideResult(): void
   /** Xoá chữ báo điểm nổi và chữ đếm ngược đang hiện (hiện màn kết quả, sang trận mới, rời màn trận). */
   clearFx(): void
@@ -432,6 +432,13 @@ export function createScoreboard(stage: HTMLElement): Scoreboard {
       }
       const card = el('div', 'sb-card')
       card.append(el('h2', undefined, 'HẾT GIỜ — KẾT QUẢ TRẬN'), cols, acts)
+      void actions.bao?.then((t) => {
+        if (!t) return
+        const p = el('p', undefined, t)
+        p.dataset.role = 'bao'
+        p.setAttribute('role', 'status')
+        card.append(p)
+      })
       result.replaceChildren(card)
       result.hidden = false
     },

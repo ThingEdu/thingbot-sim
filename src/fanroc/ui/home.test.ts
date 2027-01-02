@@ -128,11 +128,15 @@ test('router: màn chính không có cột biểu tượng / thanh chạy / bả
 })
 
 test('tileMove với ô Thiết kế: tới được từ hàng cuối, rời được; không có ô ⇒ bảng phím cũ', () => {
-  for (const from of ['online', 'thi', 'noibo'] as const) assert.equal(tileMove(from, 'ArrowDown', true), 'thietke', from)
-  assert.equal(tileMove('thietke', 'ArrowUp', true), 'online')
-  assert.equal(tileMove('thietke', 'ArrowDown', true), 'rules')
-  assert.equal(tileMove('thietke', 'ArrowLeft', true), 'thietke')
-  assert.equal(tileMove('rules', 'ArrowUp', true), 'thietke')
+  assert.equal(tileMove('online', 'ArrowDown', true), 'xephang')
+  for (const from of ['thi', 'noibo'] as const) assert.equal(tileMove(from, 'ArrowDown', true), 'thietke', from)
+  assert.equal(tileMove('xephang', 'ArrowUp', true), 'online')
+  assert.equal(tileMove('xephang', 'ArrowRight', true), 'thietke')
+  assert.equal(tileMove('xephang', 'ArrowDown', true), 'rules')
+  assert.equal(tileMove('thietke', 'ArrowUp', true), 'thi')
+  assert.equal(tileMove('thietke', 'ArrowDown', true), 'robots')
+  assert.equal(tileMove('thietke', 'ArrowLeft', true), 'xephang')
+  assert.equal(tileMove('rules', 'ArrowUp', true), 'xephang')
   assert.equal(tileMove('robots', 'ArrowUp', true), 'thietke')
   // Các hướng không đổi bởi ô mới vẫn như cũ.
   assert.equal(tileMove('tournament', 'ArrowRight', true), 'match')
@@ -142,6 +146,7 @@ test('tileMove với ô Thiết kế: tới được từ hàng cuối, rời đ
   assert.equal(tileMove('noibo', 'ArrowDown', false), 'robots')
   assert.equal(tileMove('rules', 'ArrowUp'), 'online')
   assert.ok(!(TILES as readonly string[]).includes('thietke'))
+  assert.ok(!(TILES as readonly string[]).includes('xephang'), 'bản desktop không có ô Bảng xếp hạng (R223)')
 })
 
 test('router: màn coCau có trong SCREENS, phủ toàn bộ (không sân chạy, không vỏ)', () => {

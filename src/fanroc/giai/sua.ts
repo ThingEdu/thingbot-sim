@@ -1,10 +1,12 @@
-// Khung sửa giải (admin): ô đội là chữ "Tên; Trường; Tỉnh" nên phải ghép lại từng dòng với mã đội cũ — giữ mã thì
+// Khung sửa giải (admin): ô đội là chữ "Tên; Trường; Tỉnh; tài khoản mentor" nên phải ghép lại từng dòng với mã đội cũ — giữ mã thì
 // lịch và kết quả không lệch. Thuần, chạy được trong Node (sua.test.ts).
 
 export interface DoiNhap {
   ten: string
   truong: string
   tinh: string
+  /** Tài khoản mentor (Thing Notebook) của đội: để điểm vào Bảng xếp hạng; chỉ admin thấy. */
+  mentor?: string
 }
 export interface DoiCo extends DoiNhap {
   id: string
@@ -37,7 +39,7 @@ export function ghepDoi(cu: readonly DoiCo[], dong: readonly DoiNhap[]): (DoiNha
 export function dongDoi(ds: readonly DoiNhap[]): string {
   return ds
     .map((d) => {
-      const o = [d.ten, d.truong, d.tinh]
+      const o = [d.ten, d.truong, d.tinh, d.mentor ?? '']
       while (o.length > 1 && !o[o.length - 1]) o.pop() // chỉ bỏ ô trống ở cuối, giữ vị trí cột
       return o.join('; ')
     })

@@ -45,7 +45,7 @@ export default defineConfig({
   build: {
     outDir: OUT,
     emptyOutDir: true,
-    rollupOptions: { input: { fanroc: resolve(__dirname, 'fanroc.html'), 'trong-tai': resolve(__dirname, 'trong-tai.html'), 'man-chieu': resolve(__dirname, 'man-chieu.html'), giai: resolve(__dirname, 'giai.html'), thi: resolve(__dirname, 'thi.html') } },
+    rollupOptions: { input: { fanroc: resolve(__dirname, 'fanroc.html'), 'trong-tai': resolve(__dirname, 'trong-tai.html'), 'man-chieu': resolve(__dirname, 'man-chieu.html'), giai: resolve(__dirname, 'giai.html'), thi: resolve(__dirname, 'thi.html'), 'xep-hang': resolve(__dirname, 'xep-hang.html') } },
   },
   // Không có cổng mặc định: `vite preview -c vite.game.config.ts --port <cổng>` (cổng 5190 thuộc checkout khác).
   preview: { strictPort: true },

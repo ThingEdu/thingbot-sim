@@ -27,5 +27,6 @@ test('ghepDoi: trùng tên hai đội cũ vẫn mỗi dòng một mã', () => {
 
 test('dongDoi: một dòng mỗi đội, bỏ ô trống ở cuối', () => {
   assert.equal(dongDoi([n('Rồng Lửa'), { ten: 'Sao Mai', truong: '', tinh: '' }]), 'Rồng Lửa; A; HN\nSao Mai')
+  assert.equal(dongDoi([{ ten: 'X', truong: 'A', tinh: '', mentor: 'm@x.vn' }]), 'X; A; ; m@x.vn')
   assert.equal(dongDoi([{ ten: 'X', truong: '', tinh: 'HN' }]), 'X; ; HN', 'trường trống không đẩy tỉnh sang cột trường')
 })

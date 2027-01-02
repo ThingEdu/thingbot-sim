@@ -21,7 +21,8 @@ Nguyên tắc anh Tuấn chốt ngày 02/01/2027: tính năng lớn mới chỉ 
 | Nhật ký mạng sau trận | Có (không có CPU, RAM vì trình duyệt không cho đo) | Có, kèm CPU và RAM của máy |
 | Thi qua LAN | Không | Có, không cần Internet hay tài khoản |
 | Phòng online, cấp mã TURN, giữ khoá Cloudflare | Có, nằm ở máy chủ | Không có. Người đã đăng nhập tài khoản mentor vào được phòng của máy chủ như ở 0.9.10, và đi cùng đường nối |
-| Sảnh làng, khán giả xem trực tiếp, xếp hạng theo khu vực **(chưa làm)** | Chỉ ở đây | Không |
+| Sảnh làng, khán giả xem trực tiếp **(chưa làm)** | Chỉ ở đây | Không |
+| Bảng xếp hạng đội (`/xep-hang`, R226) | Có | Không có ô; làm chủ phòng online thì vẫn gửi điểm trận |
 
 Tương thích giữa các phiên bản: số giao thức giữ nguyên là 2. Máy 0.9.10 vẫn đấu được với bản mới, chỉ là trận đó dùng dạng gói tin cũ và đi qua máy chủ. Muốn hết giật thì cả hai máy cùng cập nhật.
 

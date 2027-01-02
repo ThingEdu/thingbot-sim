@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chao, chuanMa, lanNetBackend, onlineBackend, onlineWsUrl } from './online.ts'
+import { chao, chuanMa, lanNetBackend, onlineBackend, onlineWsUrl, guiKetQuaOnline } from './online.ts'
 import { pair, type Transport } from './transport.ts'
 import { PROTO } from './room.ts'
 
@@ -94,4 +94,23 @@ test('lanNetBackend: bọc hub LAN, open mở WebSocket tới địa chỉ hub',
   await h.open()
   await (await n.join('10.0.0.2'))()
   assert.deepEqual(opened, ['ws://127.0.0.1:1', 'ws://127.0.0.1:2'])
+})
+
+test('guiKetQuaOnline: gửi đúng thân và token; máy chủ cũ 404 thì im; từ chối thì nói lý do; mất mạng thử lại', async () => {
+  const kq = { ma: 'ABC234', tran: 7, diem: [120, 110] as [number, number] }
+  const goi: [string, RequestInit][] = []
+  const voi = (...tra: (Response | Error)[]) => guiKetQuaOnline({ base: 'https://x.vn', token: 'tk', choMs: 0, fetchImpl: (async (u: string, i: RequestInit) => {
+    goi.push([u, i])
+    const r = tra.shift()!
+    if (r instanceof Error) throw r
+    return r
+  }) as typeof fetch }, kq)
+  assert.match(await voi(Response.json({ ok: true })), /đã vào/)
+  assert.equal(goi[0][0], 'https://x.vn/api/online/ket-qua')
+  assert.deepEqual(JSON.parse(goi[0][1].body as string), kq)
+  assert.equal((goi[0][1].headers as Record<string, string>).authorization, 'Bearer tk')
+  assert.equal(await voi(new Response('', { status: 404 })), '')
+  assert.match(await voi(Response.json({ error: 'Trận chưa đủ giờ.' }, { status: 409 })), /chưa đủ giờ/)
+  assert.match(await voi(new Error('mất'), Response.json({ ok: true })), /đã vào/)
+  assert.match(await voi(new Error('a'), new Error('b'), new Error('c')), /Chưa gửi được/)
 })
