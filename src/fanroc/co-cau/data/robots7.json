@@ -25,7 +25,7 @@
     "id": "sampleDaNang",
     "ten": "Sample đa năng: gàu, cờ và leo",
     "manhNhat": "Cùng đế với Sample, gắn ba khối: gàu xúc bóng, tay cắm cờ và cột leo xà",
-    "sucChua": "8 quả mỗi gàu",
+    "sucChua": "16 quả mỗi gàu, xếp hai lớp",
     "nang": "Chưa cân",
     "dongCo": "4 động cơ bánh và 5 servo, đúng mức tối đa của luật. Gàu: 1 MG996R loại 180° và 1 SG90. Cờ: 1 MG996R loại 180° và 1 SG90. Leo: 1 MG996R quay liên tục 360°",
     "luuY": "Bộ cơ bản không đủ servo, phải mua thêm. Nên lắp và thử từng khối một, rồi mới gắn đủ cả ba. Hai loại MG996R nhìn giống nhau, phải dán nhãn 180 và 360. Người lớn thử đu trước, xà thấp và có đệm.",

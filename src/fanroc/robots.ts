@@ -300,14 +300,14 @@ export const ROBOTS: Record<RobotType, RobotDef> = {
     hook: { port: 'S2', button: 'SQUARE' },
     release: { y: 0.11, reach: 0.03 }, maxExtend: 0,
   },
-  // Bỏ máng một bóng, gắn ba khối: gàu 8 bóng, tay cờ, cột leo. Đủ 4 động cơ và 5 servo.
+  // Bỏ máng một bóng, gắn ba khối: gàu 16 bóng, tay cờ, cột leo. Đủ 4 động cơ và 5 servo.
   sampleDaNang: {
     type: 'sampleDaNang', name: 'Sample đa năng',
     size: { w: 0.257, l: 0.291, h: 0.491 },
     drives: ['diff2'], tank4: true,
     mech: {},
     servos: { S1: 'Nâng gàu (MG996R)', S2: 'Cửa kẹp cờ (SG90)', S3: 'Nghiêng gàu (SG90)', S4: 'Tay cờ (MG996R)', S5: HOOK_LABEL_WINCH },
-    storage: 8, hpLoad: false, flag: true,
+    storage: 16, hpLoad: false, flag: true,
     hook: { port: 'S5', button: 'R1' },
     release: { y: 0.1, reach: 0.05 }, maxExtend: 0,
     hullFront: 0.1155,
@@ -451,10 +451,10 @@ export function heldSlot(def: RobotDef, n: number, extend: number, armFrac: numb
   if (def.type === 'thangTruot')
     return { x: ((n % 3) - 1) * 0.0405, y: def.release.y + extend + Math.floor(n / 6) * 0.036, z: 0.108 - (Math.floor(n / 3) % 2) * 0.042 }
   if (def.scoop) {
-    // Trong gàu ngửa: hai hàng, mỗi hàng bốn quả; gàu đi theo tay gàu. Lòng gàu tính từ trục nghiêng.
+    // Trong gàu ngửa: hai lớp, mỗi lớp hai hàng bốn quả; gàu đi theo tay gàu. Lòng gàu tính từ trục nghiêng.
     const a = scoopAngle(def.scoop, armFrac)
     return {
-      x: ((n % 4) - 1.5) * 0.041, y: def.scoop.y + def.scoop.len * Math.sin(a) - 0.008,
+      x: ((n % 4) - 1.5) * 0.041, y: def.scoop.y + def.scoop.len * Math.sin(a) - 0.008 + Math.floor(n / 8) * 0.036,
       z: def.scoop.z + def.scoop.len * Math.cos(a) + 0.02 - (Math.floor(n / 4) % 2) * 0.041,
     }
   }

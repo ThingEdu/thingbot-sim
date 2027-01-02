@@ -603,7 +603,7 @@ test('Sample không leo được: lệnh cổng nào cũng không treo; Sample +
   }
 })
 
-test('Sample đa năng: gàu hạ + tiến thì xúc bóng, gàu cao hoặc đứng yên thì không; thu gàu giữ bóng; S3 úp là đổ hết 8 quả trong 1 s', async () => {
+test('Sample đa năng: gàu hạ + tiến thì xúc bóng, gàu cao hoặc đứng yên thì không; thu gàu giữ bóng; S3 úp là đổ hết 16 quả trong 2 s', async () => {
   const at = (w: FanrocWorld, n: number) => { for (let i = 0; i < n; i++) w.placeBall(i, { x: ((i % 4) - 1.5) * 0.04, y: BALL_R, z: 0.9 - 0.33 - Math.floor(i / 4) * 0.05 }) }
   const up = await corridor(SAMPLE('sampleDaNang'))
   at(up.w, 1)
@@ -611,15 +611,15 @@ test('Sample đa năng: gàu hạ + tiến thì xúc bóng, gàu cao hoặc đ�
   assert.equal(up.r.stored.length, 0, 'gàu cao: bóng bị đẩy, không vào gàu')
   const { w, r } = await corridor(SAMPLE('sampleDaNang'))
   assert.equal(r.armFrac, 1, 'xuất phát gàu thu gọn')
-  at(w, 9)
+  at(w, 17)
   drive(w, r, { S1: 0, S3: 0 }, 1)
   assert.equal(r.stored.length, 0, 'đứng yên')
-  drive(w, r, { S1: 0, S3: 0, ...four(50) }, 1.5)
-  assert.equal(r.stored.length, 8, 'đầy gàu là 8 quả')
+  drive(w, r, { S1: 0, S3: 0, ...four(50) }, 2)
+  assert.equal(r.stored.length, 16, 'đầy gàu là 16 quả')
   drive(w, r, { S1: 180, S3: 0 }, 1)
-  assert.equal(r.stored.length, 8)
+  assert.equal(r.stored.length, 16)
   assert.equal(r.forwardExtension, 0)
-  drive(w, r, { S1: 80, S3: 180 }, 1)
+  drive(w, r, { S1: 80, S3: 180 }, 2)
   assert.equal(r.stored.length, 0)
 })
 
@@ -660,6 +660,6 @@ test('Nhả bóng lên núi: Sample một quả vào Rãnh 1; gàu Sample đa n�
     return w.tally(new Set()).mtn[0].map((g) => g.g)
   }
   assert.deepEqual(await pour('sample', 0, 1), [1, 0, 0])
-  const g = await pour('sampleDaNang', 90, 8)
-  assert.ok(g[1] + g[2] >= 6, `gàu đổ: ${g}`)
+  const g = await pour('sampleDaNang', 90, 16)
+  assert.ok(g[1] + g[2] >= 8, `gàu đổ: ${g}`)
 })
