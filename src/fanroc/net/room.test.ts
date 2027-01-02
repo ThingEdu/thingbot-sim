@@ -94,6 +94,8 @@ test('phòng: khác phiên bản giao thức ⇒ bị từ chối với lời r�
 test('phòng: máy khách im lặng quá 2 s giữa trận ⇒ máy chủ coi là rớt, cổng Xanh trung tính; nối lại trước 10 s ⇒ chạy tiếp', async () => {
   const s = setup()
   await toPlaying(s)
+  // Máy khách đóng đường cũ để vào lại; ở hub / trạm thật việc đó không đóng đường của máy chủ (cặp giả thì có).
+  s.b.close = () => {}
   s.guest.input([{ ...NEUTRAL, M1: 70 }, NEUTRAL])
   await flush()
   // Đường truyền máy khách tắt tiếng (không gửi gì nữa): tua đồng hồ của riêng máy chủ.
@@ -167,4 +169,42 @@ test('máy chủ thật chào kịp ⇒ không bị hết giờ chờ', async ()
   await s.tick(WELCOME_MS + 500)
   assert.equal(s.guest.stage, 'lobby')
   assert.equal(s.guest.rejected, null)
+})
+
+test('nối lại: trả chỗ cũ trước khi vào lại; hub còn báo đủ máy thì thử tiếp, không rời trận (0.9.11)', async () => {
+  const s = setup()
+  await toPlaying(s)
+  let closed = 0
+  let tries = 0
+  const old = s.b.close
+  s.b.close = () => void closed++
+  s.guest.onReconnect = () => void tries++
+  s.a.send = () => {} // máy chủ im
+  for (let i = 0; i < 22; i++) await s.tick(100)
+  assert.ok(s.guest.lostAt > 0)
+  assert.equal(closed, 1, 'đường cũ đóng trước khi mở đường mới')
+  assert.equal(tries, 1)
+  const [, c] = pair()
+  s.guest.rejoin(c)
+  c.onMessage!(JSON.stringify({ t: 'reject', reason: 'full' }))
+  assert.equal(s.guest.stage, 'playing')
+  assert.equal(s.guest.rejected, null)
+  await s.tick(1100)
+  assert.equal(tries, 2)
+  s.b.close = old
+})
+
+test('máy chủ trả lời ping mà không gửi hình ⇒ máy khách biết máy chủ đang đứng (0.9.11)', async () => {
+  const s = setup()
+  await toPlaying(s)
+  s.host.snapshot(new ArrayBuffer(8))
+  await flush()
+  assert.equal(s.guest.hostStalled, false)
+  await s.tick(2000)
+  assert.equal(s.guest.stage, 'playing')
+  assert.equal(s.guest.note, null)
+  assert.equal(s.guest.hostStalled, true)
+  s.host.snapshot(new ArrayBuffer(8))
+  await flush()
+  assert.equal(s.guest.hostStalled, false)
 })

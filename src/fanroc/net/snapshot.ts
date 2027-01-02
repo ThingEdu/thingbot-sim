@@ -32,6 +32,8 @@ export interface Snapshot {
   seed: number
   /** Số khung của máy chủ, tăng dần (máy khách bỏ ảnh chụp cũ hơn ảnh đã áp). */
   frame: number
+  /** Giây sân đã chạy ở máy chủ từ lúc dựng trận (0.9.11): mốc thời gian để máy khách làm mượt. Bản cũ không gửi. */
+  at?: number
   t: number
   phase: Phase
   pens: Penalty[]
@@ -51,7 +53,7 @@ export interface Snapshot {
 }
 
 /** Chụp phiên máy chủ; sự kiện gửi từ chỉ số `evFrom` (sự kiện cũ hơn máy khách đã có). */
-export function capture(g: GameSession, frame: number, evFrom: number): Snapshot {
+export function capture(g: GameSession, frame: number, evFrom: number, at?: number): Snapshot {
   const m = g.match
   const nums: number[] = []
   const robots = g.robots.map((r) => {
@@ -88,6 +90,7 @@ export function capture(g: GameSession, frame: number, evFrom: number): Snapshot
   return {
     seed: g.seed,
     frame,
+    ...(at === undefined ? {} : { at }),
     t: m.t,
     phase: m.phase,
     pens: m.pens.map((p) => ({ ...p })),
