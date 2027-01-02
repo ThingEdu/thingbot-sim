@@ -1,5 +1,27 @@
 [
   {
+    "id": "sample",
+    "ten": "Sample, chỉ nhả bóng",
+    "manhNhat": "Dễ hiểu nhất để bắt đầu: lái xe và nhả một quả bóng",
+    "sucChua": "1 quả",
+    "nang": "Chưa cân",
+    "dongCo": "4 động cơ bánh, 1 servo SG90 nhả bóng",
+    "luuY": "Chạy thử trong máy, bóng hay bị kẹt trong máng, cần chỉnh trước khi làm thật. Bóng được dây thun đẩy ra phía trước: đeo kính, không đứng trước đầu máng.",
+    "modules": [],
+    "video": ""
+  },
+  {
+    "id": "sampleLeo",
+    "ten": "Sample + leo, thêm 1 servo",
+    "manhNhat": "Cùng đế với Sample, chỉ thêm một servo là có cơ cấu leo xà",
+    "sucChua": "1 quả",
+    "nang": "Chưa cân",
+    "dongCo": "4 động cơ bánh, 1 servo SG90 nhả bóng, thêm 1 servo MG996R quay liên tục 360° kéo móc",
+    "luuY": "Phải dùng MG996R loại quay liên tục 360°, loại 180° không đủ hành trình. Robot dễ lật khi móc đang vươn. Người lớn thử đu trước, xà thấp và có đệm. Bóng cũng hay kẹt như bản Sample.",
+    "modules": [],
+    "video": ""
+  },
+  {
     "id": "pushbot",
     "ten": "Push bot",
     "manhNhat": "Gọn nhất, đẩy bóng nhanh và đu xà",
