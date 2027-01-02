@@ -1647,6 +1647,7 @@ async function start(): Promise<void> {
       nbLoi = null
       void go('noiBo')
     },
+    online: () => void go('giaiHost'),
   })
   // ---------- Ban tổ chức: giải thật, trọng tài chấm bằng điện thoại (spec 2026-11-18-fanroc-btc-trong-tai-design.md) ----------
   const btcScreen = createBtcScreen(overlay, { home: () => void go('home'), tournament: () => void go('tournament'), sound })

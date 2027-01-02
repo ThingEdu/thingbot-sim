@@ -57,6 +57,10 @@ chơi); ghế trống là robot máy. Hai bên bấm **Sẵn sàng**, đếm ng�
 dùng mạng không thì bấm **Cho phép**. Mất mạng giữa trận thì robot của máy đó đứng yên; nối lại trong 10 giây là chơi
 tiếp.
 
+Nút **Chờ máy thứ hai** mờ là bình thường: phòng đã tạo xong, chỉ còn thiếu máy kia. Hai đội ở hai nơi khác nhau thì
+mạng LAN không tới được; dùng **Giải đấu ảo · Thi online** (mỗi máy đăng nhập một tài khoản mentor Thing Notebook, một
+máy tạo phòng rồi gửi mã 6 ký tự cho máy kia).
+
 Trong trận:
 
 - Bảng điểm ở trên. Mỗi lần được cộng, bị trừ điểm hay bị trọng tài phạt, góc phải dưới hiện **một dòng báo kèm lý do**,

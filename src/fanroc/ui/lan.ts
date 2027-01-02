@@ -67,6 +67,8 @@ export interface LanActions {
   home(): void
   /** Màn Giải nội bộ (cùng màn với ô của màn chính). */
   noiBo(): void
+  /** Từ màn LAN sang Giải đấu ảo · Thi online (đội ở xa). */
+  online(): void
 }
 
 export interface LanScreen {
@@ -99,6 +101,8 @@ const CSS = `
 .ln-cap { font-size: 12.5px; color: #aab3c7; line-height: 1.5; }
 .ln-ip { font: 800 22px var(--font); letter-spacing: .5px; color: #fff; }
 .ln-note { font-size: 13px; font-weight: 700; color: #ff8a7a; }
+.ln-ok { font-size: 15px; font-weight: 800; color: #7be3a6; }
+.ln-steps { margin: 0; padding-left: 20px; font-size: 13.5px; color: #dfe6f5; line-height: 1.6; }
 .ln-net { font-size: 12.5px; color: #aab3c7; }
 `
 
@@ -190,9 +194,9 @@ export function createLanScreen(root: HTMLElement, act: LanActions): LanScreen {
     join.append(row)
     const out: HTMLElement[] = v.online
       ? [el('h1', undefined, 'Thi online'), el('div', 'ln-cap', 'Hai máy ở bất cứ đâu có Internet, cùng phiên bản TiFa, mỗi máy đăng nhập một tài khoản Thing Notebook. Mỗi máy một liên minh, một hoặc hai bạn (⚙ › Hai bạn chơi). Kết quả thi online không tính vào giải.')]
-      : [el('h1', undefined, 'Thi qua mạng LAN'), el('div', 'ln-cap', 'Hai máy cùng một mạng Wi-Fi / LAN, cùng phiên bản TiFa. Mỗi máy một liên minh, một hoặc hai bạn (⚙ › Hai bạn chơi).')]
+      : [el('h1', undefined, 'Thi qua mạng LAN'), el('div', 'ln-cap', 'Hai máy cùng một mạng Wi-Fi / LAN, cùng phiên bản TiFa. Mỗi máy một liên minh, một hoặc hai bạn (⚙ › Hai bạn chơi). Hai đội ở hai nơi khác nhau thì dùng Thi online.')]
     if (v.note) out.push(el('div', 'ln-note', v.note))
-    out.push(el('div', 'ln-two'), acts(btn('Về màn chính', act.home, undefined, 'home'), ...(v.online ? [] : [btn('Giải nội bộ', act.noiBo, undefined, 'noi-bo')])))
+    out.push(el('div', 'ln-two'), acts(btn('Về màn chính', act.home, undefined, 'home'), ...(v.online ? [] : [btn('Giải nội bộ', act.noiBo, undefined, 'noi-bo'), btn('Đội ở xa? Thi online', act.online, undefined, 'sang-online')])))
     out[out.length - 2].append(make, join)
     return out
   }
@@ -206,8 +210,21 @@ export function createLanScreen(root: HTMLElement, act: LanActions): LanScreen {
         el('div', 'ln-ip', v.addrs.join(' · ') || '(không thấy card mạng)'),
       )
       ip.dataset.key = 'ma-phong'
-      if (!v.online && !v.guest)
-        ip.append(el('div', 'ln-cap', 'Máy bạn báo không tới được máy này? Tường lửa máy này phải cho TiFa nhận kết nối — Mac: Cài đặt hệ thống › Mạng › Tường lửa; Windows: lần đầu Tạo phòng bấm Cho phép (Allow) cho mạng Private.'))
+      if (!v.online && !v.guest) {
+        // 02/01: thầy cô thấy nút Sẵn sàng mờ tưởng phòng chưa tạo được, và dùng LAN cho đội ở xa.
+        ip.prepend(el('div', 'ln-ok', 'Phòng đã tạo xong. Đang chờ máy thứ hai vào.'))
+        const steps = el('ol', 'ln-steps')
+        steps.append(
+          el('li', undefined, 'Máy thứ hai nối cùng Wi-Fi / mạng LAN với máy này, mở TiFa cùng phiên bản.'),
+          el('li', undefined, 'Trên máy đó: Thi qua mạng LAN › chọn phòng này, hoặc gõ địa chỉ ở trên rồi bấm Vào phòng.'),
+          el('li', undefined, 'Khi máy đó hiện ở ô Xanh, hai bên bấm Sẵn sàng.'),
+        )
+        ip.append(
+          steps,
+          el('div', 'ln-cap', 'Cùng mạng mà không vào được? Cho TiFa qua tường lửa máy này (Windows: cả mạng Private và Public; Mac: Cài đặt hệ thống › Mạng › Tường lửa). Vẫn không được thì Wi-Fi có thể đang chặn các máy thấy nhau: thử điểm phát sóng của điện thoại.'),
+          el('div', 'ln-cap', 'Đội bạn ở nơi khác? Mạng LAN không tới được: bấm Rời phòng rồi chọn Thi online.'),
+        )
+      }
       out.push(ip)
     }
     const two = el('div', 'ln-two')
@@ -216,7 +233,7 @@ export function createLanScreen(root: HTMLElement, act: LanActions): LanScreen {
     if (v.note) out.push(el('div', 'ln-note', v.note))
     if (v.rtt !== null) out.push(el('div', 'ln-net', `Mạng: ${Math.round(v.rtt)} ms`))
     const mine = v.ready[v.role === 'host' ? 0 : 1]
-    const ready = btn(mine ? 'Bỏ sẵn sàng' : 'Sẵn sàng', () => act.ready(!mine), mine ? undefined : 'main', 'ready')
+    const ready = btn(v.stage === 'waiting' && v.role === 'host' ? 'Chờ máy thứ hai' : mine ? 'Bỏ sẵn sàng' : 'Sẵn sàng', () => act.ready(!mine), mine ? undefined : 'main', 'ready')
     ready.disabled = v.stage !== 'lobby' || (!!v.khoa && !mine)
     out.push(acts(ready, btn('Rời phòng', act.leave, undefined, 'leave')))
     if (v.stage === 'loading') out.push(el('div', 'ln-cap', 'Đang dựng sân…'))
