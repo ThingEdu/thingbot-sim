@@ -447,6 +447,43 @@ export interface Pick {
 
 const SKILLS: [Skill, string][] = [['easy', 'Dễ'], ['medium', 'Vừa'], ['hard', 'Khó']]
 
+/** Thẻ một robot để chọn (Trước trận, phòng chờ thi hai máy): chỉ số, nhãn chương trình sẽ chạy, ô đổi đế khi đang chọn. */
+export function robotCard(type: RobotType, chosen: RobotConfig, pick: (cfg: RobotConfig) => void, program: (cfg: RobotConfig) => string): HTMLButtonElement {
+  const def = ROBOTS[type]
+  const on = chosen.type === type
+  // Thẻ của robot đang chọn giữ đế đang chọn; thẻ khác: đế đầu tiên của robot đó (cơ cấu giữ nguyên).
+  const cfg: RobotConfig = on ? chosen : { type, drive: def.drives[0], actuator: def.actuator ?? chosen.actuator }
+  const st = robotStats(cfg)
+  const c = el('button', 'pk-card')
+  c.type = 'button'
+  c.dataset.robot = type
+  c.setAttribute('aria-pressed', String(on))
+  c.onclick = () => pick(cfg)
+  const bar = (name: string, v: number, text: string) => {
+    const b = el('div', 'pk-bar')
+    const track = el('span')
+    const fill = el('i')
+    fill.style.width = `${Math.round(v * 100)}%`
+    track.append(fill)
+    b.append(`${name} `, el('small', undefined, text), track)
+    return b
+  }
+  const label = program(cfg)
+  const prog = el('span', 'prog', label)
+  prog.dataset.mine = String(label !== 'Mặc định')
+  c.append(el('h4', undefined, def.name), bar('Tốc độ', st.speed, st.speedText), bar('Chứa bóng', st.storage, st.storageText), bar('Cắm cờ', st.flag, st.flagText), prog)
+  if (on && def.drives.length > 1) {
+    const s = el('select')
+    s.setAttribute('aria-label', `Đế của ${def.name}`)
+    for (const d of def.drives) s.append(Object.assign(el('option', undefined, driveName(type, d)), { value: d }))
+    s.value = cfg.drive
+    s.onclick = (e) => e.stopPropagation()
+    s.onchange = () => pick({ ...cfg, drive: s.value as Drive })
+    c.append(s)
+  }
+  return c
+}
+
 export function createPick(root: HTMLElement, get: () => PickState, act: PickActions): Pick {
   injectCss()
   const box = el('section', 'hm')
@@ -456,43 +493,6 @@ export function createPick(root: HTMLElement, get: () => PickState, act: PickAct
   const inner = el('div', 'hm-in')
   box.append(inner)
   root.append(box)
-
-  const card = (p: 0 | 1, type: RobotType, chosen: RobotConfig) => {
-    const def = ROBOTS[type]
-    const on = chosen.type === type
-    // Thẻ của robot đang chọn giữ đế đang chọn; thẻ khác: đế đầu tiên của robot đó (cơ cấu giữ nguyên).
-    const cfg: RobotConfig = on ? chosen : { type, drive: def.drives[0], actuator: def.actuator ?? chosen.actuator }
-    const st = robotStats(cfg)
-    const c = el('button', 'pk-card')
-    c.type = 'button'
-    c.dataset.robot = type
-    c.setAttribute('aria-pressed', String(on))
-    c.onclick = () => act.setCfg(p, cfg)
-    const bar = (name: string, v: number, text: string) => {
-      const b = el('div', 'pk-bar')
-      const track = el('span')
-      const fill = el('i')
-      fill.style.width = `${Math.round(v * 100)}%`
-      track.append(fill)
-      b.append(`${name} `, el('small', undefined, text), track)
-      return b
-    }
-    const v = get().saved(p, cfg)
-    const label = programText(v === null ? null : { version: v }, get().runMine)
-    const prog = el('span', 'prog', label)
-    prog.dataset.mine = String(label !== 'Mặc định')
-    c.append(el('h4', undefined, def.name), bar('Tốc độ', st.speed, st.speedText), bar('Chứa bóng', st.storage, st.storageText), bar('Cắm cờ', st.flag, st.flagText), prog)
-    if (on && def.drives.length > 1) {
-      const s = el('select')
-      s.setAttribute('aria-label', `Đế của ${def.name}`)
-      for (const d of def.drives) s.append(Object.assign(el('option', undefined, driveName(type, d)), { value: d }))
-      s.value = cfg.drive
-      s.onclick = (e) => e.stopPropagation()
-      s.onchange = () => act.setCfg(p, { ...cfg, drive: s.value as Drive })
-      c.append(s)
-    }
-    return c
-  }
 
   const render = () => {
     const s = get()
@@ -520,7 +520,11 @@ export function createPick(root: HTMLElement, get: () => PickState, act: PickAct
     if (s.players === 2) rows.push(row('Chọn robot cho', segment([['0', s.names[0]], ['1', s.names[1]]], String(p), (v) => act.setPlayer(Number(v) as 0 | 1))))
     const cards = el('div', 'pk-cards')
     cards.setAttribute('aria-label', 'Robot của em')
-    for (const t of Object.keys(ROBOTS) as RobotType[]) cards.append(card(p, t, chosen))
+    const program = (cfg: RobotConfig) => {
+      const v = s.saved(p, cfg)
+      return programText(v === null ? null : { version: v }, s.runMine)
+    }
+    for (const t of Object.keys(ROBOTS) as RobotType[]) cards.append(robotCard(t, chosen, (cfg) => act.setCfg(p, cfg), program))
     rows.push(cards)
     rows.push(row('Liên minh của em', segment([['red', 'Đỏ'], ['blue', 'Xanh']], s.alliance, (v) => act.setAlliance(v))))
     rows.push(row('Mức máy', segment(SKILLS, s.skill, (v) => act.setSkill(v))))

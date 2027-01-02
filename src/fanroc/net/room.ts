@@ -2,7 +2,7 @@
 // minh Đỏ) và máy khách (GuestRoom, Xanh) trên một Transport. Không DOM, không vật lý: trang dựng phiên chơi khi
 // nhận `onStart`, gọi `loaded()` khi xong; đồng hồ tiêm được (`now`) để phép thử tua giờ.
 //
-// Giao thức (JSON; ảnh chụp sân là thư nhị phân): hello → welcome | reject · lobby · ready · start · loaded · go ·
+// Giao thức (JSON; ảnh chụp sân là thư nhị phân): hello → welcome | reject · lobby · robots · ready · start · loaded · go ·
 // in (cổng máy khách mỗi khung) · ping / pong · end · bye. Hub (lan.rs) tự gửi peer {on} và reject {reason}.
 import type { RobotConfig } from '../robots.ts'
 import type { Skill } from '../agent.ts'
@@ -49,6 +49,8 @@ export type Msg =
   | { t: 'reject'; reason: string }
   | { t: 'lobby'; host: TeamInfo; guest: TeamInfo | null; ready: [boolean, boolean] }
   | { t: 'ready'; on: boolean }
+  /** Máy khách đổi robot ở phòng chờ (chưa Sẵn sàng); máy chủ trả lời bằng thư 'lobby'. */
+  | { t: 'robots'; robots: [RobotConfig, RobotConfig] }
   | { t: 'start'; seed: number; host: TeamInfo; guest: TeamInfo }
   | { t: 'loaded'; seed: number }
   | { t: 'go'; ms: number }
@@ -139,7 +141,7 @@ abstract class Room {
 
 /** Máy chủ (liên minh Đỏ): giữ phòng, quyết seed, chạy trận; ảnh chụp do trang gửi qua `snapshot`. */
 export class HostRoom extends Room {
-  readonly info: TeamInfo
+  info: TeamInfo
   guest: TeamInfo | null = null
   ready: [boolean, boolean] = [false, false]
   seed = 0
@@ -177,6 +179,14 @@ export class HostRoom extends Room {
     this.ready[0] = on
     this.lobby()
     this.maybeStart()
+  }
+
+  /** Đổi robot của máy này ở phòng chờ; đã Sẵn sàng hay đang vào trận thì không đổi (false). */
+  setRobots(robots: [RobotConfig, RobotConfig]): boolean {
+    if ((this.stage !== 'lobby' && this.stage !== 'waiting') || this.ready[0]) return false
+    this.info = { ...this.info, robots }
+    this.lobby()
+    return true
   }
 
   /** Trang đã dựng xong phiên chơi của seed hiện tại. */
@@ -277,6 +287,9 @@ export class HostRoom extends Room {
       this.ready[1] = m.on
       this.lobby()
       this.maybeStart()
+    } else if (m.t === 'robots' && this.stage === 'lobby' && !this.ready[1] && this.guest) {
+      this.guest = { ...this.guest, robots: m.robots }
+      this.lobby()
     } else if (m.t === 'loaded' && m.seed === this.seed) {
       this.loaded[1] = true
       this.resync = true
@@ -344,7 +357,7 @@ export class HostRoom extends Room {
 
 /** Máy khách (liên minh Xanh): gửi hello, theo máy chủ; ảnh chụp tới qua `onSnapshot`. */
 export class GuestRoom extends Room {
-  readonly info: TeamInfo
+  info: TeamInfo
   host: TeamInfo | null = null
   ready: [boolean, boolean] = [false, false]
   seed = 0
@@ -378,6 +391,15 @@ export class GuestRoom extends Room {
     this.ready[1] = on
     this.send({ t: 'ready', on })
     this.changed()
+  }
+
+  /** Đổi robot của máy này ở phòng chờ; đã Sẵn sàng hay đang vào trận thì không đổi (false). */
+  setRobots(robots: [RobotConfig, RobotConfig]): boolean {
+    if (this.stage !== 'lobby' || this.ready[1]) return false
+    this.info = { ...this.info, robots }
+    this.send({ t: 'robots', robots })
+    this.changed()
+    return true
   }
 
   /** Trang đã dựng xong phiên gương của seed này. */

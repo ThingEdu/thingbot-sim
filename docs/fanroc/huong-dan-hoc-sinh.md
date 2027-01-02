@@ -45,6 +45,8 @@ Bàn phím là tay cầm PS2 ảo. Bảng đầy đủ nằm ở ⚙ › Phím �
 
 Có tay cầm thật (gamepad) thì cắm vào máy là dùng được.
 
+**Thi với máy khác (Thi online, Thi qua mạng LAN):** vào phòng rồi bấm **Đổi robot** ở ô của đội em, chọn robot, bấm **Xong**, rồi bấm **Sẵn sàng**. Đã Sẵn sàng mà muốn đổi thì bấm **Bỏ sẵn sàng** trước.
+
 **Hai bạn chơi chung một máy:** ở màn chọn robot (Trận lẻ · Đấu tập), chọn **Số bạn › Hai bạn · chia đôi màn hình**.
 Màn hình chia đôi: nửa trái là camera của bạn 1, nửa phải của bạn 2. Bạn 1 lái bằng W A S D, bạn 2 bằng các phím mũi
 tên; mỗi bạn cũng có thể dùng một tay cầm. Mỗi bạn ở một liên minh, chơi cùng một robot máy. ⚙ › Camera đổi góc nhìn

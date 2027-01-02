@@ -948,6 +948,10 @@ async function start(): Promise<void> {
     if (isMatch()) {
       editors.load(p, programFor(p as Player))
       void restart()
+    } else if (screen === 'lan') {
+      // Đổi robot ở phòng chờ thi hai máy: báo sang máy kia.
+      const r = lan?.room
+      if (r) r.setRobots(p === 0 ? [cfg, r.info.robots[1]] : [r.info.robots[0], cfg])
     } else if (screen === 'tournament') {
       if (tScreen.view === 'register') showTour()
     } else if (screen === 'workshop' && p === wsPlayer) {
@@ -1605,6 +1609,7 @@ async function start(): Promise<void> {
       const room = new HostRoom(await open(), lanInfo('host'))
       const L: Lan = { role: 'host', room, net, open, addrs, host: room.info, guest: null, sender: new SnapshotSender(), smooth: new SnapshotSmoother(), unpack: new Unpacker() }
       room.onStart = (_seed, guest) => {
+        L.host = room.info // robot có thể đã đổi ở phòng chờ
         L.guest = guest
         void go('lanmatch')
       }
@@ -1668,6 +1673,11 @@ async function start(): Promise<void> {
     ready: (on) => {
       if (on && lan?.room instanceof HostRoom && nbChanSoBan(lan.room)) return showLan()
       lan?.room.setReady(on)
+    },
+    setRobot: (p, cfg) => editors.setConfig(p, cfg),
+    program: (p, cfg) => {
+      const v = saved(p, cfg)?.version
+      return programText(v === undefined ? null : { version: v }, runMine)
     },
     leave: () => {
       const nb = nbTran?.tren === 'lan'
