@@ -15,6 +15,7 @@ import { robotName } from './home.ts'
 import { SOURCE_URL } from './external.ts'
 import { CREDITS } from '../credits.ts'
 import { brandStrip } from './brand.ts'
+import { notebookPanel } from '../net/notebook.ts'
 
 // ---------- Ghế ----------
 /**
@@ -367,6 +368,10 @@ export function createSettings(): SettingsPopover {
       adv.append(seats)
       parts.push(adv)
     }
+    // Tài khoản Thing Notebook (net/notebook.ts): học sinh / mentor đăng nhập như ở app Notebook.
+    const account = row('Tài khoản Thing Notebook', notebookPanel())
+    account.dataset.role = 'account'
+    parts.push(account)
     const teach = row('Chế độ giáo viên', ...group([[false, 'Tắt'], [true, 'Bật']], c.teacher, c.setTeacher), el('span', 'st-note', 'hiện khối, Serial, số đo cổng ở mọi màn'))
     teach.dataset.role = 'teacher'
     parts.push(teach)

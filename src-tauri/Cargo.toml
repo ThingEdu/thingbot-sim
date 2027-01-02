@@ -47,3 +47,5 @@ if-addrs = "0.13"
 serde_json = { version = "1", features = ["raw_value"] }
 serde = { version = "1", features = ["derive"] }
 tauri-plugin-dialog = "=2.4.2"
+# Đăng nhập Thing Notebook (src/notebook.rs): gọi Notebook từ phần Rust (không CORS, đọc được Set-Cookie), TLS bằng rustls.
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }

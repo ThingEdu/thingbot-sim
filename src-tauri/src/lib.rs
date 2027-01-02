@@ -3,6 +3,7 @@
 
 pub mod btc;
 pub mod lan;
+pub mod notebook;
 
 use std::path::{Path, PathBuf};
 use tauri::Manager;
@@ -120,6 +121,7 @@ pub fn run() {
             save_tb,
             save_file,
             pick_open,
+            notebook::notebook_login,
             lan::lan_host_start,
             lan::lan_host_stop,
             lan::lan_rooms,
