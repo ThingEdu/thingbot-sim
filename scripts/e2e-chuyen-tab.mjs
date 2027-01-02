@@ -4,15 +4,15 @@
  *
  *   npm run build:game && CHROMIUM=<tệp chạy Chrome> xvfb-run -a -s "-screen 0 2240x800x24" node scripts/e2e-chuyen-tab.mjs   (máy có màn hình: bỏ xvfb-run)
  *
- * Kịch bản: vào trận → chủ phòng sang tab khác 5 s: giờ trận ở cả hai máy vẫn chạy → máy khách sang tab khác 5 s: chủ
+ * Kịch bản: đổi robot ở phòng chờ → vào trận → chủ phòng sang tab khác 5 s: giờ trận ở cả hai máy vẫn chạy → máy khách sang tab khác 5 s: chủ
  * phòng vẫn thấy máy khách, quay lại vẫn trong trận → hết giờ, hai máy cùng kết quả. `DO=1` in thêm RAM / CPU máy chủ
  * phòng; `DUONG=thang|turn|tram` kiểm đường nối (R221; `turn` cần một trạm TURN: `TURN=<url>,<tên>,<mật khẩu>`, ví dụ
- * coturn chạy tại chỗ: turnserver -n --lt-cred-mech --user tifa:thu --realm tifa); `GOC=<thư mục>` chạy bản build khác (so bản cũ: chỉ đo, không kiểm).
+ * coturn chạy tại chỗ: turnserver -n --lt-cred-mech --user tifa:thu --realm tifa); `ANH=<đầu tên tệp>` chụp bảng chọn robot; `GOC=<thư mục>` chạy bản build khác (so bản cũ: chỉ đo, không kiểm).
  */
 import http from 'node:http'
 import { execFileSync, spawn } from 'node:child_process'
 import { tmpdir } from 'node:os'
-import { mkdtemp, readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -94,6 +94,7 @@ const may = async (user, x) => {
       o.value = x
       o.dispatchEvent(new Event('input', { bubbles: true }))
     }, css, v),
+    chup: async (tep) => writeFile(tep, Buffer.from((await gui('Page.captureScreenshot', { format: 'png' })).data, 'base64')),
     /** Mở một tab trắng đè lên; trả hàm đóng nó và về tab TiFa. */
     async de() {
       const t = await (await fetch(`http://127.0.0.1:${cong}/json/new?about:blank`, { method: 'PUT' })).json()
@@ -161,7 +162,28 @@ try {
   await khach.go('.ln-row input', ma)
   await khach.bam('button[data-key="join"]')
   for (const m of [chu, khach]) await m.cho(() => window.__fanroc.lan.stage === 'lobby', 15000, 'lobby')
-  for (const m of [chu, khach]) await m.bam('button[data-key="ready"]')
+  if (!CU) {
+    // Đổi robot ngay ở phòng chờ: máy kia thấy, Sẵn sàng rồi thì hết đổi, vào trận đúng robot.
+    const ROBOT = [[chu, khach, 'host', 'sort'], [khach, chu, 'guest', 'ui']]
+    for (const [m, kia, ben, robot] of ROBOT) {
+      await m.bam('button[data-key="doi-robot-0"]')
+      await ngu(2500) // qua vài nhịp đo mạng: bảng chọn không được tự đóng
+      const ten = await m.chay((r) => document.querySelector(`[data-key="chon-robot"] [data-robot="${r}"] h4`).textContent, robot)
+      if (process.env.ANH) await m.chup(`${process.env.ANH}-${ben}.png`)
+      await m.bam(`[data-key="chon-robot"] [data-robot="${robot}"]`)
+      for (const x of [m, kia]) await cho(() => x.chay((b, t) => document.querySelector(`.ln-side[data-side="${b}"] .who`).textContent.includes(t), ben, ten), 5000, `robot mới của ${ben} hiện ở hai máy`)
+      await m.bam('button[data-key="doi-robot-0"]')
+    }
+    await chu.bam('button[data-key="ready"]')
+    await chu.cho(() => !document.querySelector('[data-key="doi-robot-0"]'), 3000, 'Sẵn sàng thì ẩn nút Đổi robot')
+    await khach.bam('button[data-key="ready"]')
+    for (const m of [chu, khach]) {
+      await m.cho(() => window.__fanroc.screen === 'lanmatch' && window.__fanroc.lan.stage === 'playing', 60000, 'dựng trận')
+      const r = await m.chay(() => window.__fanroc.robots.slice(0, 2).map((x) => x.cfg.type))
+      expect(r.join() === 'sort,ui', `trận dùng robot đã đổi (${r})`)
+    }
+    console.log('✔ đổi robot ở phòng chờ')
+  } else for (const m of [chu, khach]) await m.bam('button[data-key="ready"]')
   for (const m of [chu, khach]) await m.cho(() => window.__fanroc.lan.stage === 'playing', 60000, 'playing')
   await ngu(2000)
   if (DUONG) {

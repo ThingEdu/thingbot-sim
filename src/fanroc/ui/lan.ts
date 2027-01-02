@@ -1,11 +1,11 @@
 // Màn Thi qua mạng LAN (spec 2026-11-18-fanroc-lan-design.md): chọn Tạo phòng / Vào phòng (danh sách phòng nghe được +
 // ô nhập IP), rồi phòng chờ hai cột Đỏ (máy chủ) | Xanh (máy khách) với nút Sẵn sàng. Phần thuần (lanSeats, localSeat,
 // teamInfo) chạy được trong Node (lan.test.ts); createLanScreen dựng DOM, phủ sân như màn giải đấu.
-import type { RobotConfig } from '../robots.ts'
+import { ROBOTS, type RobotConfig, type RobotType } from '../robots.ts'
 import type { Skill } from '../agent.ts'
 import type { LanRoom } from '../net/backend.ts'
 import { PROTO, type Stage, type TeamInfo } from '../net/room.ts'
-import { robotName } from './home.ts'
+import { injectCss, robotCard, robotName } from './home.ts'
 
 export type Role = 'host' | 'guest'
 
@@ -65,6 +65,10 @@ export interface LanActions {
   join(addr: string): void
   setAddr(addr: string): void
   ready(on: boolean): void
+  /** Đổi robot của bạn p máy này ở phòng chờ. */
+  setRobot(p: 0 | 1, cfg: RobotConfig): void
+  /** Chương trình robot đó sẽ chạy: «Của em v3» / «Mặc định». */
+  program(p: 0 | 1, cfg: RobotConfig): string
   leave(): void
   home(): void
   /** Lưu nhật ký mạng của trận vừa rồi ra tệp. */
@@ -85,7 +89,7 @@ const CSS = `
 .ln-box { background: #0007; border: 1px solid #fff2; border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; min-width: 0; }
 .ln-box h3 { margin: 0; font-size: 14px; color: #ffcf5a; letter-spacing: .4px; }
 .ln-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-.ln-side { border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; border: 2px solid #fff3; }
+.ln-side { border-radius: 12px; padding: 12px 14px; display: grid; align-content: start; gap: 6px; border: 2px solid #fff3; }
 .ln-side[data-side="host"] { background: linear-gradient(150deg, #e2384d55, #9d153055); }
 .ln-side[data-side="guest"] { background: linear-gradient(150deg, #2463eb55, #142f8a55); }
 .ln-side h3 { margin: 0; font-size: 16px; }
@@ -96,6 +100,8 @@ const CSS = `
 .ln-rooms { display: grid; gap: 6px; }
 .ln-rooms button { text-align: left; font: 700 14px var(--font); padding: 8px 12px; border-radius: 8px; border: 1px solid #fff3; background: #ffffff12; color: #eef2fa; cursor: pointer; }
 .ln-rooms button small { font-weight: 400; color: #aab3c7; margin-left: 8px; }
+.ln-doi { justify-self: start; font: 800 13px var(--font); color: #eef2fa; background: #0006; border: 1px solid #fff6; border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.ln-doi[aria-expanded="true"] { background: #ffcf5a; color: #221; border-color: #ffcf5a; }
 .ln-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .ln-row button { display: inline-flex; gap: 6px; align-items: center; font: 800 15px var(--font); border-radius: 10px; padding: 8px 18px; cursor: pointer; border: 1px solid #1fa860; background: #1fa860; color: #fff; }
 .ln-row button:disabled { opacity: .45; cursor: default; }
@@ -136,7 +142,14 @@ function side(role: Role, t: TeamInfo | null, ready: boolean, mine: boolean): HT
   return box
 }
 
+/** Robot máy này còn đổi được không: ở phòng chờ và chưa bấm Sẵn sàng. */
+export const doiDuoc = (v: Extract<LanView, { kind: 'lobby' }>): boolean =>
+  (v.stage === 'lobby' || (v.role === 'host' && v.stage === 'waiting')) && !v.ready[v.role === 'host' ? 0 : 1]
+
+const mang = (rtt: number) => `Mạng: ${Math.round(rtt)} ms`
+
 export function createLanScreen(root: HTMLElement, act: LanActions): LanScreen {
+  injectCss()
   if (!document.getElementById('ln-css')) {
     const s = el('style')
     s.id = 'ln-css'
@@ -156,6 +169,14 @@ export function createLanScreen(root: HTMLElement, act: LanActions): LanScreen {
     return a
   }
   let sig = ''
+  let last: LanView | null = null
+  /** Bảng chọn robot đang mở cho bạn nào của máy này (null: đóng). */
+  let doi: 0 | 1 | null = null
+  const moDoi = (p: 0 | 1 | null) => {
+    doi = p
+    sig = ''
+    if (last) api.show(last)
+  }
 
   const choose = (v: Extract<LanView, { kind: 'choose' }>): HTMLElement[] => {
     const make = el('div', 'ln-box')
@@ -217,23 +238,51 @@ export function createLanScreen(root: HTMLElement, act: LanActions): LanScreen {
     const two = el('div', 'ln-two')
     two.append(side('host', v.host, v.ready[0], v.role === 'host'), side('guest', v.guest, v.ready[1], v.role === 'guest'))
     out.push(two)
+    const me = v.role === 'host' ? v.host : v.guest
+    const mySide = two.children[v.role === 'host' ? 0 : 1]
+    if (me && doiDuoc(v))
+      for (const p of me.players === 2 ? ([0, 1] as const) : ([0] as const)) {
+        const b = btn(doi === p ? 'Xong' : me.players === 2 ? `Đổi robot của ${p ? me.team2 : me.team}` : 'Đổi robot', () => moDoi(doi === p ? null : p), 'ln-doi', `doi-robot-${p}`)
+        b.setAttribute('aria-expanded', String(doi === p))
+        mySide.append(b)
+      }
     if (v.note) out.push(el('div', 'ln-note', v.note))
-    if (v.rtt !== null) out.push(el('div', 'ln-net', `Mạng: ${Math.round(v.rtt)} ms`))
+    if (v.rtt !== null) out.push(el('div', 'ln-net', mang(v.rtt)))
     const mine = v.ready[v.role === 'host' ? 0 : 1]
     const ready = btn(mine ? 'Bỏ sẵn sàng' : 'Sẵn sàng', () => act.ready(!mine), mine ? undefined : 'main', 'ready')
     ready.disabled = v.stage !== 'lobby' || (!!v.khoa && !mine)
     out.push(acts(ready, btn('Rời phòng', act.leave, undefined, 'leave')))
     if (v.stage === 'loading') out.push(el('div', 'ln-cap', 'Đang dựng sân…'))
+    if (me && doi !== null) {
+      const p = doi
+      const bang = el('div', 'ln-box')
+      bang.dataset.key = 'chon-robot'
+      const cards = el('div', 'pk-cards')
+      cards.setAttribute('role', 'group')
+      cards.setAttribute('aria-label', 'Chọn robot')
+      for (const t of Object.keys(ROBOTS) as RobotType[]) {
+        const c = robotCard(t, me.robots[p], (cfg) => act.setRobot(p, cfg), (cfg) => act.program(p, cfg))
+        c.dataset.key = `robot-${t}`
+        cards.append(c)
+      }
+      bang.append(el('h3', undefined, me.players === 2 ? `Chọn robot cho ${p ? me.team2 : me.team}` : 'Chọn robot của em'), cards)
+      out.push(bang)
+    }
     return out
   }
 
-  return {
+  const api: LanScreen = {
     get shown() {
       return !box.hidden
     },
     show(v) {
-      // Vẽ lại chỉ khi đổi (danh sách phòng hỏi mỗi giây): không mất chữ đang gõ / tiêu điểm.
-      const s = JSON.stringify(v)
+      last = v
+      if (v.kind !== 'lobby' || !doiDuoc(v)) doi = null
+      // Vẽ lại chỉ khi đổi (danh sách phòng hỏi mỗi giây): không mất chữ đang gõ / tiêu điểm. Độ trễ mạng đổi mỗi giây
+      // thì chỉ thay chữ, không dựng lại nút đang bấm dở hay ô chọn đế đang mở.
+      const s = JSON.stringify(v.kind === 'lobby' ? { ...v, rtt: v.rtt !== null } : v)
+      const net = inner.querySelector('.ln-net')
+      if (net && v.kind === 'lobby' && v.rtt !== null) net.textContent = mang(v.rtt)
       if (s === sig && !box.hidden) return
       const focusKey = (document.activeElement as HTMLElement | null)?.dataset?.key
       const typing = document.activeElement instanceof HTMLInputElement && box.contains(document.activeElement)
@@ -253,7 +302,7 @@ export function createLanScreen(root: HTMLElement, act: LanActions): LanScreen {
           inner.append(k)
         }
         inner.dataset.kind = v.kind
-        if (focusKey) inner.querySelector<HTMLElement>(`[data-key="${focusKey}"]`)?.focus()
+        if (focusKey) inner.querySelector<HTMLElement>(`[data-key="${focusKey}"]`)?.focus({ preventScroll: true })
       }
       box.hidden = false
     },
@@ -262,5 +311,5 @@ export function createLanScreen(root: HTMLElement, act: LanActions): LanScreen {
       sig = ''
     },
   }
+  return api
 }
-

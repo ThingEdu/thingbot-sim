@@ -62,6 +62,33 @@ test('phòng: vào phòng ⇒ phòng chờ hai bên; cả hai Sẵn sàng ⇒ c�
   assert.equal(s.guest.stage, 'playing')
 })
 
+test('phòng chờ: đổi robot báo sang máy kia; đã Sẵn sàng hay đang thi thì không đổi; trận dùng robot sau khi đổi', async () => {
+  const SORT: RobotConfig = { type: 'sort', drive: 'diff2', actuator: 'tt' }
+  const s = setup()
+  await flush()
+  assert.equal(s.guest.setRobots([SORT, MAKER]), true)
+  assert.equal(s.host.setRobots([MAKER, SORT]), true)
+  await flush()
+  assert.deepEqual(s.host.guest?.robots, [SORT, MAKER])
+  assert.deepEqual(s.guest.host?.robots, [MAKER, SORT])
+  assert.equal(s.host.guest?.team, 'Xanh', 'tên đội giữ nguyên')
+  s.guest.setReady(true)
+  assert.equal(s.guest.setRobots([MAKER, MAKER]), false)
+  await flush()
+  s.b.send(JSON.stringify({ t: 'robots', robots: [MAKER, MAKER] }))
+  await flush()
+  assert.deepEqual(s.host.guest?.robots, [SORT, MAKER], 'máy chủ cũng chặn khi máy khách đã sẵn sàng')
+  let start: TeamInfo[] = []
+  await toPlaying(s)
+  s.guest.onStart = (_x, h, g) => (start = [h, g])
+  assert.equal(s.host.setRobots([MAKER, MAKER]), false)
+  assert.deepEqual(s.host.info.robots, [MAKER, SORT])
+  // Nối lại giữa trận: vẫn đúng robot đã đổi.
+  s.b.send(JSON.stringify({ t: 'hello', proto: PROTO, info: s.guest.info }))
+  await flush()
+  assert.deepEqual(start.map((x) => x.robots[0].type), ['maker', 'sort'])
+})
+
 test('phòng: cổng máy khách gửi lên tới máy chủ; ảnh chụp tới máy khách', async () => {
   const s = setup()
   await toPlaying(s)
